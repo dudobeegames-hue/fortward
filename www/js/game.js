@@ -158,6 +158,7 @@
     shaman:  { spr: 'shaman',  hp: 45,  speed: 12, atk: 5,  atkCd: 1.2, gold: 15, blood: '#62a03a', heals: true },
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
+    burrow:  { spr: 'burrow',  hp: 45,  speed: 16, atk: 18, atkCd: 1.0, gold: 10, blood: '#8aa820', burrow: true }, // vrtár roja (hmyz): pred hradbami sa zavŕta, vyhrabe sa pri veži či hrade
     swarm:   { spr: 'fly',     hp: 22,  speed: 40, atk: 4,  atkCd: 0.6, gold: 5,  blood: '#8aa820', fly: true, swarm: true }, // roj múch (hmyz): kŕdeľ letí ponad hradby, jednotlivé strely sa často minú
     shieldb: { spr: 'shieldb', hp: 95,  speed: 10, atk: 14, atkCd: 1.4, gold: 12, blood: '#8aa820', shield: true }, // štítonoš roja (hmyz): tank, štít spredu zachytí strely
     spitter: { spr: 'spitter', hp: 16,  speed: 15, atk: 7,  atkCd: 1.8, gold: 5,  blood: '#8aa820', ranged: 62, acid: true }, // pľuvač roja (hmyz): z diaľky pľuje kyselinu
@@ -1455,10 +1456,10 @@
   const chestTxt = n => '<img class="chest" src="' + ICONS.chest + '">' + n;
   const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
 
-  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny)
+  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %)
   function swarmType(w) {
-    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0;
-    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : 'drone';
+    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0, pB = w >= 5 ? Math.min(0.12, 0.05 + (w - 5) * 0.01) : 0;
+    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : r < pS + pP + pF + pB ? 'burrow' : 'drone';
   }
   function buildWave(w) {
     const m = st.mission, dm = diffM(m), ew = w + (dm - 1) * DIFF.typeShift;
@@ -1823,6 +1824,59 @@
   }
 
   // ---------------- Update ----------------
+  // ---- vrtár roja: pred hradbami (pri zóne alebo pri stavbe) sa zavŕta, pod zemou ho nič nevidí ani nezastaví
+  // (je mimo st.enemies, v st.burrows), vyhrabe sa vedľa najbližšej veže či inej stavby (nie hradby), inak pri hrade, a búra ju
+  const BURROW_NEAR = 22, BURROW_DIG = 0.5;
+  function burrowDue(e) {
+    if (e.y > tileY(zoneTopRow()) - 2 * T) return true;
+    for (const b of st.blds) if (BUILD[b.kind].block) { const x0 = tileX(b.c), y0 = tileY(b.r); if (Math.hypot(Math.max(x0 - e.x, 0, e.x - x0 - bW(b) * T), Math.max(y0 - e.y, 0, e.y - y0 - T)) < BURROW_NEAR) return true; }
+    return false;
+  }
+  function burrowSpot(e) { // voľné miesto tesne pri cieľovej stavbe, najbližšie k vrtárovi
+    let best = null, bd = 1e9;
+    const tryRect = (x0, y0, x1, y1) => {
+      for (const [px, py] of [[(x0 + x1) / 2, y0 - 3], [(x0 + x1) / 2, y1 + 3], [x0 - 3, (y0 + y1) / 2 + 2], [x1 + 3, (y0 + y1) / 2 + 2]]) {
+        const o = occAt(Math.floor((px - G.gx0) / T), Math.floor((py - G.gy0) / T));
+        if (o && o.kind && BUILD[o.kind] && BUILD[o.kind].block) continue; // na stavbe (hradbe) sa nevyhrabe
+        const d = Math.hypot(px - e.x, py - e.y); if (d < bd) { bd = d; best = { x: px, y: py }; }
+      }
+    };
+    let tb = null, td = 1e9;
+    for (const b of st.blds) if (BUILD[b.kind].block && b.kind !== 'wall' && b.kind !== 'gatehouse' && b.kind !== 'mud') { const d = Math.hypot(bCenter(b).x - e.x, bCenter(b).y - e.y); if (d < td) { td = d; tb = b; } }
+    if (tb) tryRect(tileX(tb.c), tileY(tb.r), tileX(tb.c) + bW(tb) * T, tileY(tb.r) + T);
+    if (!best) { const h = hallRect(); tryRect(h.x0, h.y0, h.x1, h.y1); }
+    return best || { x: G.hallCx, y: G.hallTop - 3 };
+  }
+  function updateBurrows(dt) {
+    const B = st.burrows = (st.burrows || []).filter(e => !e.dead);
+    for (const e of st.enemies) if (e.goUnder && !e.dead) { // zavŕta sa: hlina odletí, zmizne pod zem
+      e.goUnder = false; e.dug = true; e.under = BURROW_DIG; e.attacking = false; e.foe = null; e.spot = null;
+      for (let k = 0; k < 14; k++) part(e.x, e.y - 2, (Math.random() - 0.5) * 40, -Math.random() * 30, 0.5, ['#3e2614', '#6e4422', '#a86c38'][k % 3], 90);
+      B.push(e);
+    }
+    if (B.length) st.enemies = st.enemies.filter(e => !B.includes(e));
+    for (const e of B) {
+      if (e.under > 0) { e.under -= dt; continue; } // ešte sa zavŕtava
+      if (!e.spot || Math.random() < dt * 0.5) e.spot = burrowSpot(e); // cieľ (stavba mohla padnúť či pribudnúť)
+      if (Math.random() < dt * 6) part(e.x + (Math.random() - 0.5) * 6, e.y - 1, (Math.random() - 0.5) * 16, -8 - Math.random() * 10, 0.35, ['#3e2614', '#6e4422', '#a86c38'][Math.random() * 3 | 0], 80);
+      if (moveTo(e, e.spot.x, e.spot.y, e.spd * 0.85, dt) || Math.hypot(e.spot.x - e.x, e.spot.y - e.y) < 1) { // vyhrabe sa
+        e.out = true;
+        for (let k = 0; k < 18; k++) part(e.x, e.y - 2, (Math.random() - 0.5) * 50, -Math.random() * 40, 0.55, ['#3e2614', '#6e4422', '#a86c38', '#c8e838'][k % 4], 90);
+        AUDIO.play('crumble');
+      }
+    }
+    if (B.some(e => e.out)) { for (const e of B) if (e.out) { e.out = false; st.enemies.push(e); } st.burrows = B.filter(e => !st.enemies.includes(e)); }
+  }
+  // hromádka hliny nad vrtárom pod zemou (vlní sa, ako sa posúva)
+  function drawBurrow(e, time) { // vyvýšená kopa hliny s tmavým obrysom, svetlým vrcholom a hrudkami; pri zavŕtavaní rastie
+    const x = Math.round(e.x * 2) / 2, y = Math.round(e.y * 2) / 2, k = e.under > 0 ? 0.4 + 0.6 * (BURROW_DIG - e.under) / BURROW_DIG : 1, wob = Math.round(Math.sin(time * 14 + (e.ph || 0))) * 0.5;
+    const rows = [[6, '#3e2614'], [5.5, '#5a3a1e'], [5, '#6e4422'], [4, '#8a5a2e'], [3, '#a86c38'], [1.5, '#c48a50']]; // po pol bode odspodu: polovica šírky, farba
+    const ry = r => y - 0.5 - r * 0.5, hw = w => Math.max(0.5, Math.round(w * k * 2) / 2);
+    g.fillStyle = 'rgba(10,8,6,0.35)'; g.fillRect(x - hw(6.5), y, hw(6.5) * 2, 1);
+    g.fillStyle = '#1c140e'; rows.forEach(([w], r) => g.fillRect(x - hw(w) - 0.5 + (r > 2 ? wob : 0), ry(r) - 0.5, hw(w) * 2 + 1, 1)); // obrys
+    rows.forEach(([w, c], r) => { g.fillStyle = c; g.fillRect(x - hw(w) + (r > 2 ? wob : 0), ry(r), hw(w) * 2, 0.5); });
+    g.fillStyle = '#2a1a0e'; g.fillRect(x - hw(4), y - 1, 0.5, 0.5); g.fillRect(x + hw(3), y - 1.5, 0.5, 0.5); // hrudky
+  }
   function moveTo(o, tx, ty, spd, dt) {
     const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy);
     if (d < 0.5) return true;
@@ -1951,6 +2005,7 @@
       if (Math.hypot(e.guard.x - e.x, e.guard.y - e.y) > 2) { if (e.d.fly) moveTo(e, e.guard.x, e.guard.y, e.spd, dt); else campStep(e, e.guard.x, e.guard.y, e.spd, dt); }
       return;
     }
+    if (e.d.burrow && !e.dug && !e.entry && burrowDue(e)) { e.goUnder = true; return; } // vrtár sa zavŕta (presun pod zem po slučke nepriateľov)
     const slow = (e.chillT > 0 ? 0.5 : 1) * (campHas('drum') ? CAMP_DRUM : 1); // vojnový bubon tábora hordu zrýchli
     const attackFn = (fn) => {
       if (e.d.heals) { e.attacking = false; return; } // liečiteľ len lieči – neútočí na vojakov ani budovy
@@ -3600,6 +3655,7 @@
       if (st.spawnT <= 0) { spawnFromCamp(st.spawnQ.shift()); st.spawnT = st.spawnQ.length ? st.spawnQ[0].gap : 0; }
     }
     for (const e of st.enemies) { if (!e.dead) updateEnemy(e, dt); if (st.phase !== 'battle') return; }
+    updateBurrows(dt);
     updateCamp(dt);
     separate();
     keepAshore(st.enemies);
@@ -3803,7 +3859,7 @@
     updateFx(dt);
     if (st.hexHold > 0) st.hexHold -= dt;
     if (isAssault()) { if (st.phase === 'battle') updateAssault(DT); }
-    else if (st.phase === 'battle' && !st.spawnQ.length && !st.enemies.some(e => !e.d.heals) && !(st.hexHold > 0)) {
+    else if (st.phase === 'battle' && !st.spawnQ.length && !st.enemies.some(e => !e.d.heals) && !(st.burrows && st.burrows.length) && !(st.hexHold > 0)) {
       for (const e of st.enemies) { for (let k = 0; k < 8; k++) part(e.x, e.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 30, 0.5, k % 2 ? '#5aff8a' : '#ffffff', 20); } // osamotení liečitelia zmiznú
       st.enemies = [];
       endWave();
@@ -6602,6 +6658,7 @@
     }
     for (const e of st.enemies) {
       objs.push({ y: e.d.fly ? 9990 : dpt(e), id: 1e5 + (e._id || (e._id = ++enemyN)), f: () => { sunk(e, () => drawEnemy(e, time)); if (e.healTgt && !e.healTgt.dead && foeSpr(e.d.spr) === 'monk' && !SPR.monk8) drawStaffGlow(e, time); } }); // letci (netopiere) sa kreslia ponad hradby a stavby
+    for (const e of st.burrows || []) objs.push({ y: e.y - 0.5, f: () => drawBurrow(e, time) }); // vrtáre pod zemou
       const t = e.healTgt; // aura liečeného (ako pri mníchovi hráča)
       if (t && !t.dead && !e.dead && foeSpr(e.d.spr) === 'monk') objs.push({ y: t.y - healAuraH(t) - 1, f: () => drawHealAura(e, t, time) });
     }
@@ -8046,7 +8103,7 @@
   // keď hráč odíde z aplikácie (iné okno, zamknutý mobil), hra sa sama pozastaví
   document.addEventListener('visibilitychange', () => { if (document.hidden && canPause()) setPaused(true); });
   function clearBattle() {
-    st.enemies = []; st.proj = []; st.eproj = []; st.drops = []; st.soldiers = []; st.form = null; st.parts = []; st.texts = []; st.marks = []; st.spawnQ = [];
+    st.enemies = []; st.burrows = []; st.proj = []; st.eproj = []; st.drops = []; st.soldiers = []; st.form = null; st.parts = []; st.texts = []; st.marks = []; st.spawnQ = [];
     $('over').hidden = true; $('hud').hidden = true; $('bottom').hidden = true; $('build').hidden = true; $('hud-boss').hidden = true;
   }
 
