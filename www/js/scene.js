@@ -55,6 +55,7 @@ const THEMES = [
   { key: 'meadow', ground: 'grass',     road: 'dirt',   deco: 'bush',  river: { y: 0.36, hw: 4, bridge: true } }, // 16 riečne lúky
   { key: 'slopes', ground: 'grassDark', road: 'dirt',   deco: 'rocks' },                                         // 17 skalnaté svahy
   { key: 'keep',   ground: 'grass',     road: 'cobble', deco: 'birch' },                                         // 18 pod pevnosťou: brezy a dláždená cesta
+  { key: 'soil',   ground: 'darkLit',   road: 'none',   deco: 'none' },                                          // 19 nekonečná obrana: len hnedá hlina ako v Oblasti orkov (bez cesty, rieky a ozdôb)
 ];
 // téma bojiska každej misie domovského ostrova (index uzla 0–9 → THEMES); len zelené krajiny
 const HOME_THEMES = [0, 1, 2, 3, 4, 16, 6, 7, 17, 18];
@@ -189,7 +190,7 @@ function buildScene(W, H, G, seed, themeIdx, clear, yard, terr, hd) {
     const y = R === 1 ? py : (py + 0.5) / R, yi = py / R | 0, cx = roadCx(y), hw = roadHw(y); // pri hrubej kresbe presne ako predtým
     for (let px = 0; px < WR; px++) {
       const x = R === 1 ? px : (px + 0.5) / R, pi = yi * W + (px / R | 0);
-      const dd = R === 1 ? roadD(x, y) : y > G.hallTop + 4 ? 99 : Math.abs(x - cx) - hw + pt(nRoad, pi, (bxp, byp) => (vnoise(bxp * 0.3, byp * 0.3, seed + 3) - 0.5) * 3);
+      const dd = th.road === 'none' ? 99 : R === 1 ? roadD(x, y) : y > G.hallTop + 4 ? 99 : Math.abs(x - cx) - hw + pt(nRoad, pi, (bxp, byp) => (vnoise(bxp * 0.3, byp * 0.3, seed + 3) - 0.5) * 3);
       const yd = yard === 'none' ? 99 : yardD(x, y);
       if (yd < 0 && yard === 'planks') { // orkské nádvorie: hrubé dosky ako orkský chodník, okraj tmavší
         const c = R > 1 ? plankRGB2(px, py) : plankRGB(px / R | 0, yi); // pri jemnej kresbe rovnaké dosky ako chodník hráča

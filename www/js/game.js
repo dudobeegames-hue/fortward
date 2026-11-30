@@ -158,6 +158,7 @@
     shaman:  { spr: 'shaman',  hp: 45,  speed: 12, atk: 5,  atkCd: 1.2, gold: 15, blood: '#62a03a', heals: true },
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
+    shieldb: { spr: 'shieldb', hp: 95,  speed: 10, atk: 14, atkCd: 1.4, gold: 12, blood: '#8aa820', shield: true }, // štítonoš roja (hmyz): tank, štít spredu zachytí strely
     spitter: { spr: 'spitter', hp: 16,  speed: 15, atk: 7,  atkCd: 1.8, gold: 5,  blood: '#8aa820', ranged: 62, acid: true }, // pľuvač roja (hmyz): z diaľky pľuje kyselinu
     drone:   { spr: 'drone',   hp: 14,  speed: 28, atk: 5,  atkCd: 0.7, gold: 3,  blood: '#8aa820', hunt: true }, // trubec roja (hmyz): rýchly, slabý, chodí v kŕdľoch, ide prednostne po jednotkách
     sapper:  { spr: 'sapper',  hp: 16,  speed: 22, atk: 90, atkCd: 0.5, gold: 8,  blood: '#62a03a', sapper: true },
@@ -1130,7 +1131,7 @@
     banner(st.endless ? 'Nekonečná obrana' : 'Misia ' + dispNum(m) + ': ' + missionDef(m).name + (st.tier ? ' · ' + TIERS[st.tier].name : ''));
   }
   // ---- nekonečná obrana: odomkne sa po dobytí hradu ostrova; vlny silnejú bez konca, rekord = najvyššia prežitá vlna ----
-  const ENDLESS_THEME = 10; // vlastná krajina (THEMES v scene.js)
+  const ENDLESS_THEME = 19; // len hnedá hlina ako v Oblasti orkov (THEMES v scene.js)
   const endlessOpen = () => st.unlocked > MISSIONS.length;
   const endlessBest = () => loadJSON(sk('endlessBest'), 0);
   const startEndless = () => startMission(MISSIONS.length, 0, true);
@@ -1453,6 +1454,11 @@
   const chestTxt = n => '<img class="chest" src="' + ICONS.chest + '">' + n;
   const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
 
+  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 4. štítonoši (do pätiny)
+  function swarmType(w) {
+    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0;
+    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : 'drone';
+  }
   function buildWave(w) {
     const m = st.mission, dm = diffM(m), ew = w + (dm - 1) * DIFF.typeShift;
     const q = [];
@@ -1479,7 +1485,7 @@
       else if (r2 < pSh + pRam) type = 'ram';
       else if (r2 < pSh + pRam + pBat) type = 'bat';
       else if (r2 < pSh + pRam + pBat + pArc) type = 'garcher';
-      q.push({ type: st.endless ? (w >= 2 && Math.random() < Math.min(0.35, 0.12 + w * 0.02) ? 'spitter' : 'drone') : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
+      q.push({ type: st.endless ? swarmType(w) : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
     }
     if (st.endless) return q; // roj zatiaľ nemá bossov ani obrov
     const mw = missionWaves(m), bossWave = st.endless || mw >= 10 ? w % 5 === 0 : w === mw; // kratšie misie: boss len v poslednej vlne
@@ -1715,13 +1721,28 @@
   // krv nepriateľa: za orkov sú nepriateľmi ľudia, namiesto zelenej orkskej krvi strieka modrá (drevo a perie ostanú)
   const ORC_BLOOD = { '#62a03a': 1, '#a8482c': 1 };
   const blood = e => isOrc() && ORC_BLOOD[e.d.blood] ? (e.d.boss ? '#22337a' : '#3c64c8') : e.d.blood;
+  // štít štítonoša roja: strela, ktorá ho trafí spredu (proti smeru, kam hľadí), ho zraní len na SHIELD_MUL;
+  // trubce a pľuvači tesne za ním (v tieni štítu) dostanú pri zásahu spredu SHIELD_COVER
+  const SHIELD_MUL = 0.33, SHIELD_COVER = 0.6;
+  const FACE8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
+  let hitDir = null; // smer letiacej strely pri jej zásahu (impact), inak null – údery zblízka a kúzla štít neberie
+  const frontal = (s, dir) => { const f = FACE8[s.face8 == null ? 2 : s.face8], n = Math.hypot(dir[0], dir[1]) || 1; return (f[0] * dir[0] + f[1] * dir[1]) / n < -0.35; };
+  function shieldMul(e) {
+    if (!hitDir) return 1;
+    if (e.d.shield) return frontal(e, hitDir) ? SHIELD_MUL : 1;
+    for (const s of st.enemies) if (s.d.shield && !s.dead && s !== e && Math.hypot(s.x - e.x, s.y - e.y) < 13 && frontal(s, hitDir)) {
+      const f = FACE8[s.face8 == null ? 2 : s.face8]; if (f[0] * (e.x - s.x) + f[1] * (e.y - s.y) < 0) return SHIELD_COVER; // stojí za štítom
+    }
+    return 1;
+  }
   function damage(e, dmg, siege) {
     if (e.dead) return;
     if (e.d.giant) dmg *= siege ? GIANT_SIEGE : GIANT_ARMOR;
+    const sm = shieldMul(e); dmg *= sm;
     e.hp -= dmg;
     e.flash = 0.08;
     AUDIO.play('hit');
-    const armored = e.d.giant && !siege; // pancier: namiesto krvi odletia iskry
+    const armored = (e.d.giant && !siege) || sm < 0.5; // pancier či štít: namiesto krvi odletia iskry
     for (let k = 0; k < 3; k++) part(e.x + (Math.random() - 0.5) * e.w * 0.4, e.y - e.h * 0.55, (Math.random() - 0.5) * 50, -Math.random() * 30, 0.35, armored ? (k % 2 ? '#e0e0ea' : '#f8d048') : blood(e), 120);
     if (e.hp <= 0) kill(e);
   }
@@ -3685,7 +3706,7 @@
         const step = p.spd * dt;
         p.x += p.vx * step; p.y += p.vy * step; p.trav += step;
         for (const e of st.enemies) if (!e.dead && !e.d.fly && !p.hit.has(e) && Math.hypot(e.x - p.x, (e.y - e.h * 0.5) - p.y) < 6) {
-          p.hit.add(e); damage(e, p.dmg * (p.hit.size === 1 ? 1 : 0.75));
+          p.hit.add(e); hitDir = [p.vx, p.vy]; damage(e, p.dmg * (p.hit.size === 1 ? 1 : 0.75)); hitDir = null;
           for (let k = 0; k < 4; k++) part(e.x, e.y - e.h * 0.5, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, blood(e) || '#8c2018', 80);
         }
         if (p.trav >= p.max || p.y < -10 || p.x < -10 || p.x > W + 10) p.done = true;
@@ -3769,7 +3790,11 @@
     }
   }
 
-  function impact(p) {
+  function impact(p) { // smer strely pre štít štítonoša
+    hitDir = p.arc ? [p.tx - p.sx, p.ty - p.sy] : p.vx != null ? [p.vx, p.vy] : null;
+    try { impact0(p); } finally { hitDir = null; }
+  }
+  function impact0(p) {
     if (p.campT) { hitCamp(p.campT, p.dmg); if (p.k !== 'rock') return; } // šíp či balvan do stavby tábora (balvan zraní aj hordu okolo)
     if (p.k === 'rock' && p.fire) { // sud smoly z orkského vrhača: na zemi ostane horiaca smola (páli hordu), zasiahnutá stavba tábora chvíľu horí
       (st.pitchFires || (st.pitchFires = [])).push({ x: p.tx, y: p.ty + 3, w: 22, t: 3.5, t0: 3.5, dps: p.dmg * 0.18, spots: [-7, 0, 7].map(dx => ({ dx: dx + (Math.random() - 0.5) * 3, dy: (Math.random() - 0.5) * 3, ph: Math.random() * 7 })) });
