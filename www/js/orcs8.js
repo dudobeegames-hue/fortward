@@ -498,7 +498,21 @@ function initOrcSprites() {
   lazySpr('gobknife8', () => buildArt8(GOBKNIFE_ART, null, 3));
   // trubec roja z PixelLabu, jemná kresba (drone-art.js): prvá hmyzia jednotka (zatiaľ len v nekonečnej obrane), atk = vzpätie a sek oboma kosákmi
   lazySpr('drone8', () => { const set = buildArt8(DRONE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; }); // státie zo snímky behu (rotácie z PixelLabu môžu mať iné farby)
-  lazySpr('drone', () => SPR.drone8[2].walk); // rozmery a starý kresliaci kód (snímky smerom dole)
+  lazySpr('drone', () => SPR.drone8[2].walk);
+  // pľuvač roja z PixelLabu (spitter-art.js, útok dorobený tools/spitter-anim.py): nádych, pľuvanec kyseliny, kvapka odlieta
+  lazySpr('spitter8', () => {
+    const set = buildArt8(SPITTER_ART, null, 2.5);
+    for (const v of set) { // miesto pľuvanca: stred kvapky na snímke výstrelu (body, ktoré pri chôdzi nie sú) – herné body od päty (e.x, e.y)
+      const a = v.atk[1], b = v.walk[0], W = a.c.width, H = a.c.height, s = W / a.w;
+      const pa = a.c.getContext('2d').getImageData(0, 0, W, H).data, pb = b.c.getContext('2d').getImageData(0, 0, W, H).data;
+      let sx = 0, sy = 0, n = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; if (pa[k + 3] && !pb[k + 3]) { sx += x; sy += y; n++; } }
+      v.mouth = n ? { dx: sx / n / s - a.w / 2, dy: sy / n / s - a.h + U8_PB } : { dx: 0, dy: -5 };
+      v.idle = v.walk[0];
+    }
+    set.slashT = 0.3; return set;
+  });
+  lazySpr('spitter', () => SPR.spitter8[2].walk); // rozmery a starý kresliaci kód (snímky smerom dole)
   // goblin-opravár z PixelLabu, jemná kresba (gobrepair-art.js): Dielňa za orkov, atk = 4 údery paličkou pri oprave
   lazySpr('gobrepair8', () => buildArt8(GOBREPAIR_ART, null, 3));
   lazySpr('sapper8', () => buildUnit8({ body: SA8, hand: GB8_HAND, legs: GOB_LEGS, noWeapon: true, fist: 'o' }));

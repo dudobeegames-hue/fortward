@@ -158,12 +158,15 @@
     shaman:  { spr: 'shaman',  hp: 45,  speed: 12, atk: 5,  atkCd: 1.2, gold: 15, blood: '#62a03a', heals: true },
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
+    spitter: { spr: 'spitter', hp: 16,  speed: 15, atk: 7,  atkCd: 1.8, gold: 5,  blood: '#8aa820', ranged: 62, acid: true }, // pľuvač roja (hmyz): z diaľky pľuje kyselinu
     drone:   { spr: 'drone',   hp: 14,  speed: 28, atk: 5,  atkCd: 0.7, gold: 3,  blood: '#8aa820', hunt: true }, // trubec roja (hmyz): rýchly, slabý, chodí v kŕdľoch, ide prednostne po jednotkách
     sapper:  { spr: 'sapper',  hp: 16,  speed: 22, atk: 90, atkCd: 0.5, gold: 8,  blood: '#62a03a', sapper: true },
     // obrí bossovia: hrubé pancierovanie (veže, jednotky a kúzla ich len škrabnú), slabina sú obliehacie stroje
     giantRam: { spr: 'giantRam', hp: 1400, speed: 6, atk: 150, atkCd: 2.0, gold: 120, blood: '#6e4422', ram: true, boss: true, giant: true, title: 'Obrí baran' },
     mammoth:  { spr: 'mammoth',  hp: 1500, speed: 7, atk: 40,  atkCd: 1.4, gold: 150, blood: '#62a03a', boss: true, giant: true, howdah: true, title: 'Vojnový mamut' },
   };
+  // odkiaľ letí strela strelca hordy: pľuvač roja z rúrky podľa smeru, kam hľadí (spitter8 .mouth), ostatní spred hrude
+  const acidMouth = e => { const s = e.d.acid && SPR[foeSpr(e.d.spr) + '8']; return s && s[e.face8 == null ? 2 : e.face8].mouth || { dx: 0, dy: -8 }; };
   const HUNT_R = 70; // lovec (trubec roja) si všimne jednotku či hrdinu do tejto vzdialenosti
   const GIANT_ARMOR = 0.3, GIANT_SIEGE = 1.6; // násobok poškodenia obra: bežné zásahy / obliehacie stroje
   // obri v misiách: { misia: { vlna: [druhy] } } – v 5. vlne nahradia vojvodcu, v 10. prídu popri ňom
@@ -1476,7 +1479,7 @@
       else if (r2 < pSh + pRam) type = 'ram';
       else if (r2 < pSh + pRam + pBat) type = 'bat';
       else if (r2 < pSh + pRam + pBat + pArc) type = 'garcher';
-      q.push({ type: st.endless ? 'drone' : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
+      q.push({ type: st.endless ? (w >= 2 && Math.random() < Math.min(0.35, 0.12 + w * 0.02) ? 'spitter' : 'drone') : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
     }
     if (st.endless) return q; // roj zatiaľ nemá bossov ani obrov
     const mw = missionWaves(m), bossWave = st.endless || mw >= 10 ? w % 5 === 0 : w === mw; // kratšie misie: boss len v poslednej vlne
@@ -2076,7 +2079,7 @@
           if (tgt === HALL) { tx = Math.max(hrr.x0 + 2, Math.min(hrr.x1 - 2, e.x)); ty = hrr.y0 + 4; }
           else if (tgt.kind) { tx = bCenter(tgt).x; ty = tileY(tgt.r) + 4; }
           else { tx = tgt.x; ty = tgt.y - (tgt.fly ? 16 : 6); }
-          st.eproj.push({ x: e.x, y: e.y - 8, tx, ty, tgt, dmg: e.d.atk });
+          const mo = acidMouth(e); st.eproj.push({ x: e.x + mo.dx, y: e.y + mo.dy, tx, ty, tgt, dmg: e.d.atk, acid: !!e.d.acid });
         });
         return;
       }
@@ -3710,10 +3713,11 @@
     st.proj = st.proj.filter(p => !p.done);
     // šípy goblinov
     for (const p of st.eproj) {
-      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), stp = 130 * dt;
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), stp = (p.acid ? 95 : 130) * dt; // kyselina letí pomalšie ako šíp
       p.vx = dx / (d || 1); p.vy = dy / (d || 1);
       if (d <= stp) {
         p.done = true;
+        if (p.acid) for (let k = 0; k < 7; k++) part(p.tx, p.ty, (Math.random() - 0.5) * 30, -Math.random() * 22, 0.35 + Math.random() * 0.2, ['#f0ff90', '#c8e838', '#8aa820'][k % 3], 70); // kyselina sa rozstrekne
         if (p.tgt === HALL) hitHall(p.dmg, p.tx);
         else if (p.tgt.kind) { if (st.blds.includes(p.tgt)) hitBuilding(p.tgt, p.dmg); }
         else if (!p.tgt.dead) hitUnit(p.tgt, p.dmg);
@@ -6593,6 +6597,13 @@
     if (playing) for (const b of st.blds) if (b.lvl > 1 && b.kind !== 'wall' && b.kind !== 'mud' && tabOf(b.kind) !== 'towers') pxText(g, String(b.lvl), tileX(b.c) + bW(b) * T - 3, tileY(b.r) + T - 6, '#f8d048');
     for (const p of st.proj) drawProj(p);
     for (const p of st.eproj) { // šíp goblina (tmavý)
+      if (p.acid) { // pľuvanec roja: svietiaca kvapka kyseliny s obrysom a stekajúcim chvostom
+        const x = Math.round(p.x), y = Math.round(p.y);
+        g.fillStyle = '#5a6a18'; g.fillRect(Math.round(p.x - p.vx * 3), Math.round(p.y - p.vy * 3), 1, 1); g.fillStyle = '#8aa820'; g.fillRect(Math.round(p.x - p.vx * 2), Math.round(p.y - p.vy * 2), 1, 1);
+        g.fillStyle = PAL.K; g.fillRect(x - 1, y - 1, 3, 3);
+        g.fillStyle = '#c8e838'; g.fillRect(x - 0.5, y - 0.5, 2, 2); g.fillStyle = '#f0ff90'; g.fillRect(x - 0.5, y - 0.5, 1, 1);
+        continue;
+      }
       const cols = ['#bcc0cc', '#3e2614', '#3e2614', '#3e2614', '#62a03a'];
       for (let k = 0; k < 5; k++) { g.fillStyle = cols[k]; g.fillRect(Math.round(p.x - p.vx * k), Math.round(p.y - p.vy * k), 1, 1); }
     }
@@ -7785,7 +7796,7 @@
     }
     if (!tg) { e.foe = null; if (e.d.fly) moveTo(e, e.guard.x, e.guard.y, sp, dt); else campStep(e, e.guard.x, e.guard.y, sp, dt); return; }
     e.aimP = { x: tg.x, y: tg.y };
-    if (e.d.ranged && td <= e.d.ranged) { attack(() => st.eproj.push({ x: e.x, y: e.y - 8, tx: tg.x, ty: tg.y - (tg.fly ? 16 : 6), tgt: tg, dmg: e.d.atk })); return; }
+    if (e.d.ranged && td <= e.d.ranged) { attack(() => st.eproj.push({ x: e.x + acidMouth(e).dx, y: e.y + acidMouth(e).dy, tx: tg.x, ty: tg.y - (tg.fly ? 16 : 6), tgt: tg, dmg: e.d.atk, acid: !!e.d.acid })); return; }
     if (td < (tg.siege ? 17 : 12)) { e.foe = tg; attack(() => hitUnit(tg, e.d.atk * 0.7)); return; }
     if (e.d.fly || tg.fly) { e.anim += dt * 8; moveTo(e, tg.x, tg.y, sp, dt); return; }
     campStep(e, tg.x, tg.y, sp, dt);
