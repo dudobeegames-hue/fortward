@@ -158,6 +158,7 @@
     shaman:  { spr: 'shaman',  hp: 45,  speed: 12, atk: 5,  atkCd: 1.2, gold: 15, blood: '#62a03a', heals: true },
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
+    swarm:   { spr: 'fly',     hp: 22,  speed: 40, atk: 4,  atkCd: 0.6, gold: 5,  blood: '#8aa820', fly: true, swarm: true }, // roj múch (hmyz): kŕdeľ letí ponad hradby, jednotlivé strely sa často minú
     shieldb: { spr: 'shieldb', hp: 95,  speed: 10, atk: 14, atkCd: 1.4, gold: 12, blood: '#8aa820', shield: true }, // štítonoš roja (hmyz): tank, štít spredu zachytí strely
     spitter: { spr: 'spitter', hp: 16,  speed: 15, atk: 7,  atkCd: 1.8, gold: 5,  blood: '#8aa820', ranged: 62, acid: true }, // pľuvač roja (hmyz): z diaľky pľuje kyselinu
     drone:   { spr: 'drone',   hp: 14,  speed: 28, atk: 5,  atkCd: 0.7, gold: 3,  blood: '#8aa820', hunt: true }, // trubec roja (hmyz): rýchly, slabý, chodí v kŕdľoch, ide prednostne po jednotkách
@@ -1454,10 +1455,10 @@
   const chestTxt = n => '<img class="chest" src="' + ICONS.chest + '">' + n;
   const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
 
-  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 4. štítonoši (do pätiny)
+  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny)
   function swarmType(w) {
-    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0;
-    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : 'drone';
+    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0;
+    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : 'drone';
   }
   function buildWave(w) {
     const m = st.mission, dm = diffM(m), ew = w + (dm - 1) * DIFF.typeShift;
@@ -1725,6 +1726,8 @@
   // trubce a pľuvači tesne za ním (v tieni štítu) dostanú pri zásahu spredu SHIELD_COVER
   const SHIELD_MUL = 0.33, SHIELD_COVER = 0.6;
   const FACE8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
+  const SWARM_DODGE = 0.5; // roj múch: polovica jednotlivých striel preletí pomedzi muchy (plošné útoky zasiahnu vždy)
+  let hitSingle = false;
   let hitDir = null; // smer letiacej strely pri jej zásahu (impact), inak null – údery zblízka a kúzla štít neberie
   const frontal = (s, dir) => { const f = FACE8[s.face8 == null ? 2 : s.face8], n = Math.hypot(dir[0], dir[1]) || 1; return (f[0] * dir[0] + f[1] * dir[1]) / n < -0.35; };
   function shieldMul(e) {
@@ -1738,6 +1741,7 @@
   function damage(e, dmg, siege) {
     if (e.dead) return;
     if (e.d.giant) dmg *= siege ? GIANT_SIEGE : GIANT_ARMOR;
+    if (e.d.swarm && hitDir && hitSingle && Math.random() < SWARM_DODGE) { part(e.x, e.y - 14, (Math.random() - 0.5) * 20, -12, 0.25, '#9c809a', 0); return; } // strela preletí pomedzi muchy
     const sm = shieldMul(e); dmg *= sm;
     e.hp -= dmg;
     e.flash = 0.08;
@@ -2756,6 +2760,22 @@
     return v.walk[Math.floor(time * (set === SPR.bat8 ? 15 : 10) + (o.slot || o.ph || 0) * 1.7) % v.walk.length];
   }
   // netopier v jemnej kresbe (hráčov za orkov, zakliaty nepriateľ, nepriateľ za ľudí): tieň pod ním, mávanie, pri útoku výpad
+  // roj múch: 1–3 muchy (podľa zdravia) krúžia okolo stredu, každá iná fáza mávania; pri útoku výpad všetkých
+  function drawSwarm(e, time) {
+    const set = SPR.fly8, n = Math.max(1, Math.ceil(3 * e.hp / e.max));
+    const dx = e.x - (e._fx == null ? e.x : e._fx), dy = e.y - (e._fy == null ? e.y : e._fy);
+    e._fx = e.x; e._fy = e.y;
+    if (Math.hypot(dx, dy) > 0.05) e.face8 = dir8(dx, dy);
+    if (e.lunge > 0 && e.aimP) e.face8 = dir8(e.aimP.x - e.x, e.aimP.y - e.y);
+    const v = set[e.face8 == null ? 2 : e.face8], ph = e.ph || 0;
+    shadow(e.x, e.y + 2, 3 + n);
+    for (let k = 0; k < n; k++) {
+      const a = ph + k * 2.09 + time * 2.4 + Math.sin(time * 4.2 + k * 2) * 0.6, r = n > 1 ? 8 + Math.sin(time * 4.3 + k * 1.7) * 2 : 0;
+      const fr = e.lunge > 0 ? v.atk[e.lunge > 0.075 ? 1 : 2] : e.attacking && e.atk < 0.3 ? v.atk[0] : v.walk[Math.floor(time * 20 + k * 1.3 + ph) % v.walk.length];
+      const x = e.x + Math.cos(a) * r, y = e.y - 4 + Math.sin(a) * r * 0.75 + Math.sin(time * 6 + k + ph) * 1.2;
+      g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, Math.round((x - fr.w / 2) * 2) / 2, Math.round((y - fr.h) * 2) / 2, fr.w, fr.h);
+    }
+  }
   function drawBat8(o, fr, time, ph) {
     shadow(o.x, o.y + 2, 3);
     g.drawImage(o.flash > 0 ? hitSpr(fr) : fr.c, Math.round((o.x - fr.w / 2) * 2) / 2, Math.round((o.y - 3 - fr.h + Math.sin(time * 6 + ph) * 1.5) * 2) / 2, fr.w, fr.h);
@@ -3706,7 +3726,7 @@
         const step = p.spd * dt;
         p.x += p.vx * step; p.y += p.vy * step; p.trav += step;
         for (const e of st.enemies) if (!e.dead && !e.d.fly && !p.hit.has(e) && Math.hypot(e.x - p.x, (e.y - e.h * 0.5) - p.y) < 6) {
-          p.hit.add(e); hitDir = [p.vx, p.vy]; damage(e, p.dmg * (p.hit.size === 1 ? 1 : 0.75)); hitDir = null;
+          p.hit.add(e); hitDir = [p.vx, p.vy]; hitSingle = true; damage(e, p.dmg * (p.hit.size === 1 ? 1 : 0.75)); hitDir = null;
           for (let k = 0; k < 4; k++) part(e.x, e.y - e.h * 0.5, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, blood(e) || '#8c2018', 80);
         }
         if (p.trav >= p.max || p.y < -10 || p.x < -10 || p.x > W + 10) p.done = true;
@@ -3791,7 +3811,7 @@
   }
 
   function impact(p) { // smer strely pre štít štítonoša
-    hitDir = p.arc ? [p.tx - p.sx, p.ty - p.sy] : p.vx != null ? [p.vx, p.vy] : null;
+    hitDir = p.arc ? [p.tx - p.sx, p.ty - p.sy] : p.vx != null ? [p.vx, p.vy] : null; hitSingle = !p.splash && p.k !== 'rock';
     try { impact0(p); } finally { hitDir = null; }
   }
   function impact0(p) {
@@ -3938,6 +3958,7 @@
       return;
     }
     const frames = SPR[foeSpr(e.d.spr)];
+    if (e.d.swarm && SPR.fly8) { drawSwarm(e, time); return; }
     if (e.d.fly && foeSpr(e.d.spr) === 'falcon') { // za orkov: ľudský sokol, pred zásahom strmhlav, pri zásahu pazúry
       drawBat8(e, falconFrame(e, time, SPR.falcon8, e.lunge > 0 ? 1 : e.attacking && e.atk < 0.3 ? 0 : null), time, e.ph);
       return;

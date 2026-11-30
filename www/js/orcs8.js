@@ -515,7 +515,10 @@ function initOrcSprites() {
   lazySpr('spitter', () => SPR.spitter8[2].walk);
   // štítonoš roja z PixelLabu (shieldb-art.js, útok dorobený tools/ram-insect-anim.py): nápriah, náraz štítom, iskry
   lazySpr('shieldb8', () => { const set = buildArt8(SHIELDB_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
-  lazySpr('shieldb', () => SPR.shieldb8[2].walk); // rozmery a starý kresliaci kód (snímky smerom dole)
+  lazySpr('shieldb', () => SPR.shieldb8[2].walk);
+  // mucha roja z PixelLabu (fly-art.js, let a útok dorobené tools/fly-anim.py): v hre kŕdeľ 1–3 múch (drawSwarm)
+  lazySpr('fly8', () => buildArt8(FLY_ART, null, 3));
+  lazySpr('fly', () => SPR.fly8[2].walk); // rozmery a starý kresliaci kód (snímky smerom dole)
   // goblin-opravár z PixelLabu, jemná kresba (gobrepair-art.js): Dielňa za orkov, atk = 4 údery paličkou pri oprave
   lazySpr('gobrepair8', () => buildArt8(GOBREPAIR_ART, null, 3));
   lazySpr('sapper8', () => buildUnit8({ body: SA8, hand: GB8_HAND, legs: GOB_LEGS, noWeapon: true, fist: 'o' }));
