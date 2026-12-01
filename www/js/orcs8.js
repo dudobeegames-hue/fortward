@@ -521,7 +521,11 @@ function initOrcSprites() {
   lazySpr('fly', () => SPR.fly8[2].walk);
   // vrtár roja z PixelLabu (burrow-art.js, útok dorobený tools/ram-insect-anim.py): výpad vrtákom, iskry
   lazySpr('burrow8', () => { const set = buildArt8(BURROW_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
-  lazySpr('burrow', () => SPR.burrow8[2].walk); // rozmery a starý kresliaci kód (snímky smerom dole)
+  lazySpr('burrow', () => SPR.burrow8[2].walk);
+  // matka kukiel roja z PixelLabu (brood-art.js, útok dorobený tools/ram-insect-anim.py) a jej vajíčko (egg-art.js)
+  lazySpr('brood8', () => { const set = buildArt8(BROOD_ART, null, 2); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
+  lazySpr('brood', () => SPR.brood8[2].walk);
+  lazySpr('egg', () => [artBuilding(EGG_ART, 0, false)]); // vajíčko: jedna kresba (SPR.x[0] = rozmery pri spawnEnemy)
   // goblin-opravár z PixelLabu, jemná kresba (gobrepair-art.js): Dielňa za orkov, atk = 4 údery paličkou pri oprave
   lazySpr('gobrepair8', () => buildArt8(GOBREPAIR_ART, null, 3));
   lazySpr('sapper8', () => buildUnit8({ body: SA8, hand: GB8_HAND, legs: GOB_LEGS, noWeapon: true, fist: 'o' }));

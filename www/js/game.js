@@ -158,6 +158,8 @@
     shaman:  { spr: 'shaman',  hp: 45,  speed: 12, atk: 5,  atkCd: 1.2, gold: 15, blood: '#62a03a', heals: true },
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
+    brood:   { spr: 'brood',   hp: 170, speed: 9,  atk: 6,  atkCd: 1.2, gold: 25, blood: '#8aa820', brood: true }, // matka kukiel roja (hmyz): pomaly ide za hordou a kladie vajíčka
+    egg:     { spr: 'egg',     hp: 14,  speed: 0,  atk: 0,  atkCd: 9,   gold: 1,  blood: '#c8e838', egg: true }, // vajíčko matky kukiel: o EGG_HATCH s sa z neho vyliahne trubec, dá sa skôr rozbiť
     burrow:  { spr: 'burrow',  hp: 45,  speed: 16, atk: 18, atkCd: 1.0, gold: 10, blood: '#8aa820', burrow: true }, // vrtár roja (hmyz): pred hradbami sa zavŕta, vyhrabe sa pri veži či hrade
     swarm:   { spr: 'fly',     hp: 22,  speed: 40, atk: 4,  atkCd: 0.6, gold: 5,  blood: '#8aa820', fly: true, swarm: true }, // roj múch (hmyz): kŕdeľ letí ponad hradby, jednotlivé strely sa často minú
     shieldb: { spr: 'shieldb', hp: 95,  speed: 10, atk: 14, atkCd: 1.4, gold: 12, blood: '#8aa820', shield: true }, // štítonoš roja (hmyz): tank, štít spredu zachytí strely
@@ -1456,7 +1458,7 @@
   const chestTxt = n => '<img class="chest" src="' + ICONS.chest + '">' + n;
   const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
 
-  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %)
+  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %), od 6. matka kukiel (od 12. dve)
   function swarmType(w) {
     const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0, pB = w >= 5 ? Math.min(0.12, 0.05 + (w - 5) * 0.01) : 0;
     return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : r < pS + pP + pF + pB ? 'burrow' : 'drone';
@@ -1489,6 +1491,7 @@
       else if (r2 < pSh + pRam + pBat + pArc) type = 'garcher';
       q.push({ type: st.endless ? swarmType(w) : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
     }
+    if (st.endless && w >= 6) for (let k = 0; k < (w >= 12 ? 2 : 1); k++) q.splice(Math.floor(q.length * (0.25 + k * 0.3)), 0, { type: 'brood', gap: 1.5, hpMul }); // matka kukiel ide v prvej tretine hordy
     if (st.endless) return q; // roj zatiaľ nemá bossov ani obrov
     const mw = missionWaves(m), bossWave = st.endless || mw >= 10 ? w % 5 === 0 : w === mw; // kratšie misie: boss len v poslednej vlne
     if (bossWave) { // boss v 5. a 10. vlne, v posledných misiách dvaja
@@ -1824,6 +1827,36 @@
   }
 
   // ---------------- Update ----------------
+  // ---- matka kukiel roja: každých BROOD_EVERY s zastane a znesie za seba vajíčko (najviac BROOD_MAX naraz);
+  // z vajíčka sa po EGG_HATCH s vyliahne trubec so zdravím podľa sily vlny (vajíčko sa dá skôr rozbiť)
+  const BROOD_EVERY = 4.5, BROOD_LAY = 0.6, BROOD_MAX = 4, EGG_HATCH = 3;
+  function broodLay(e, dt) {
+    if (e.layT == null) e.layT = 2 + Math.random() * 1.5;
+    if (e.laying > 0) { // znáša: stojí, sliz kvapká
+      e.laying -= dt; e.attacking = false;
+      if (Math.random() < dt * 10) part(e.x + (Math.random() - 0.5) * 8, e.y - 6, (Math.random() - 0.5) * 10, -4, 0.4, Math.random() < 0.5 ? '#c8e838' : '#8aa820', 60);
+      if (e.laying <= 0) {
+        const f = FACE8[e.face8 == null ? 2 : e.face8], egg = spawnEnemy({ type: 'egg', hpMul: e.max / ENEMY.brood.hp });
+        egg.x = e.x - f[0] * 10; egg.y = Math.max(G.gy0 + 6, e.y - f[1] * 8); egg.entry = false; egg.hatch = EGG_HATCH; egg.mom = e; egg.ph = Math.random() * 6;
+        for (let k = 0; k < 10; k++) part(egg.x, egg.y - 4, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.45, ['#f0ff90', '#c8e838', '#5a6a18'][k % 3], 80);
+      }
+      return true;
+    }
+    e.layT -= dt;
+    if (e.layT <= 0 && e.y > G.gy0 + 16) {
+      e.layT = BROOD_EVERY;
+      if (st.enemies.filter(o => o.d.egg && o.mom === e && !o.dead).length < BROOD_MAX) { e.laying = BROOD_LAY; return true; }
+    }
+    return false;
+  }
+  function updateEgg(e, dt) {
+    e.hatch -= dt;
+    if (e.hatch > 0) return;
+    e.dead = true; // vyliahne sa (bez zlata, bez krvi)
+    const d = spawnEnemy({ type: 'drone', hpMul: e.max / ENEMY.egg.hp });
+    d.x = e.x; d.y = e.y; d.entry = false;
+    for (let k = 0; k < 12; k++) part(e.x, e.y - 5, (Math.random() - 0.5) * 36, -Math.random() * 26, 0.45, ['#f0ff90', '#c8e838', '#8aa820', '#120c10'][k % 4], 90);
+  }
   // ---- vrtár roja: pred hradbami (pri zóne alebo pri stavbe) sa zavŕta, pod zemou ho nič nevidí ani nezastaví
   // (je mimo st.enemies, v st.burrows), vyhrabe sa vedľa najbližšej veže či inej stavby (nie hradby), inak pri hrade, a búra ju
   const BURROW_NEAR = 22, BURROW_DIG = 0.5;
@@ -1967,6 +2000,8 @@
   const footTo = (e, tx, ty, sp, dt) => !e.d.fly && st.camp && campWallBetween(e, { x: tx, y: ty }) ? campStep(e, tx, ty, sp, dt) : moveTo(e, tx, ty, sp, dt);
   const SIEGE_AGGRO = 34; // na takú diaľku horda zbadá obliehací stroj a vyrazí naň
   function updateEnemy(e, dt) {
+    if (e.d.egg) { updateEgg(e, dt); return; }
+    if (e.d.brood && !e.entry && broodLay(e, dt)) return;
     e.flash = Math.max(0, e.flash - dt);
     e.lunge = Math.max(0, e.lunge - dt);
     e.attacking = false;
@@ -4015,6 +4050,12 @@
     }
     const frames = SPR[foeSpr(e.d.spr)];
     if (e.d.swarm && SPR.fly8) { drawSwarm(e, time); return; }
+    if (e.d.egg) { // vajíčko: pred vyliahnutím sa trasie a pulzuje
+      const fr = SPR.egg[0], sh = e.hatch < 1.2 ? Math.round(Math.sin(time * 40 + e.ph) * (1.2 - e.hatch)) * 0.5 : 0;
+      shadow(e.x, e.y, 4);
+      g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, Math.round((e.x - fr.w / 2 + sh) * 2) / 2, Math.round((e.y - fr.h + 1) * 2) / 2, fr.w, fr.h);
+      return;
+    }
     if (e.d.fly && foeSpr(e.d.spr) === 'falcon') { // za orkov: ľudský sokol, pred zásahom strmhlav, pri zásahu pazúry
       drawBat8(e, falconFrame(e, time, SPR.falcon8, e.lunge > 0 ? 1 : e.attacking && e.atk < 0.3 ? 0 : null), time, e.ph);
       return;
