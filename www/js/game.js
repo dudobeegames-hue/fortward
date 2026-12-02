@@ -158,6 +158,7 @@
     shaman:  { spr: 'shaman',  hp: 45,  speed: 12, atk: 5,  atkCd: 1.2, gold: 15, blood: '#62a03a', heals: true },
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
+    guardian: { spr: 'guardian', hp: 600, speed: 9, atk: 30, atkCd: 1.4, gold: 120, blood: '#c82040', boss: true, guardian: true, title: 'Strážca kryštálu' }, // boss roja: posilňuje roj okolo, sprievod ho chráni, seká viacerých naraz
     brood:   { spr: 'brood',   hp: 170, speed: 9,  atk: 6,  atkCd: 1.2, gold: 25, blood: '#8aa820', brood: true }, // matka kukiel roja (hmyz): pomaly ide za hordou a kladie vajíčka
     egg:     { spr: 'egg',     hp: 14,  speed: 0,  atk: 0,  atkCd: 9,   gold: 1,  blood: '#c8e838', egg: true }, // vajíčko matky kukiel: o EGG_HATCH s sa z neho vyliahne trubec, dá sa skôr rozbiť
     burrow:  { spr: 'burrow',  hp: 45,  speed: 16, atk: 18, atkCd: 1.0, gold: 10, blood: '#8aa820', burrow: true }, // vrtár roja (hmyz): pred hradbami sa zavŕta, vyhrabe sa pri veži či hrade
@@ -755,7 +756,7 @@
   const HORDE_SPR = { goblin: 'gobknife' }; // za ľudí: goblin hordy = goblin s nožíkom z PixelLabu (gobknife-art.js)
   const foeSpr = k => (isOrc() ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
   const enemyIntro = m => (isOrc() ? ORC_ENEMY_INTRO : ENEMY_INTRO)[m];
-  const bossName = d => isOrc() ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
+  const bossName = d => d.guardian ? d.title : isOrc() ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
     : d.king ? 'Veľkráľ' : d.title || 'Vojvodca';
 
   // ---------------- Mriežka ----------------
@@ -1492,7 +1493,8 @@
       q.push({ type: st.endless ? swarmType(w) : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
     }
     if (st.endless && w >= 6) for (let k = 0; k < (w >= 12 ? 2 : 1); k++) q.splice(Math.floor(q.length * (0.25 + k * 0.3)), 0, { type: 'brood', gap: 1.5, hpMul }); // matka kukiel ide v prvej tretine hordy
-    if (st.endless) return q; // roj zatiaľ nemá bossov ani obrov
+    if (st.endless && w % 5 === 0) q.splice(Math.floor(q.length * 0.2), 0, { type: 'guardian', gap: 1.5, hpMul: tr.hp * ENDLESS_BASE * Math.pow(ENDLESS_HP, w - 5) * (w % 10 === 0 ? 1.4 : 1) }); // boss roja (v 10. vlne silnejší, kým nebude úľový koloss)
+    if (st.endless) return q; // roj zatiaľ nemá obrov
     const mw = missionWaves(m), bossWave = st.endless || mw >= 10 ? w % 5 === 0 : w === mw; // kratšie misie: boss len v poslednej vlne
     if (bossWave) { // boss v 5. a 10. vlne, v posledných misiách dvaja
       const tenth = st.endless ? w % 10 === 0 : w === mw; // v nekonečnej obrane je každá 10. vlna ako posledná
@@ -1729,6 +1731,9 @@
   // štít štítonoša roja: strela, ktorá ho trafí spredu (proti smeru, kam hľadí), ho zraní len na SHIELD_MUL;
   // trubce a pľuvači tesne za ním (v tieni štítu) dostanú pri zásahu spredu SHIELD_COVER
   const SHIELD_MUL = 0.33, SHIELD_COVER = 0.6;
+  // strážca kryštálu: aura (rýchlosť pohybu aj útoku roja v GUARD_AURA_R), sek do GUARD_CLEAVE, živý štít (3 jednotky roja v GUARD_GUARDS_R = polovičné poškodenie)
+  const GUARD_AURA = 1.25, GUARD_AURA_R = 50, GUARD_CLEAVE = 16, GUARD_GUARDS_R = 30;
+  let curAtk = null, cleaving = false;
   const FACE8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
   const SWARM_DODGE = 0.5; // roj múch: polovica jednotlivých striel preletí pomedzi muchy (plošné útoky zasiahnu vždy)
   let hitSingle = false;
@@ -1746,7 +1751,9 @@
     if (e.dead) return;
     if (e.d.giant) dmg *= siege ? GIANT_SIEGE : GIANT_ARMOR;
     if (e.d.swarm && hitDir && hitSingle && Math.random() < SWARM_DODGE) { part(e.x, e.y - 14, (Math.random() - 0.5) * 20, -12, 0.25, '#9c809a', 0); return; } // strela preletí pomedzi muchy
-    const sm = shieldMul(e); dmg *= sm;
+    let sm = shieldMul(e);
+    if (e.d.guardian && st.enemies.filter(o => o !== e && !o.dead && !o.d.egg && Math.hypot(o.x - e.x, o.y - e.y) < GUARD_GUARDS_R).length >= 3) sm *= 0.5; // sprievod roja ho chráni
+    dmg *= sm;
     e.hp -= dmg;
     e.flash = 0.08;
     AUDIO.play('hit');
@@ -1757,6 +1764,11 @@
 
   function kill(e, quiet) { // quiet = premena zakliatím: bez krvi
     e.dead = true;
+    if (e.d.guardian) { // kryštály prasknú: roj okolo stratí velenie a je na 2 s omráčený
+      for (const o of st.enemies) if (!o.dead && o !== e && !o.d.egg && Math.hypot(o.x - e.x, o.y - e.y) < 70) o.stunT = Math.max(o.stunT || 0, 2);
+      for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 20 + Math.random() * 60; part(e.x, e.y - 20, Math.cos(a) * v, Math.sin(a) * v - 10, 0.8, ['#ffb0b8', '#ff5a6a', '#c82040', '#5a0a1e'][k % 4], 100); }
+      st.shake = Math.max(st.shake, 0.5);
+    }
     AUDIO.play('die'); AUDIO.play('coin');
     const gain = Math.round(e.d.gold * goldMul() * (1 + 0.04 * perk('loot')));
     if (!isAssault()) { // pri útoku na hrad sa za zabitých neplatí
@@ -1827,6 +1839,19 @@
   }
 
   // ---------------- Update ----------------
+  // ---- strážca kryštálu (boss roja): aura pre roj okolo, pri polovici zdravia výkrik a kŕdeľ múch
+  function updateGuardians(dt) {
+    const gs = st.enemies.filter(e => e.d.guardian && !e.dead);
+    for (const e of st.enemies) e.aura = !e.d.guardian && !e.d.egg && gs.some(g0 => Math.hypot(g0.x - e.x, g0.y - e.y) < GUARD_AURA_R);
+    for (const g0 of gs) {
+      if (g0.screamT > 0) g0.screamT -= dt;
+      if (!g0.screamed && g0.hp < g0.max * 0.5) { // výkrik: kryštály zažiaria, privolá roj múch
+        g0.screamed = true; g0.screamT = 0.8; st.shake = Math.max(st.shake, 0.3); AUDIO.play('boss');
+        for (let k = 0; k < 3; k++) { const f = spawnEnemy({ type: 'swarm', hpMul: g0.max / ENEMY.guardian.hp }); f.x = g0.x + (k - 1) * 14; f.y = Math.max(G.gy0 + 4, g0.y - 18); f.entry = false; }
+        for (let k = 0; k < 30; k++) { const a = Math.random() * 6.28, v = 20 + Math.random() * 50; part(g0.x, g0.y - 20, Math.cos(a) * v, Math.sin(a) * v, 0.6, ['#ffb0b8', '#ff5a6a', '#c82040'][k % 3], 0); }
+      }
+    }
+  }
   // ---- matka kukiel roja: každých BROOD_EVERY s zastane a znesie za seba vajíčko (najviac BROOD_MAX naraz);
   // z vajíčka sa po EGG_HATCH s vyliahne trubec so zdravím podľa sily vlny (vajíčko sa dá skôr rozbiť)
   const BROOD_EVERY = 4.5, BROOD_LAY = 0.6, BROOD_MAX = 4, EGG_HATCH = 3;
@@ -2041,12 +2066,12 @@
       return;
     }
     if (e.d.burrow && !e.dug && !e.entry && burrowDue(e)) { e.goUnder = true; return; } // vrtár sa zavŕta (presun pod zem po slučke nepriateľov)
-    const slow = (e.chillT > 0 ? 0.5 : 1) * (campHas('drum') ? CAMP_DRUM : 1); // vojnový bubon tábora hordu zrýchli
+    const slow = (e.chillT > 0 ? 0.5 : 1) * (campHas('drum') ? CAMP_DRUM : 1) * (e.aura ? GUARD_AURA : 1); // vojnový bubon tábora hordu zrýchli, strážca kryštálu roj okolo seba
     const attackFn = (fn) => {
       if (e.d.heals) { e.attacking = false; return; } // liečiteľ len lieči – neútočí na vojakov ani budovy
       e.attacking = true;
       e.atk -= dt * slow;
-      if (e.atk <= 0) { e.atk = e.d.atkCd; e.lunge = 0.15; fn(); }
+      if (e.atk <= 0) { e.atk = e.d.atkCd; e.lunge = 0.15; curAtk = e; fn(); curAtk = null; }
     };
     // vlčí jazdec: prebehne cez líniu (zastavia ho len kopijníci) a ide po lukostrelcoch mimo hradieb
     if (e.d.flank && !e.guard) {
@@ -2325,6 +2350,11 @@
   }
 
   function hitUnit(u, dmg) {
+    if (curAtk && curAtk.d.guardian && !cleaving) { // strážca kryštálu: sek čepeľami zasiahne všetkých pred ním
+      cleaving = true; const g0 = curAtk, f = FACE8[g0.face8 == null ? 2 : g0.face8];
+      for (const o of st.soldiers.concat(st.king && !st.king.dead ? [st.king] : [])) if (o !== u && !o.dead && !o.fly && Math.hypot(o.x - g0.x, o.y - g0.y) < GUARD_CLEAVE && (o.x - g0.x) * f[0] + (o.y - g0.y) * f[1] > -2) hitUnit(o, dmg);
+      cleaving = false;
+    }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
     u.hp -= dmg * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
     part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, '#e84838', 100);
@@ -3689,6 +3719,7 @@
       st.spawnT -= dt;
       if (st.spawnT <= 0) { spawnFromCamp(st.spawnQ.shift()); st.spawnT = st.spawnQ.length ? st.spawnQ[0].gap : 0; }
     }
+    updateGuardians(dt);
     for (const e of st.enemies) { if (!e.dead) updateEnemy(e, dt); if (st.phase !== 'battle') return; }
     updateBurrows(dt);
     updateCamp(dt);
@@ -4040,7 +4071,7 @@
       shadow(e.x, e.y, Math.ceil(e.w * 0.35));
       if (e.d.boss) {
         g.globalCompositeOperation = 'lighter';
-        g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant ? 0.04 : 0.08)) + ')';
+        g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
         g.beginPath(); g.ellipse(e.x, e.y - e.h / 2, e.w * 0.75, e.h * 0.7, 0, 0, 6.29); g.fill();
         g.globalCompositeOperation = 'source-over';
       }
@@ -4049,6 +4080,10 @@
       return;
     }
     const frames = SPR[foeSpr(e.d.spr)];
+    if (e.aura || (e.d.guardian && e.screamT > 0)) { // posilnený strážcom kryštálu: jemná červená žiara pod ním (pri výkriku žiari strážca)
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,60,80,' + (e.d.guardian ? 0.35 : 0.12 + Math.sin(time * 6 + (e.ph || 0)) * 0.05) + ')';
+      g.beginPath(); g.ellipse(e.x, e.y - (e.d.guardian ? 16 : 2), e.d.guardian ? 22 : e.w * 0.45, e.d.guardian ? 20 : 3, 0, 0, 6.29); g.fill(); g.globalCompositeOperation = 'source-over';
+    }
     if (e.d.swarm && SPR.fly8) { drawSwarm(e, time); return; }
     if (e.d.egg) { // vajíčko: pred vyliahnutím sa trasie a pulzuje
       const fr = SPR.egg[0], sh = e.hatch < 1.2 ? Math.round(Math.sin(time * 40 + e.ph) * (1.2 - e.hatch)) * 0.5 : 0;
@@ -4079,7 +4114,7 @@
     shadow(e.x, e.y, Math.ceil(fr.w * 0.35));
     if (e.d.boss) {
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant ? 0.04 : 0.08)) + ')'; // obra žiara nezakryje
+      g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
       g.beginPath(); g.ellipse(e.x, e.y - fr.h / 2, fr.w * 0.75, fr.h * 0.7, 0, 0, 6.29); g.fill();
       g.globalCompositeOperation = 'source-over';
     }
