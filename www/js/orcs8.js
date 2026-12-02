@@ -529,6 +529,9 @@ function initOrcSprites() {
   lazySpr('guardian8', () => { const set = buildArt8(GUARDIAN_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.35; return set; });
   lazySpr('guardian', () => SPR.guardian8[2].walk);
   lazySpr('egg', () => [artBuilding(EGG_ART, 0, false)]);
+  // úľový koloss, obor roja z PixelLabu (colossus-art.js, útok dorobený tools/ram-insect-anim.py)
+  lazySpr('colossus8', () => { const set = buildArt8(COLOSSUS_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.4; return set; });
+  lazySpr('colossus', () => SPR.colossus8[2].walk);
   // kyselinová bomba roja z PixelLabu (bomb-art.js, napučanie pred výbuchom dorobené tools/bomb-anim.py)
   lazySpr('acidbomb8', () => { const set = buildArt8(BOMB_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; return set; });
   lazySpr('acidbomb', () => SPR.acidbomb8[2].walk); // vajíčko: jedna kresba (SPR.x[0] = rozmery pri spawnEnemy)

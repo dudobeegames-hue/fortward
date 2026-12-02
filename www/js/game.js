@@ -160,6 +160,7 @@
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
     guardian: { spr: 'guardian', hp: 600, speed: 9, atk: 30, atkCd: 1.4, gold: 120, blood: '#c82040', boss: true, guardian: true, title: 'Strážca kryštálu' }, // boss roja: posilňuje roj okolo, sprievod ho chráni, seká viacerých naraz
     acidbomb: { spr: 'acidbomb', hp: 10, speed: 24, atk: 0, atkCd: 9, gold: 4, blood: '#c8e838', bomb: true }, // kyselinová bomba roja (hmyz): dobehne k stavbe či jednotke, nafúkne sa a praskne
+    colossus: { spr: 'colossus', hp: 1500, speed: 6, atk: 55, atkCd: 1.8, gold: 220, blood: '#c8e838', boss: true, colossus: true, title: 'Úľový koloss' }, // obor roja: pancier, dupnutie, z úľa vylietajú muchy
     brood:   { spr: 'brood',   hp: 170, speed: 9,  atk: 6,  atkCd: 1.2, gold: 25, blood: '#8aa820', brood: true }, // matka kukiel roja (hmyz): pomaly ide za hordou a kladie vajíčka
     egg:     { spr: 'egg',     hp: 14,  speed: 0,  atk: 0,  atkCd: 9,   gold: 1,  blood: '#c8e838', egg: true }, // vajíčko matky kukiel: o EGG_HATCH s sa z neho vyliahne trubec, dá sa skôr rozbiť
     burrow:  { spr: 'burrow',  hp: 45,  speed: 16, atk: 18, atkCd: 1.0, gold: 10, blood: '#8aa820', burrow: true }, // vrtár roja (hmyz): pred hradbami sa zavŕta, vyhrabe sa pri veži či hrade
@@ -757,7 +758,7 @@
   const HORDE_SPR = { goblin: 'gobknife' }; // za ľudí: goblin hordy = goblin s nožíkom z PixelLabu (gobknife-art.js)
   const foeSpr = k => (isOrc() ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
   const enemyIntro = m => (isOrc() ? ORC_ENEMY_INTRO : ENEMY_INTRO)[m];
-  const bossName = d => d.guardian ? d.title : isOrc() ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
+  const bossName = d => d.guardian || d.colossus ? d.title : isOrc() ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
     : d.king ? 'Veľkráľ' : d.title || 'Vojvodca';
 
   // ---------------- Mriežka ----------------
@@ -1494,8 +1495,8 @@
       q.push({ type: st.endless ? swarmType(w) : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
     }
     if (st.endless && w >= 6) for (let k = 0; k < (w >= 12 ? 2 : 1); k++) q.splice(Math.floor(q.length * (0.25 + k * 0.3)), 0, { type: 'brood', gap: 1.5, hpMul }); // matka kukiel ide v prvej tretine hordy
-    if (st.endless && w % 5 === 0) q.splice(Math.floor(q.length * 0.2), 0, { type: 'guardian', gap: 1.5, hpMul: tr.hp * ENDLESS_BASE * Math.pow(ENDLESS_HP, w - 5) * (w % 10 === 0 ? 1.4 : 1) }); // boss roja (v 10. vlne silnejší, kým nebude úľový koloss)
-    if (st.endless) return q; // roj zatiaľ nemá obrov
+    if (st.endless && w % 5 === 0) q.splice(Math.floor(q.length * 0.15), 0, { type: w % 10 === 0 ? 'colossus' : 'guardian', gap: 2, hpMul: tr.hp * ENDLESS_BASE * Math.pow(ENDLESS_HP, w - 5) }); // boss roja: v 5., 15. … strážca kryštálu, v 10., 20. … úľový koloss
+    if (st.endless) return q;
     const mw = missionWaves(m), bossWave = st.endless || mw >= 10 ? w % 5 === 0 : w === mw; // kratšie misie: boss len v poslednej vlne
     if (bossWave) { // boss v 5. a 10. vlne, v posledných misiách dvaja
       const tenth = st.endless ? w % 10 === 0 : w === mw; // v nekonečnej obrane je každá 10. vlna ako posledná
@@ -1733,6 +1734,8 @@
   // trubce a pľuvači tesne za ním (v tieni štítu) dostanú pri zásahu spredu SHIELD_COVER
   const SHIELD_MUL = 0.33, SHIELD_COVER = 0.6;
   // strážca kryštálu: aura (rýchlosť pohybu aj útoku roja v GUARD_AURA_R), sek do GUARD_CLEAVE, živý štít (3 jednotky roja v GUARD_GUARDS_R = polovičné poškodenie)
+  // úľový koloss: pancier, dupnutie (jednotky a stavby v COLOSSUS_STOMP), každých COLOSSUS_FLIES s kŕdeľ múch, pri štvrtine zdravia úľ praskne
+  const COLOSSUS_ARMOR = 0.6, COLOSSUS_STOMP = 18, COLOSSUS_FLIES = 6;
   const GUARD_AURA = 1.25, GUARD_AURA_R = 50, GUARD_CLEAVE = 16, GUARD_GUARDS_R = 30;
   let curAtk = null, cleaving = false;
   const FACE8 = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
@@ -1753,6 +1756,7 @@
     if (e.d.giant) dmg *= siege ? GIANT_SIEGE : GIANT_ARMOR;
     if (e.d.swarm && hitDir && hitSingle && Math.random() < SWARM_DODGE) { part(e.x, e.y - 14, (Math.random() - 0.5) * 20, -12, 0.25, '#9c809a', 0); return; } // strela preletí pomedzi muchy
     let sm = shieldMul(e);
+    if (e.d.colossus) sm *= COLOSSUS_ARMOR; // hrubý pancier úľového kolosa (horenie a jed idú mimo damage – naplno)
     if (e.d.guardian && st.enemies.filter(o => o !== e && !o.dead && !o.d.egg && Math.hypot(o.x - e.x, o.y - e.y) < GUARD_GUARDS_R).length >= 3) sm *= 0.5; // sprievod roja ho chráni
     dmg *= sm;
     e.hp -= dmg;
@@ -1766,6 +1770,7 @@
   function kill(e, quiet) { // quiet = premena zakliatím: bez krvi
     if (e.d.bomb && !e.burst && !quiet) { e.dead = true; bombBurst(e, false); }
     e.dead = true;
+    if (e.d.colossus) { (st.acidPools || (st.acidPools = [])).push({ x: e.x, y: e.y, R: 24, t: 6, max: 6, dps: 8 * (e.pow || 1), bdps: 10 * (e.pow || 1), tick: 0 }); st.shake = Math.max(st.shake, 0.6); } // koloss sa rozpadne na veľkú kyselinovú mláku
     if (e.d.guardian) { // kryštály prasknú: roj okolo stratí velenie a je na 2 s omráčený
       for (const o of st.enemies) if (!o.dead && o !== e && !o.d.egg && Math.hypot(o.x - e.x, o.y - e.y) < 70) o.stunT = Math.max(o.stunT || 0, 2);
       for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, v = 20 + Math.random() * 60; part(e.x, e.y - 20, Math.cos(a) * v, Math.sin(a) * v - 10, 0.8, ['#ffb0b8', '#ff5a6a', '#c82040', '#5a0a1e'][k % 4], 100); }
@@ -1793,6 +1798,11 @@
   const shieldAt = (x, y) => st.shields && st.shields.some(sh => Math.hypot(x - sh.x, (y - sh.y) / 0.7) < sh.R);
   function hitBuilding(b, dmg, attacker) {
     if (!BUILD[b.kind].hp) return; // ozdoby a pasce sa nedajú zbúrať
+    if (attacker && attacker.d && attacker.d.colossus && !cleaving) { // dupnutie úľového kolosa poškodí aj susedné stavby
+      cleaving = true;
+      for (const o of st.blds.slice()) if (o !== b && BUILD[o.kind].block && st.blds.includes(o) && Math.hypot(bCenter(o).x - attacker.x, bCenter(o).y - attacker.y) < COLOSSUS_STOMP + 8) hitBuilding(o, dmg * 0.6, null);
+      cleaving = false; colossusStompFx(attacker);
+    }
     if (b.holyT > 0 || shieldAt(bCenter(b).x, tileY(b.r) + T / 2)) { if (Math.random() < 0.3) part(bCenter(b).x, tileY(b.r) + 4, (Math.random() - 0.5) * 20, -10, 0.3, '#fff070', 0); return; }
     b.hp -= dmg; b.flash = 0.08;
     if (b.kind === 'stake' && attacker && !attacker.dead) { damage(attacker, stakeDmg()); part(attacker.x, attacker.y - 6, 0, -10, 0.3, '#c89a5a', 60); } // napichne sa na koly
@@ -1896,8 +1906,21 @@
     }
     st.acidPools = st.acidPools.filter(a => a.t > 0);
   }
+  function colossusStompFx(c0) { // prach a trhlina okolo nôh pri dupnutí
+    st.shake = Math.max(st.shake, 0.25); AUDIO.play('thud');
+    for (let k = 0; k < 16; k++) { const a = Math.random() * 6.28; part(c0.x + Math.cos(a) * 14, c0.y + Math.sin(a) * 5, Math.cos(a) * 25, -8 - Math.random() * 12, 0.45, ['#6e4422', '#3e2614', '#a86c38'][k % 3], 60); }
+  }
   // ---- strážca kryštálu (boss roja): aura pre roj okolo, pri polovici zdravia výkrik a kŕdeľ múch
   function updateGuardians(dt) {
+    for (const c0 of st.enemies) if (c0.d.colossus && !c0.dead && !c0.entry) {
+      const swarmAt = (n, spread) => { for (let k = 0; k < n; k++) { const f = spawnEnemy({ type: 'swarm', hpMul: c0.max / ENEMY.colossus.hp * 2 }); f.x = c0.x + (Math.random() - 0.5) * spread; f.y = Math.max(G.gy0 + 4, c0.y - 26 + (Math.random() - 0.5) * 8); f.entry = false; } };
+      c0.fliesT = (c0.fliesT == null ? COLOSSUS_FLIES * 0.5 : c0.fliesT) - dt;
+      if (c0.fliesT <= 0) { c0.fliesT = COLOSSUS_FLIES; swarmAt(1, 10); for (let k = 0; k < 8; k++) part(c0.x, c0.y - 30, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.5, ['#c8e838', '#5a6a18'][k % 2], 20); }
+      if (!c0.hiveBurst && c0.hp < c0.max * 0.25) { // úľ praskne: vyhrnie sa veľký roj
+        c0.hiveBurst = true; swarmAt(4, 30); st.shake = Math.max(st.shake, 0.4); AUDIO.play('boss');
+        for (let k = 0; k < 36; k++) { const a = Math.random() * 6.28, v = 20 + Math.random() * 60; part(c0.x, c0.y - 30, Math.cos(a) * v, Math.sin(a) * v - 10, 0.7, ['#f0ff90', '#c8e838', '#8aa820', '#ff5a6a'][k % 4], 60); }
+      }
+    }
     const gs = st.enemies.filter(e => e.d.guardian && !e.dead);
     for (const e of st.enemies) e.aura = !e.d.guardian && !e.d.egg && gs.some(g0 => Math.hypot(g0.x - e.x, g0.y - e.y) < GUARD_AURA_R);
     for (const g0 of gs) {
@@ -2283,7 +2306,7 @@
       }
     }
     // budova na dosah? horda ničí všetko, čo jej príde pod ruku
-    let nearB = null, nd = 3.5;
+    let nearB = null, nd = e.d.colossus ? 13 : 3.5; // úľový koloss je veľký – na stavbu dosiahne z diaľky
     if (e.d.ram) e.ramKey = null;
     for (const b of st.blds) {
       if (!BUILD[b.kind].block) continue;
@@ -2408,6 +2431,11 @@
   }
 
   function hitUnit(u, dmg) {
+    if (curAtk && curAtk.d.colossus && !cleaving) { // úľový koloss dupne: zasiahne všetkých okolo
+      cleaving = true; const c0 = curAtk;
+      for (const o of st.soldiers.concat(st.king && !st.king.dead ? [st.king] : [])) if (o !== u && !o.dead && !o.fly && Math.hypot(o.x - c0.x, o.y - c0.y) < COLOSSUS_STOMP) hitUnit(o, dmg * 0.6);
+      cleaving = false; colossusStompFx(c0);
+    }
     if (curAtk && curAtk.d.guardian && !cleaving) { // strážca kryštálu: sek čepeľami zasiahne všetkých pred ním
       cleaving = true; const g0 = curAtk, f = FACE8[g0.face8 == null ? 2 : g0.face8];
       for (const o of st.soldiers.concat(st.king && !st.king.dead ? [st.king] : [])) if (o !== u && !o.dead && !o.fly && Math.hypot(o.x - g0.x, o.y - g0.y) < GUARD_CLEAVE && (o.x - g0.x) * f[0] + (o.y - g0.y) * f[1] > -2) hitUnit(o, dmg);
@@ -4141,7 +4169,7 @@
       shadow(e.x, e.y, Math.ceil(e.w * 0.35));
       if (e.d.boss) {
         g.globalCompositeOperation = 'lighter';
-        g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
+        g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian || e.d.colossus ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian || e.d.colossus ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
         g.beginPath(); g.ellipse(e.x, e.y - e.h / 2, e.w * 0.75, e.h * 0.7, 0, 0, 6.29); g.fill();
         g.globalCompositeOperation = 'source-over';
       }
@@ -4184,7 +4212,7 @@
     shadow(e.x, e.y, Math.ceil(fr.w * 0.35));
     if (e.d.boss) {
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
+      g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian || e.d.colossus ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian || e.d.colossus ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
       g.beginPath(); g.ellipse(e.x, e.y - fr.h / 2, fr.w * 0.75, fr.h * 0.7, 0, 0, 6.29); g.fill();
       g.globalCompositeOperation = 'source-over';
     }
