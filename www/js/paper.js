@@ -218,7 +218,7 @@ const PAPER = (() => {
     const raceOf = opts.raceOf || (i => provs[i].race), spec = opts;
     // 5) hrady (kotvy provincií) – okolo nich a pod číslom sa značky nekreslia
     const keep = new Uint8Array(N);
-    const keepAt = (px, py) => { for (let y = py - 12; y <= py + 10; y++) for (let x = px - 8; x <= px + 8; x++) if (x >= 0 && y >= 0 && x < W && y < H) keep[y * W + x] = 1; };
+    const KS = spec.keepScale || 1, keepAt = (px, py) => { for (let y = py - 12 * KS; y <= py + 10 * KS; y++) for (let x = px - 8 * KS; x <= px + 8 * KS; x++) if (x >= 0 && y >= 0 && x < W && y < H) keep[y * W + x] = 1; };
     if (spec.castles) for (const p of provs) keepAt(p.x, p.y);
     for (const [px, py] of spec.keep || []) keepAt(px, py);
     // 6) farby
@@ -257,7 +257,8 @@ const PAPER = (() => {
       if (!col) col = pickRamp(ramp, Math.max(0, Math.min(1, v)), x, y);
       d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = 255;
     }
-    // 7) kreslené značky
+    // 7) kreslené značky; GS = mierka značiek (jemná papierová mapa ich kreslí po GS × GS pixeloch, rozostupy tiež GS-krát)
+    const GS = spec.glyphScale || 1, gsc = gl => GS === 1 ? gl : gl.flatMap(row => Array(GS).fill([...row].map(ch => ch.repeat(GS)).join('')));
     const put = (x, y, col) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const q = (y * W + x) * 4; d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; };
     const lit = (x, y, f) => { const q = (y * W + x) * 4; return [Math.min(255, d[q] * f), Math.min(255, d[q + 1] * f), Math.min(255, d[q + 2] * f)]; };
     const stamp = (gl, gx, gy, gcol) => gl.forEach((row, j) => { for (let i = 0; i < row.length; i++) {
@@ -275,23 +276,24 @@ const PAPER = (() => {
     const used = new Uint8Array(N), free = (gx, gy, w, h) => { for (let y = gy - 1; y <= gy + h; y++) for (let x = gx - 1; x <= gx + w; x++) if (x >= 0 && y >= 0 && x < W && y < H && used[y * W + x]) return false; return true; };
     const mark = (gx, gy, w, h) => { for (let y = gy; y < gy + h; y++) for (let x = gx; x < gx + w; x++) if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = 1; };
     const T = (x, y) => terr[Math.min(H - 1, y) * W + Math.min(W - 1, x)];
-    for (let y = 2; y < H - 8; y += 3) for (let x = 1 + ((y / 3 | 0) % 3) * 3; x < W - 12; x += 6) { // pohoria
-      const jx = x + Math.floor(hash2(x, y, 111) * 3) - 1, jy = y + Math.floor(hash2(y, x, 113) * 2);
-      const snow = T(jx + 5, jy + 1) === 5, g0 = snow ? G.mountS : G.mount;
-      const base = [1, 5, 9].filter(q => { const t = T(jx + q, jy + 5); return t === 4 || t === 5; }).length;
-      if (base >= 2 && fits(g0, jx, jy, t => t !== 1) && free(jx, jy, 11, 6)) { stamp(g0, jx, jy); mark(jx, jy, 11, 5); }
+    const GM = gsc(G.mount), GMS = gsc(G.mountS), GH = gsc(G.hill);
+    for (let y = 2 * GS; y < H - 8 * GS; y += 3 * GS) for (let x = (1 + ((y / (3 * GS) | 0) % 3) * 3) * GS; x < W - 12 * GS; x += 6 * GS) { // pohoria
+      const jx = x + (Math.floor(hash2(x, y, 111) * 3) - 1) * GS, jy = y + Math.floor(hash2(y, x, 113) * 2) * GS;
+      const snow = T(jx + 5 * GS, jy + GS) === 5, g0 = snow ? GMS : GM;
+      const base = [1, 5, 9].filter(q => { const t = T(jx + q * GS, jy + 5 * GS); return t === 4 || t === 5; }).length;
+      if (base >= 2 && fits(g0, jx, jy, t => t !== 1) && free(jx, jy, 11 * GS, 6 * GS)) { stamp(g0, jx, jy); mark(jx, jy, 11 * GS, 5 * GS); }
     }
-    for (let y = 2; y < H - 4; y += 5) for (let x = 2 + ((y / 5 | 0) & 1) * 4; x < W - 8; x += 9) { // pahorky
-      const jx = x + Math.floor(hash2(x, y, 115) * 4), jy = y + Math.floor(hash2(y, x, 117) * 3);
-      if (hash2(jx, jy, 119) < 0.75 && fits(G.hill, jx, jy, t => t === 2 || t === 4) && free(jx, jy, 7, 3) && (T(jx + 3, jy + 2) === 4 || hash2(jx, jy, 121) < 0.12)) { stamp(G.hill, jx, jy); mark(jx, jy, 7, 3); }
+    for (let y = 2 * GS; y < H - 4 * GS; y += 5 * GS) for (let x = (2 + ((y / (5 * GS) | 0) & 1) * 4) * GS; x < W - 8 * GS; x += 9 * GS) { // pahorky
+      const jx = x + Math.floor(hash2(x, y, 115) * 4) * GS, jy = y + Math.floor(hash2(y, x, 117) * 3) * GS;
+      if (hash2(jx, jy, 119) < 0.75 && fits(GH, jx, jy, t => t === 2 || t === 4) && free(jx, jy, 7 * GS, 3 * GS) && (T(jx + 3 * GS, jy + 2 * GS) === 4 || hash2(jx, jy, 121) < 0.12)) { stamp(GH, jx, jy); mark(jx, jy, 7 * GS, 3 * GS); }
     }
     // drobné značky podľa krajiny: [terén, značka, farba koruny, krok x, krok y, hustota]
     const SM = [[3, G.tree, OLIVE, 4, 3, 0.8], [9, G.pine, PINE, 5, 4, 0.75], [7, G.jtree, JUNG, 4, 3, 0.85], [7, G.palm, JUNG, 7, 6, 0.25], [6, G.dune, DUNE, 11, 6, 0.6], [8, G.berg, null, 13, 9, 0.35], [11, G.dead, null, 5, 4, 0.55], [10, G.spire, null, 7, 6, 0.5], [2, G.tree, OLIVE, 9, 7, 0.12]];
-    for (const [tt, gl, gc, sx, sy, dens] of SM) {
-      const gw = gl[0].length, gh = gl.length;
-      for (let y = 1; y < H - gh; y += sy) for (let x = 1 + ((y / sy | 0) % 2) * (sx >> 1); x < W - gw; x += sx) {
-        const jx = x + Math.floor(hash2(x, y, 123 + tt) * 2), jy = y + Math.floor(hash2(y, x, 125 + tt) * 2);
-        if (hash2(jx, jy, 127 + tt) < dens && fits(gl, jx, jy, t => t === tt) && free(jx, jy, gw, gh)) { stamp(gl, jx, jy, gc); mark(jx, jy, gw, gh - 1); }
+    for (const [tt, gl0, gc, sx0, sy0, dens] of SM) {
+      const gl = gsc(gl0), gw = gl[0].length, gh = gl.length, sx = sx0 * GS, sy = sy0 * GS;
+      for (let y = GS; y < H - gh; y += sy) for (let x = GS + ((y / sy | 0) % 2) * (sx0 >> 1) * GS; x < W - gw; x += sx) {
+        const jx = x + Math.floor(hash2(x, y, 123 + tt) * 2) * GS, jy = y + Math.floor(hash2(y, x, 125 + tt) * 2) * GS;
+        if (hash2(jx, jy, 127 + tt) < dens && fits(gl, jx, jy, t => t === tt) && free(jx, jy, gw, gh)) { stamp(gl, jx, jy, gc); mark(jx, jy, gw, gh - GS); }
       }
     }
     // 8) plavebné trasy medzi územiami (červená prerušovaná čiara len po mori)
@@ -320,10 +322,10 @@ const PAPER = (() => {
     const seaBox = (cx0, cy0, r) => { for (let y = cy0 - r; y <= cy0 + r; y++) for (let x = cx0 - r; x <= cx0 + r; x++) { if (x < 3 || y < 3 || x >= W - 3 || y >= H - 3) return false; const k = y * W + x; if (!sea(k) || sd[k] < 3) return false; } return true; };
     let rose = null;
     const rp = spec.rose || [W - 20, H - 40];
-    for (let r = 0; r < 200 && !rose; r += 2) for (let a = 0; a < 16 && !rose; a++) { const x = Math.round(rp[0] + Math.cos(a / 16 * 6.283) * r), y = Math.round(rp[1] + Math.sin(a / 16 * 6.283) * r); if (seaBox(x, y, 15)) rose = [x, y]; }
+    for (let r = 0; r < 200 * GS && !rose; r += 2 * GS) for (let a = 0; a < 16 && !rose; a++) { const x = Math.round(rp[0] + Math.cos(a / 16 * 6.283) * r), y = Math.round(rp[1] + Math.sin(a / 16 * 6.283) * r); if (seaBox(x, y, 15 * GS)) rose = [x, y]; }
     if (rose) {
       const [rx, ry] = rose;
-      if (!spec.noRhumb) for (let a = 0; a < 16; a++) { const an = a * Math.PI / 8, dx = Math.cos(an), dy = Math.sin(an); for (let r = 16; r < 600; r += 2) { const x = Math.round(rx + dx * r), y = Math.round(ry + dy * r); if (x < 0 || y < 0 || x >= W || y >= H) break; const k = y * W + x; if (sea(k) && sd[k] > 3 && r % 6 !== 0) put(x, y, lit(x, y, a % 2 ? 0.9 : 0.84)); } }
+      if (!spec.noRhumb) for (let a = 0; a < 16; a++) { const an = a * Math.PI / 8, dx = Math.cos(an), dy = Math.sin(an); for (let r = 16 * GS; r < 600 * GS; r += 2) { const x = Math.round(rx + dx * r), y = Math.round(ry + dy * r); if (x < 0 || y < 0 || x >= W || y >= H) break; const k = y * W + x; if (sea(k) && sd[k] > 3 && r % 6 !== 0) put(x, y, lit(x, y, a % 2 ? 0.9 : 0.84)); } }
       if (!spec.roseImg) compass(put, null, rx, ry, 14); // s obrázkom kompasu ho dokreslí stránka v plnom rozlíšení
     }
     let ships = 0;
@@ -661,7 +663,55 @@ const PAPER = (() => {
     }
     return { canvas: c, foam, waves, fine: RS };
   }
+  // papierová (námornícka) mapa v jemnej grafike: súš a provincie po polovičných bodoch z fineBase (rovnaké tvary ako jemná
+  // živá mapa), vzdialenosti a terén znova v jemnej mriežke, potom ten istý paint – pero, šrafy a značky sú o polovicu jemnejšie.
+  // Vracia { canvas (RS-násobné rozlíšenie), rose (v jemných pixeloch), fine: RS }
+  function paintFine(G0, opts, RS) {
+    const F = fineBase(G0, { keep: opts.keep }, RS), { FW, FH, fl, fp } = F, FN = FW * FH, { provs, seed } = G0;
+    const land = new Int16Array(FN).fill(-1), prov = new Int16Array(FN).fill(-1);
+    for (let k = 0; k < FN; k++) if (fl[k] && fp[k] >= 0) { prov[k] = fp[k]; land[k] = provs[fp[k]].land; }
+    const sea = k => land[k] < 0;
+    const bfs = (seedF, ok, max) => {
+      const d = new Uint8Array(FN).fill(255), q = [];
+      for (let k = 0; k < FN; k++) if (seedF(k)) { d[k] = 0; q.push(k); }
+      for (let h = 0; h < q.length; h++) {
+        const k = q[h], x = k % FW, y = (k / FW) | 0, v = d[k] + 1; if (v > max) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, nk = ny * FW + nx; if (nx < 0 || ny < 0 || nx >= FW || ny >= FH || d[nk] <= v || !ok(nk)) continue; d[nk] = v; q.push(nk); }
+      }
+      return d;
+    };
+    const nb = (k, f) => { const x = k % FW, y = (k / FW) | 0; return (x > 0 && f(k - 1)) || (x < FW - 1 && f(k + 1)) || (y > 0 && f(k - FW)) || (y < FH - 1 && f(k + FW)); };
+    const sd = bfs(k => !sea(k), sea, 24), ld = bfs(sea, k => !sea(k), 8);
+    const bd = bfs(k => !sea(k) && nb(k, j => prov[j] !== prov[k]), k => !sea(k), 14);
+    const pd = bfs(k => !sea(k) && nb(k, j => !sea(j) && prov[j] !== prov[k]), k => !sea(k), 4);
+    // terén: šum v hrubých súradniciach (rovnaké lesy a hory ako na hrubej mape), pláž úzka ako v jemnej grafike
+    const terr = new Uint8Array(FN);
+    for (let k = 0; k < FN; k++) {
+      if (sea(k)) continue;
+      const u = (k % FW + 0.5) / RS - 0.5, v = ((k / FW | 0) + 0.5) / RS - 0.5, bio = provs[prov[k]].biome, e = fbm(u * 0.045, v * 0.045, seed + 3), fo = fbm(u * 0.07, v * 0.07, seed + 9);
+      const beach = ld[k] <= 2;
+      let t = 2;
+      if (bio === 'ice') t = e > 0.54 ? 4 : 8;
+      else if (beach && bio !== 'hive') t = 1;
+      else if (bio === 'grass') t = e > 0.74 ? (e > 0.86 ? 5 : 4) : fo > 0.6 ? 3 : 2;
+      else if (bio === 'dirt') t = fo > 0.52 ? 9 : 2;
+      else if (bio === 'jungle') t = fo < 0.3 ? 2 : 7;
+      else if (bio === 'forest') t = e > 0.76 ? 4 : fo < 0.32 ? 2 : 3;
+      else if (bio === 'desert') t = e > 0.61 ? 4 : 6;
+      else if (bio === 'ash') t = fo > 0.58 ? 11 : 2;
+      else if (bio === 'hive') t = 10;
+      terr[k] = t;
+    }
+    const sc = q => ({ x0: q.x0 * RS, x1: q.x1 * RS, y0: q.y0 * RS, y1: q.y1 * RS });
+    const G2 = Object.assign({}, G0, { W: FW, H: FH, N: FN, land, prov, sd, ld, bd, pd, terr,
+      provs: provs.map(p => Object.assign({}, p, { x: p.x * RS + (RS >> 1), y: p.y * RS + (RS >> 1) })), boxes: (G0.boxes || []).map(q => q && sc(q)) });
+    const o = Object.assign({ keepScale: RS }, opts); // značky drobné ako pero (glyphScale 1), okolie hradov bez značiek v rovnakej ploche ako na hrubej mape
+    if (o.rose) o.rose = [o.rose[0] * RS, o.rose[1] * RS];
+    if (o.keep) o.keep = o.keep.map(([x, y]) => [x * RS + (RS >> 1), y * RS + (RS >> 1)]);
+    const p = paint(G2, o);
+    return { canvas: p.canvas, rose: p.rose, fine: RS };
+  }
   // tvar aj farby naraz (návrhy na vývojárskej stránke)
   function render(spec) { const G0 = build(spec), p = paint(G0, spec); return { canvas: p.canvas, provs: G0.provs, boxes: G0.boxes, rose: p.rose, geom: G0 }; }
-  return { build, paint, paintLive, paintLiveFine, render, fit, fitC, PR };
+  return { build, paint, paintFine, paintLive, paintLiveFine, render, fit, fitC, PR };
 })();

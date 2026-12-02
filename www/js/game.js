@@ -5982,41 +5982,45 @@
     for (let i = 0; i < n; i++) { races[i] = i === ovr ? (isOrc() ? 'orc' : 'human') : provRace(i); hit[i] = i !== ovr && (pa && pa.i === i ? pa.from === 'attacked' : provState(i) === 'attacked'); }
     const key = W + ':' + mapOX() + ':' + MW + 'x' + MH + ':' + st.unlocked + ':' + races.map((r, i) => r[0] + (hit[i] ? '!' : '')).join('');
     if (island[slot + 'Key'] === key && island[slot]) return island[slot];
-    const P = island.prov, Tr = island.terr || new Uint8Array(MW * MH).fill(2), N = MW * MH;
-    const c = island[slot] || document.createElement('canvas'); c.width = MW; c.height = MH;
-    const x2 = c.getContext('2d'), id = x2.createImageData(MW, MH), d = id.data;
+    // jemná grafika: R pixelov na bod (provincie po polovičných bodoch z island.provR), PW × PH = rozmer obrázka
+    const R = island.provR && island.bgR > 1 ? island.bgR : 1, PW = MW * R, PH = MH * R, N = PW * PH;
+    const P = R > 1 ? island.provR : island.prov, T0 = island.terr || new Uint8Array(MW * MH).fill(2);
+    const Tr = R === 1 ? T0 : new Uint8Array(N); // terén z hrubých bodov
+    if (R > 1) for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) Tr[y * PW + x] = T0[((y / R) | 0) * MW + ((x / R) | 0)];
+    const c = island[slot] || document.createElement('canvas'); c.width = PW; c.height = PH; c.fine = R;
+    const x2 = c.getContext('2d'), id = x2.createImageData(PW, PH), d = id.data;
     const sea = i => P[i] === 255;
     // vzdialenostné polia (BFS): more od brehu, súš od brehu, súš od hranice regiónu (aj breh je hranica)
     const bfs = (seed, ok, max) => {
       const dist = new Uint8Array(N).fill(255), q = [];
       for (let i = 0; i < N; i++) if (seed(i)) { dist[i] = 0; q.push(i); }
       for (let h = 0; h < q.length; h++) {
-        const i = q[h], x = i % MW, y = (i / MW) | 0, v = dist[i] + 1;
+        const i = q[h], x = i % PW, y = (i / PW) | 0, v = dist[i] + 1;
         if (v > max) continue;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, ny = y + dy, ni = ny * MW + nx;
-          if (nx < 0 || ny < 0 || nx >= MW || ny >= MH || dist[ni] <= v || !ok(ni)) continue;
+          const nx = x + dx, ny = y + dy, ni = ny * PW + nx;
+          if (nx < 0 || ny < 0 || nx >= PW || ny >= PH || dist[ni] <= v || !ok(ni)) continue;
           dist[ni] = v; q.push(ni);
         }
       }
       return dist;
     };
-    const nbDiff = (i, f) => { const x = i % MW, y = (i / MW) | 0; return (x > 0 && f(i - 1)) || (x < MW - 1 && f(i + 1)) || (y > 0 && f(i - MW)) || (y < MH - 1 && f(i + MW)); };
+    const nbDiff = (i, f) => { const x = i % PW, y = (i / PW) | 0; return (x > 0 && f(i - 1)) || (x < PW - 1 && f(i + 1)) || (y > 0 && f(i - PW)) || (y < PH - 1 && f(i + PW)); };
     const sd = bfs(i => !sea(i), sea, 24);
     const bd = bfs(i => !sea(i) && nbDiff(i, j => P[j] !== P[i]), i => !sea(i), 14);
     const pd = bfs(i => !sea(i) && nbDiff(i, j => !sea(j) && P[j] !== P[i]), i => !sea(i), 4); // len hranice medzi provinciami (pásy rás)
     // miesta bez kreslených značiek: okolo hradov a pozdĺž chodníka
     const keep = new Uint8Array(N);
-    const stampK = (px, py, r) => { for (let y = Math.max(0, py - r | 0); y <= Math.min(MH - 1, py + r); y++) for (let x = Math.max(0, px - r | 0); x <= Math.min(MW - 1, px + r); x++) if (Math.hypot(x - px, y - py) <= r) keep[y * MW + x] = 1; };
-    island.nodes.forEach(nd => stampK(nd.x, nd.y - 4, 14));
-    island.segs.forEach(pts => { for (let k = 0; k < pts.length; k += 2) stampK(pts[k].x, pts[k].y, 3); });
+    const stampK = (px, py, r) => { for (let y = Math.max(0, py - r | 0); y <= Math.min(PH - 1, py + r); y++) for (let x = Math.max(0, px - r | 0); x <= Math.min(PW - 1, px + r); x++) if (Math.hypot(x - px, y - py) <= r) keep[y * PW + x] = 1; };
+    island.nodes.forEach(nd => stampK(nd.x * R, (nd.y - 4) * R, 14 * R));
+    island.segs.forEach(pts => { for (let k = 0; k < pts.length; k += 2) stampK(pts[k].x * R, pts[k].y * R, 3 * R); });
     // UI: domček vľavo hore, truhlica vpravo hore, ikonky vľavo dole a karty dole – tam sa ružica ani lode nedávajú
     const yb = paperYB(), oxs = mapOX(); // spodok viditeľnej mapy a posun ostrova na obrazovke (okraje papiera sú okraje obrazovky)
-    const uiBand = (x, y) => (x < 40 && y < 36) || (x > MW - 50 && y < 30) || (x < 42 && y > yb - 40) || y > yb - 3;
+    const uiBand = (x, y) => { x /= R; y /= R; return (x < 40 && y < 36) || (x > MW - 50 && y < 30) || (x < 42 && y > yb - 40) || y > yb - 3; };
 
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      const i = y * MW + x, k = i * 4;
-      let v = paperV(x, y, x + oxs, yb);
+    for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+      const i = y * PW + x, k = i * 4;
+      let v = R > 1 ? paperV(x / R, y / R, x / R + oxs, yb) : paperV(x, y, x + oxs, yb); // pergamen v bodoch hry (rovnaké škvrny a prehyby)
       let ramp = PR.paper, col = null;
       if (sea(i)) {
         ramp = PR.sea;
@@ -6043,7 +6047,7 @@
           // hranice ako na živej mape: pás vo farbe rasy, ktorá provinciu drží (napadnutá: farba útočníka), v strede tenká tmavá čiara
           const pb = pd[i];
           if (pb < BAND_A.length) { const bc = PROV_COL[(hit[pv] ? race !== 'orc' : race === 'orc') ? 'red' : 'blue'], al = BAND_A[pb]; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
-          const x1 = x < MW - 1 ? P[i + 1] : 255, y1 = y < MH - 1 ? P[i + MW] : 255;
+          const x1 = x < PW - 1 ? P[i + 1] : 255, y1 = y < PH - 1 ? P[i + PW] : 255;
           if ((x1 !== 255 && x1 !== pv) || (y1 !== 255 && y1 !== pv)) col = col.map((c, ch) => c + ([24, 18, 12][ch] - c) * 0.59);
         }
       }
@@ -6051,11 +6055,11 @@
       d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255;
     }
     // ---- kreslené značky (rovno do toho istého rastra) ----
-    const put = (x, y, col) => { if (x < 0 || y < 0 || x >= MW || y >= MH) return; const k = (y * MW + x) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; };
-    const lit = (x, y, f) => { const k = (y * MW + x) * 4; return [Math.min(255, d[k] * f), Math.min(255, d[k + 1] * f), Math.min(255, d[k + 2] * f)]; };
+    const put = (x, y, col) => { if (x < 0 || y < 0 || x >= PW || y >= PH) return; const k = (y * PW + x) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; };
+    const lit = (x, y, f) => { const k = (y * PW + x) * 4; return [Math.min(255, d[k] * f), Math.min(255, d[k + 1] * f), Math.min(255, d[k + 2] * f)]; };
     const stamp = (glyph, gx, gy) => glyph.forEach((row, j) => { for (let q = 0; q < row.length; q++) {
       const ch = row[q], x = gx + q, y = gy + j;
-      if (ch === '.' || x < 0 || y < 0 || x >= MW || y >= MH) continue;
+      if (ch === '.' || x < 0 || y < 0 || x >= PW || y >= PH) continue;
       if (ch === 'K') put(x, y, INK);
       else if (ch === 'k') put(x, y, (x & 1) ? INK2 : lit(x, y, 0.82));
       else if (ch === 'L') put(x, y, lit(x, y, 1.12));
@@ -6064,53 +6068,53 @@
     } });
     const fits = (glyph, gx, gy, okT) => { // značka celá na súši daného terénu a mimo hradov a chodníka
       for (let j = 0; j < glyph.length; j++) for (let q = 0; q < glyph[0].length; q++) {
-        const x = gx + q, y = gy + j; if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) return false;
-        const i = y * MW + x; if (sea(i) || keep[i] || bd[i] <= 1 || !okT(Tr[i])) return false;
+        const x = gx + q, y = gy + j; if (x < 1 || y < 1 || x >= PW - 1 || y >= PH - 1) return false;
+        const i = y * PW + x; if (sea(i) || keep[i] || bd[i] <= 1 || !okT(Tr[i])) return false;
       }
       return true;
     };
-    const used = new Uint8Array(N), free = (gx, gy, w, h) => { for (let y = gy - 1; y <= gy + h; y++) for (let x = gx - 1; x <= gx + w; x++) if (x >= 0 && y >= 0 && x < MW && y < MH && used[y * MW + x]) return false; return true; };
-    const mark = (gx, gy, w, h) => { for (let y = gy; y < gy + h; y++) for (let x = gx; x < gx + w; x++) if (x >= 0 && y >= 0 && x < MW && y < MH) used[y * MW + x] = 1; };
+    const used = new Uint8Array(N), free = (gx, gy, w, h) => { for (let y = gy - 1; y <= gy + h; y++) for (let x = gx - 1; x <= gx + w; x++) if (x >= 0 && y >= 0 && x < PW && y < PH && used[y * PW + x]) return false; return true; };
+    const mark = (gx, gy, w, h) => { for (let y = gy; y < gy + h; y++) for (let x = gx; x < gx + w; x++) if (x >= 0 && y >= 0 && x < PW && y < PH) used[y * PW + x] = 1; };
     // pohoria zhora nadol (nižšie prekryjú vyššie), potom pahorky a lesy
-    for (let y = 2; y < MH - 8; y += 3) for (let x = 1 + ((y / 3 | 0) % 3) * 3; x < MW - 12; x += 6) {
+    for (let y = 2; y < PH - 8; y += 3) for (let x = 1 + ((y / 3 | 0) % 3) * 3; x < PW - 12; x += 6) {
       const jx = x + Math.floor(hash2(x, y, 111) * 3) - 1, jy = y + Math.floor(hash2(y, x, 113) * 2);
-      const snow = Tr[(jy + 1) * MW + jx + 5] === 5, g0 = snow ? P_MOUNT_S : P_MOUNT;
-      const base = [1, 5, 9].filter(q => { const t = Tr[(jy + 5) * MW + jx + q]; return t === 4 || t === 5; }).length;
+      const snow = Tr[(jy + 1) * PW + jx + 5] === 5, g0 = snow ? P_MOUNT_S : P_MOUNT;
+      const base = [1, 5, 9].filter(q => { const t = Tr[(jy + 5) * PW + jx + q]; return t === 4 || t === 5; }).length;
       if (base >= 2 && fits(g0, jx, jy, t => t >= 2) && free(jx, jy, 11, 6)) { stamp(g0, jx, jy); mark(jx, jy, 11, 5); } // štíty sa môžu prekrývať ako reťaz
     }
-    for (let y = 2; y < MH - 4; y += 5) for (let x = 2 + ((y / 5 | 0) & 1) * 4; x < MW - 8; x += 9) {
+    for (let y = 2; y < PH - 4; y += 5) for (let x = 2 + ((y / 5 | 0) & 1) * 4; x < PW - 8; x += 9) {
       const jx = x + Math.floor(hash2(x, y, 115) * 4), jy = y + Math.floor(hash2(y, x, 117) * 3);
-      if (hash2(jx, jy, 119) < 0.75 && fits(P_HILL, jx, jy, t => t === 2 || t === 4) && free(jx, jy, 7, 3) && Tr[jy * MW + jx + 3] !== 3) {
-        if (Tr[(jy + 2) * MW + jx + 3] === 4 || hash2(jx, jy, 121) < 0.12) { stamp(P_HILL, jx, jy); mark(jx, jy, 7, 3); }
+      if (hash2(jx, jy, 119) < 0.75 && fits(P_HILL, jx, jy, t => t === 2 || t === 4) && free(jx, jy, 7, 3) && Tr[jy * PW + jx + 3] !== 3) {
+        if (Tr[(jy + 2) * PW + jx + 3] === 4 || hash2(jx, jy, 121) < 0.12) { stamp(P_HILL, jx, jy); mark(jx, jy, 7, 3); }
       }
     }
-    for (let y = 1; y < MH - 4; y += 3) for (let x = 1 + ((y / 3 | 0) % 2) * 2; x < MW - 3; x += 4) {
+    for (let y = 1; y < PH - 4; y += 3) for (let x = 1 + ((y / 3 | 0) % 2) * 2; x < PW - 3; x += 4) {
       const jx = x + Math.floor(hash2(x, y, 123) * 2), jy = y;
       if (fits(P_TREE, jx, jy, t => t === 3) && free(jx, jy, 3, 4) && hash2(jx, jy, 125) > 0.2) { stamp(P_TREE, jx, jy); mark(jx, jy, 3, 3); }
     }
     // cesta medzi hradmi: celá nakreslená červenou čiarou
     island.segs.forEach(pts => {
-      let last = null;
-      pts.forEach((pt, m) => {
-        const x = Math.round(pt.x), y = Math.round(pt.y);
-        if (last && last[0] === x && last[1] === y) return;
+      let last = null, m = 0;
+      for (let q = 0; q < pts.length; q++) for (let t = q ? 1 / R : 0; t <= 1; t += 1 / R) { // medzi bodmi cesty aj jemné medzikroky
+        const a = pts[q ? q - 1 : 0], b = pts[q], x = Math.round((a.x + (b.x - a.x) * t) * R), y = Math.round((a.y + (b.y - a.y) * t) * R);
+        if (last && last[0] === x && last[1] === y) continue;
         last = [x, y];
-        if (m % 5 < 3) put(x, y, INKR);
-      });
+        if (m++ % (5 * R) < 3 * R) put(x, y, INKR);
+      }
     });
     // veterná ružica s kurzovými čiarami na voľnom mori (najďalej od UI a ostrova)
-    const seaBox = (cx, cy, r) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (x < 0 || y < 0 || x >= MW || y >= MH) return false; const i = y * MW + x; if (!sea(i) || sd[i] < 3 || uiBand(x, y)) return false; } return true; };
+    const seaBox = (cx, cy, r) => { for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (x < 0 || y < 0 || x >= PW || y >= PH) return false; const i = y * PW + x; if (!sea(i) || sd[i] < 3 || uiBand(x, y)) return false; } return true; };
     let rose = null; // veterná ružica hore vľavo pod domčekom (kompas z obrázka dokreslí present v plnom rozlíšení), inak najbližšie voľné more
-    for (let r = 0; r < 160 && !rose; r += 2) for (let a = 0; a < 16 && !rose; a++) { const x = Math.round(22 + Math.cos(a / 16 * 6.283) * r), y = Math.round(46 + Math.sin(a / 16 * 6.283) * r); if (seaBox(x, y, 11)) rose = [x, y]; }
-    island.paperRose = rose;
+    for (let r = 0; r < 160 * R && !rose; r += 2 * R) for (let a = 0; a < 16 && !rose; a++) { const x = Math.round(22 * R + Math.cos(a / 16 * 6.283) * r), y = Math.round(46 * R + Math.sin(a / 16 * 6.283) * r); if (seaBox(x, y, 11 * R)) rose = [x, y]; }
+    island.paperRose = rose && [rose[0] / R, rose[1] / R]; // v bodoch hry
     if (rose) {
       const [cx, cy] = rose;
       for (let a = 0; a < 16; a++) { // kurzové čiary (portolán): z ružice cez more, bodkované
         const an = a * Math.PI / 8, dx = Math.cos(an), dy = Math.sin(an);
-        for (let r = 16; r < 400; r += 2) {
+        for (let r = 16 * R; r < 400 * R; r += 2) {
           const x = Math.round(cx + dx * r), y = Math.round(cy + dy * r);
-          if (x < 0 || y < 0 || x >= MW || y >= MH) break;
-          const i = y * MW + x; if (sea(i) && sd[i] > 3 && (r % 6 !== 0)) put(x, y, lit(x, y, a % 2 ? 0.9 : 0.84));
+          if (x < 0 || y < 0 || x >= PW || y >= PH) break;
+          const i = y * PW + x; if (sea(i) && sd[i] > 3 && (r % 6 !== 0)) put(x, y, lit(x, y, a % 2 ? 0.9 : 0.84));
         }
       }
     }
@@ -6149,10 +6153,10 @@
     return c;
   }
   function renderPaperMap(time) {
-    g.drawImage(paperBase(), 0, 0);
+    const pb = paperBase(), pf = pb.fine || 1; g.drawImage(pb, 0, 0, pb.width / pf, pb.height / pf); // jemná papierová mapa má R-násobné rozlíšenie
     if (island.paperRose) mapRose = { x: mapOX() + island.paperRose[0], y: island.paperRose[1] };
     const pa = st.provAnim;
-    if (pa) { g.globalAlpha = provEase(pa.t); g.drawImage(paperBase(pa.i), 0, 0); g.globalAlpha = 1; } // dobytý región sa plynule zafarbí farbou hráča
+    if (pa) { g.globalAlpha = provEase(pa.t); g.drawImage(paperBase(pa.i), 0, 0, pb.width / pf, pb.height / pf); g.globalAlpha = 1; } // dobytý región sa plynule zafarbí farbou hráča
     drawMissionBlink(time);
     island.nodes.forEach((n, i) => drawMapNode(i, n, time));
     for (const q of st.parts) {
@@ -6275,16 +6279,17 @@
   function worldPaint() {
     const seen = landsSeen(), key = st.unlocked + ':' + st.race + ':' + seen.join(',');
     if (worldImg && worldImgKey === key) return worldImg;
-    const G0 = worldG(), mis = worldMissions(), li = id => LANDS.findIndex(l => l.id === id);
-    worldImg = PAPER.paint(G0, { raceOf: i => provRaceW(G0.provs[i], mis[i]), rose: [PPX + 51, PPY + 38], roseImg: true, noEdge: true });
-    // územia, ktoré sú ešte zamknuté, sú vyšedené (súš aj pobrežie)
+    const G0 = worldG(), mis = worldMissions(), li = id => LANDS.findIndex(l => l.id === id), raceOf = i => provRaceW(G0.provs[i], mis[i]);
+    worldImg = PAPER.paintFine(G0, { raceOf, rose: [PPX + 51, PPY + 38], roseImg: true, noEdge: true }, BR); // papierová mapa sveta v jemnej grafike
+    // územia, ktoré sú ešte zamknuté, sú vyšedené (súš aj pobrežie); jemná mapa má f-násobné rozlíšenie
     const locked = new Set(LANDS.filter(l => !landReached(l)).flatMap(l => l.wl));
     if (locked.size) {
-      const cv = worldImg.canvas, cx = cv.getContext('2d'), id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data, { W, H, land } = G0;
+      const f = worldImg.fine || 1, cv = worldImg.canvas, cx = cv.getContext('2d'), id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data, { W, H, land } = G0, CW = cv.width, CH = cv.height;
       const lk = (x, y) => x >= 0 && y >= 0 && x < W && y < H && locked.has(land[y * W + x]);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        if (!lk(x, y) && !lk(x - 1, y) && !lk(x + 1, y) && !lk(x, y - 1) && !lk(x, y + 1)) continue;
-        const q = (y * W + x) * 4, v = Math.round((d[q] * 0.3 + d[q + 1] * 0.59 + d[q + 2] * 0.11) * 0.85 + 30);
+      for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+        const lx = (x / f) | 0, ly = (y / f) | 0;
+        if (!lk(lx, ly) && !lk(lx - 1, ly) && !lk(lx + 1, ly) && !lk(lx, ly - 1) && !lk(lx, ly + 1)) continue;
+        const q = (y * CW + x) * 4, v = Math.round((d[q] * 0.3 + d[q + 1] * 0.59 + d[q + 2] * 0.11) * 0.85 + 30);
         d[q] = d[q + 1] = d[q + 2] = v;
       }
       cx.putImageData(id, 0, 0);
@@ -6351,7 +6356,7 @@
     const G0 = I.geom;
     const raceOf = j => { const k = I.node[j], num = l.first + k; return num < st.unlocked && k !== skip ? myRace() : G0.provs[j].race; }, keep = I.nodes.map(n => [n.x + PPX, n.y + PPY - 4]);
     I.pimg[key] = live ? PAPER.paintLiveFine(G0, { raceOf, keep }, BR) // kreslená mapa v jemnej grafike (ako domovský ostrov)
-      : PAPER.paint(G0, { raceOf, keep, rose: [PPX + 22, PPY + 72], roseImg: true, noEdge: true, noRhumb: I.w > W }); // kompas hore vľavo (pod okienkom hrdinu); široká mapa bez kurzových čiar
+      : PAPER.paintFine(G0, { raceOf, keep, rose: [PPX + 22, PPY + 72], roseImg: true, noEdge: true, noRhumb: I.w > W }, BR); // papierová v jemnej grafike; kompas hore vľavo (pod okienkom hrdinu); široká mapa bez kurzových čiar
     for (const k in I.pimg) if (k !== key && !k.startsWith(st.unlocked + ':' + st.race + ':')) delete I.pimg[k]; // staré stavy preč
     if (live && G0.fine && !I.provR) { // provincie mapy územia po polovičných bodoch (žiara aktuálnej misie, vlna dobytia)
       const F = G0.fine, R = F.RS, w = I.w * R, h = I.h * R, pr = new Uint8Array(w * h).fill(255);
@@ -6417,7 +6422,7 @@
     g.restore();
     if (live) return;
     drawPaperEdges();
-    if (cur.rose) mapRose = { x: ox - PPX + cur.rose[0], y: cur.rose[1] - PPY };
+    if (cur.rose) { const f = cur.fine || 1; mapRose = { x: ox - PPX + cur.rose[0] / f, y: cur.rose[1] / f - PPY }; }
   }
   // zvolené územie: jeho pobrežie pulzuje zlatým lemom (dva pásy mora pri brehu, vnútorný jasnejší); obrázok lemu sa pripraví raz
   const coastGlow = {};
@@ -6451,20 +6456,23 @@
     const G0 = worldG(), mis = worldMissions(), anim = new Set();
     G0.provs.forEach((p, i) => { if (mis[i] >= seenU && mis[i] < st.unlocked) anim.add(i); });
     if (!anim.size) return null;
-    const img = worldPaint(), old = PAPER.paint(G0, { raceOf: i => anim.has(i) ? G0.provs[i].race : provRaceW(G0.provs[i], mis[i]), rose: [PPX + 51, PPY + 38], roseImg: true, noEdge: true });
-    const { W: GW, H: GH, prov } = G0, nd = img.canvas.getContext('2d').getImageData(0, 0, GW, GH).data, od = old.canvas.getContext('2d').getImageData(0, 0, GW, GH).data;
+    const img = worldPaint(), f = img.fine || 1, oldRace = i => anim.has(i) ? G0.provs[i].race : provRaceW(G0.provs[i], mis[i]);
+    const nd = img.canvas.getContext('2d').getImageData(0, 0, img.canvas.width, img.canvas.height).data; // farby po dobytí (skôr, než jemný podklad prepíše vyfarbenie starej mapy)
+    const old = PAPER.paintFine(G0, { raceOf: oldRace, rose: [PPX + 51, PPY + 38], roseImg: true, noEdge: true }, BR);
+    const GW = old.canvas.width, GH = old.canvas.height, od = old.canvas.getContext('2d').getImageData(0, 0, GW, GH).data;
+    const provAt = k => f > 1 ? (G0.fine.fl[k] ? G0.fine.fp[k] : -1) : G0.prov[k]; // jemná mapa: provincie po polovičných bodoch
     let x0 = GW, y0 = GH, x1 = 0, y1 = 0;
-    for (let k = 0; k < GW * GH; k++) if (anim.has(prov[k])) { const x = k % GW, y = (k / GW) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let k = 0; k < GW * GH; k++) if (anim.has(provAt(k))) { const x = k % GW, y = (k / GW) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const w = x1 - x0 + 1, h = y1 - y0 + 1, pts = [];
     let maxD = 1;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const k = y * GW + x, i = prov[k]; if (!anim.has(i)) continue;
-      const p = G0.provs[i], d = Math.hypot(x - p.x, (y - p.y) * 1.1) + (fbm(x * 0.12, y * 0.12, 77) - 0.5) * 4;
+      const k = y * GW + x, i = provAt(k); if (!anim.has(i)) continue;
+      const p = G0.provs[i], d = Math.hypot(x / f - p.x, (y / f - p.y) * 1.1) + (fbm(x / f * 0.12, y / f * 0.12, 77) - 0.5) * 4;
       pts.push((y - y0) * w + x - x0, d, k * 4); if (d > maxD) maxD = d;
     }
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const cx = c.getContext('2d');
-    return { t0: time, x0, y0, pts, maxD, nd, od, c, cx, id: cx.createImageData(w, h) };
+    return { t0: time, x0, y0, f, pts, maxD, nd, od, c, cx, id: cx.createImageData(w, h) };
   }
   function drawWorldWave(time, ox) {
     const A = st.wwave, t = (time - A.t0) / 2.2;
@@ -6477,12 +6485,12 @@
       d[k] = A.nd[q] + (r + (255 - r) * 0.5 - A.nd[q]) * mix; d[k + 1] = A.nd[q + 1] + (gg + (255 - gg) * 0.5 - A.nd[q + 1]) * mix; d[k + 2] = A.nd[q + 2] + (b + (255 - b) * 0.5 - A.nd[q + 2]) * mix; d[k + 3] = 255;
     }
     A.cx.putImageData(A.id, 0, 0);
-    g.drawImage(A.c, ox - PPX + A.x0, -PPY + A.y0);
+    const f = A.f || 1; g.drawImage(A.c, ox - PPX + A.x0 / f, -PPY + A.y0 / f, A.c.width / f, A.c.height / f);
   }
   function renderWorld(time) {
-    const ox = mapOX(), img = worldPaint();
+    const ox = mapOX(), img = worldPaint(), f = img.fine || 1; // papierová mapa sveta v jemnej grafike (f-násobné rozlíšenie)
     g.fillStyle = PAPER_BG; g.fillRect(0, 0, W, Math.max(WORLD_H, bufH()));
-    g.drawImage(img.canvas, ox - PPX, -PPY);
+    g.drawImage(img.canvas, ox - PPX, -PPY, img.canvas.width / f, img.canvas.height / f);
     if (!st.wwave) st.wwave = worldWaveStart(time) || { done: true };
     if (!st.wwave.done) drawWorldWave(time, ox);
     g.save(); g.translate(ox, 0);
@@ -6497,7 +6505,7 @@
     g.restore();
     drawPaperEdges();
     worldLbls = lbl;
-    if (img.rose) mapRose = { x: ox - PPX + img.rose[0], y: img.rose[1] - PPY };
+    mapRose = img.rose ? { x: ox - PPX + img.rose[0] / f, y: img.rose[1] / f - PPY } : null;
   }
   // ťuk na mapu sveta: dosiahnuté územie sa otvorí, ďalšie čaká na dobytie predošlého
   // územie pod prstom: súš mapy sveta (alebo najbližšia do 8 bodov od pobrežia), inak názov územia nad ním
