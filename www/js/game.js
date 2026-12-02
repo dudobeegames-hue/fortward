@@ -159,6 +159,7 @@
     wolf:    { spr: 'wolf',    hp: 30,  speed: 40, atk: 9,  atkCd: 0.7, gold: 7,  blood: '#62a03a', cav: true, flank: true },
     bear:    { spr: 'bear',    hp: 150, speed: 22, atk: 24, atkCd: 1.2, gold: 20, blood: '#62a03a', cav: true, charge: true },
     guardian: { spr: 'guardian', hp: 600, speed: 9, atk: 30, atkCd: 1.4, gold: 120, blood: '#c82040', boss: true, guardian: true, title: 'Strážca kryštálu' }, // boss roja: posilňuje roj okolo, sprievod ho chráni, seká viacerých naraz
+    acidbomb: { spr: 'acidbomb', hp: 10, speed: 24, atk: 0, atkCd: 9, gold: 4, blood: '#c8e838', bomb: true }, // kyselinová bomba roja (hmyz): dobehne k stavbe či jednotke, nafúkne sa a praskne
     brood:   { spr: 'brood',   hp: 170, speed: 9,  atk: 6,  atkCd: 1.2, gold: 25, blood: '#8aa820', brood: true }, // matka kukiel roja (hmyz): pomaly ide za hordou a kladie vajíčka
     egg:     { spr: 'egg',     hp: 14,  speed: 0,  atk: 0,  atkCd: 9,   gold: 1,  blood: '#c8e838', egg: true }, // vajíčko matky kukiel: o EGG_HATCH s sa z neho vyliahne trubec, dá sa skôr rozbiť
     burrow:  { spr: 'burrow',  hp: 45,  speed: 16, atk: 18, atkCd: 1.0, gold: 10, blood: '#8aa820', burrow: true }, // vrtár roja (hmyz): pred hradbami sa zavŕta, vyhrabe sa pri veži či hrade
@@ -1459,10 +1460,10 @@
   const chestTxt = n => '<img class="chest" src="' + ICONS.chest + '">' + n;
   const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
 
-  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %), od 6. matka kukiel (od 12. dve)
+  // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %), od 6. matka kukiel (od 12. dve), od 7. kyselinové bomby (do 12 %)
   function swarmType(w) {
-    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0, pB = w >= 5 ? Math.min(0.12, 0.05 + (w - 5) * 0.01) : 0;
-    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : r < pS + pP + pF + pB ? 'burrow' : 'drone';
+    const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0, pB = w >= 5 ? Math.min(0.12, 0.05 + (w - 5) * 0.01) : 0, pA = w >= 7 ? Math.min(0.12, 0.05 + (w - 7) * 0.01) : 0;
+    return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : r < pS + pP + pF + pB ? 'burrow' : r < pS + pP + pF + pB + pA ? 'acidbomb' : 'drone';
   }
   function buildWave(w) {
     const m = st.mission, dm = diffM(m), ew = w + (dm - 1) * DIFF.typeShift;
@@ -1514,7 +1515,7 @@
   function clearHeroFx() {
     st.cryT = 0; st.spellSel = null;
     st.fireWalls = []; st.pitchFires = []; st.shields = []; st.fallFx = []; st.bolts = []; st.blasts = []; st.healFx = []; st.castFx = [];
-    st.clouds = []; st.totems = []; st.pools = []; st.axes = [];
+    st.clouds = []; st.totems = []; st.pools = []; st.acidPools = []; st.axes = [];
     const k = st.king; // zúrivosť, medvedia koža, hostina a rozbehnutý nápor sa do ďalšej vlny neprenesú
     if (k) { k.rageT = 0; k.hideT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
     syncHeroHome();
@@ -1763,6 +1764,7 @@
   }
 
   function kill(e, quiet) { // quiet = premena zakliatím: bez krvi
+    if (e.d.bomb && !e.burst && !quiet) { e.dead = true; bombBurst(e, false); }
     e.dead = true;
     if (e.d.guardian) { // kryštály prasknú: roj okolo stratí velenie a je na 2 s omráčený
       for (const o of st.enemies) if (!o.dead && o !== e && !o.d.egg && Math.hypot(o.x - e.x, o.y - e.y) < 70) o.stunT = Math.max(o.stunT || 0, 2);
@@ -1839,6 +1841,61 @@
   }
 
   // ---------------- Update ----------------
+  // ---- kyselinová bomba roja: beží k najbližšej stavbe (aj hradbe), jednotke či hrdinovi do BOMB_SEEK, pri nich sa nafúkne
+  // (BOMB_FUSE s) a praskne: stavbám veľké poškodenie, jednotkám okolo menšie, na zemi ostane kyselinová mláka, ktorá leptá
+  // jednotky aj stavby. Zabitá skôr praskne na mieste – mláka ostane, ale stavbám neublíži
+  const BOMB_SEEK = 70, BOMB_FUSE = 0.45, BOMB_R = 16, BOMB_BLD = 70, BOMB_UNIT = 14;
+  function bombAct(e, dt) {
+    if (e.stunT > 0) return false;
+    if (e.fuse > 0) { e.fuse -= dt; e.attacking = true; if (e.fuse <= 0) bombBurst(e, true); return true; }
+    let tx = 0, ty = 0, td = BOMB_SEEK, near = false;
+    for (const b of st.blds) if (BUILD[b.kind].block) {
+      const x0 = tileX(b.c), y0 = tileY(b.r), px = Math.max(x0, Math.min(x0 + bW(b) * T, e.x)), py = Math.max(y0, Math.min(y0 + T, e.y)), d = Math.hypot(px - e.x, py - e.y);
+      if (d < td) { td = d; tx = px; ty = py; near = d < 3.5; }
+    }
+    const hr = hallRect(), hx = Math.max(hr.x0, Math.min(hr.x1, e.x)), hy = Math.max(hr.y0, Math.min(hr.y1, e.y)), hd = Math.hypot(hx - e.x, hy - e.y);
+    if (!isAssault() && hd < td) { td = hd; tx = hx; ty = hy; near = hd < 3; }
+    for (const u of st.soldiers.concat(st.king && !st.king.dead && !(st.king.down > 0) ? [st.king] : [])) if (!u.dead && !u.fly) { const d = Math.hypot(u.x - e.x, u.y - e.y); if (d < td) { td = d; tx = u.x; ty = u.y; near = d < 9; } }
+    if (td >= BOMB_SEEK) return false; // nič nablízku: ide hordou k hradu
+    if (near) { e.fuse = BOMB_FUSE; e.aimP = { x: tx, y: ty }; return true; }
+    e.attacking = false;
+    moveTo(e, tx, ty, e.spd * (e.chillT > 0 ? 0.5 : 1) * (e.aura ? GUARD_AURA : 1), dt);
+    return true;
+  }
+  function bombBurst(e, armed) { // armed = dobehla a nafúkla sa (ublíži stavbám); inak len praskne na mieste
+    if (e.burst) return; e.burst = true;
+    const p = e.pow || 1;
+    AUDIO.play('boom'); st.shake = Math.max(st.shake, armed ? 0.2 : 0.08);
+    for (let k = 0; k < 28; k++) { const a = Math.random() * 6.28, sp = 20 + Math.random() * 55; part(e.x, e.y - 4, Math.cos(a) * sp, Math.sin(a) * sp - 20, 0.35 + Math.random() * 0.35, ['#f0ff90', '#c8e838', '#8aa820', '#5a6a18', '#120c10'][k % 5], 60); }
+    if (armed) {
+      for (const b of st.blds.slice()) {
+        if (!BUILD[b.kind].block || !st.blds.includes(b)) continue;
+        const x0 = tileX(b.c), y0 = tileY(b.r);
+        if (Math.hypot(Math.max(x0 - e.x, 0, e.x - x0 - bW(b) * T), Math.max(y0 - e.y, 0, e.y - y0 - T)) <= BOMB_R * 0.6) hitBuilding(b, BOMB_BLD * p, null);
+      }
+      const hr = hallRect();
+      if (!isAssault() && Math.hypot(Math.max(hr.x0 - e.x, 0, e.x - hr.x1), Math.max(hr.y0 - e.y, 0, e.y - hr.y1)) <= BOMB_R * 0.6) hitHall(BOMB_BLD * p * 0.5, e.x);
+      for (const u of st.soldiers.concat(st.king && !st.king.dead ? [st.king] : [])) if (!u.dead && !u.fly && Math.hypot(u.x - e.x, u.y - e.y) <= BOMB_R) hitUnit(u, BOMB_UNIT * p);
+    }
+    (st.acidPools || (st.acidPools = [])).push({ x: e.x, y: e.y, R: 11, t: 4, max: 4, dps: 5 * p, bdps: armed ? 8 * p : 0, tick: 0 });
+    if (!e.dead) kill(e);
+  }
+  // kyselinové mláky po bombách: každú pol sekundu leptajú jednotky a hrdinu v nich, po dobehnutej bombe aj stavby
+  function updateAcid(dt) {
+    if (!st.acidPools || !st.acidPools.length) return;
+    for (const a of st.acidPools) {
+      a.t -= dt; a.tick -= dt;
+      if (a.tick > 0) continue;
+      a.tick = 0.5;
+      for (const u of st.soldiers.concat(st.king && !st.king.dead ? [st.king] : [])) if (!u.dead && !u.fly && Math.hypot(u.x - a.x, (u.y - a.y) * 2) < a.R) hitUnit(u, a.dps * 0.5);
+      if (a.bdps) for (const b of st.blds.slice()) {
+        if (!BUILD[b.kind].block || !st.blds.includes(b)) continue;
+        const x0 = tileX(b.c), y0 = tileY(b.r);
+        if (Math.hypot(Math.max(x0 - a.x, 0, a.x - x0 - bW(b) * T), Math.max(y0 - a.y, 0, a.y - y0 - T)) < a.R * 0.5) hitBuilding(b, a.bdps * 0.5, null);
+      }
+    }
+    st.acidPools = st.acidPools.filter(a => a.t > 0);
+  }
   // ---- strážca kryštálu (boss roja): aura pre roj okolo, pri polovici zdravia výkrik a kŕdeľ múch
   function updateGuardians(dt) {
     const gs = st.enemies.filter(e => e.d.guardian && !e.dead);
@@ -2026,6 +2083,7 @@
   const SIEGE_AGGRO = 34; // na takú diaľku horda zbadá obliehací stroj a vyrazí naň
   function updateEnemy(e, dt) {
     if (e.d.egg) { updateEgg(e, dt); return; }
+    if (e.d.bomb && !e.entry && bombAct(e, dt)) return;
     if (e.d.brood && !e.entry && broodLay(e, dt)) return;
     e.flash = Math.max(0, e.flash - dt);
     e.lunge = Math.max(0, e.lunge - dt);
@@ -3627,6 +3685,16 @@
   }
   // mláka jedu z orkského kotla: zelená kaluž na zemi, bublá a pomaly vysychá
   function drawPools(time) {
+    for (const pl of st.acidPools || []) { // kyselinová mláka po bombe roja: žltozelená, bublá, ku koncu bledne
+      const a = Math.min(1, pl.t / 0.6), R = pl.R * (0.5 + 0.5 * Math.min(1, (pl.max - pl.t) * 8)), ry = R * 0.5;
+      g.globalAlpha = 0.85 * a;
+      fDisc(pl.x, pl.y, R + 0.5, ry + 0.5, '#2a3008');
+      fDisc(pl.x, pl.y, R, ry, '#5a6a18');
+      fDisc(pl.x - 0.5, pl.y - 0.5, Math.max(0.5, R - 1.5), Math.max(0.5, ry - 1), '#8aa820');
+      fDisc(pl.x - 1, pl.y - 0.5, Math.max(0.5, R - 4), Math.max(0.5, ry - 2), '#c8e838');
+      for (let k = 0; k < 3; k++) { const ph = (time * 1.8 + k * 0.37 + pl.x * 0.05) % 1, bx = pl.x + (k - 1) * R * 0.45, by = pl.y + ((k * 7) % 3 - 1) * ry * 0.3; if (ph < 0.6) { fpx(bx - 0.5, by - 0.5, '#c8e838', ph < 0.3 ? 0.5 : 1, ph < 0.3 ? 0.5 : 1); fpx(bx - 0.5, by - 0.5, '#f0ff90'); } }
+      g.globalAlpha = 1;
+    }
     for (const pl of st.pools) {
       if (pl.pitch) { drawPitchPool(pl, time); continue; }
       // jemná mriežka (ako smola): tmavý okraj, zelená hladina v troch odtieňoch, lesk a bublinka, ktorá sa nafúkne a praskne
@@ -3720,6 +3788,7 @@
       if (st.spawnT <= 0) { spawnFromCamp(st.spawnQ.shift()); st.spawnT = st.spawnQ.length ? st.spawnQ[0].gap : 0; }
     }
     updateGuardians(dt);
+    updateAcid(dt);
     for (const e of st.enemies) { if (!e.dead) updateEnemy(e, dt); if (st.phase !== 'battle') return; }
     updateBurrows(dt);
     updateCamp(dt);
@@ -4037,6 +4106,7 @@
     if (e.castT > 0 && e.totemFace != null) { const p = 1.6 - e.castT; e.face8 = e.totemFace; return set[e.face8].atk[p < 0.18 ? 0 : p < 0.36 ? 1 : 2]; } // šaman zapichol palicu
     if (e.healTgt && !e.healTgt.dead && e.d.heals && set[e.healTgt.y < e.y - 2 ? 6 : 2].atk) { e.face8 = e.healTgt.y < e.y - 2 ? 6 : 2; const c = set[e.face8].atk; return c[Math.floor(performance.now() / 120) % c.length]; } // mních lieči: kúzlo len smerom hore a dole, snímky útoku dokola (ako liečiteľ hráča)
     const v = set[e.face8];
+    if (e.d.bomb && e.fuse > 0) return v.atk[Math.min(v.atk.length - 1, Math.floor((1 - e.fuse / BOMB_FUSE) * v.atk.length))]; // kyselinová bomba sa nafukuje
     if (set.bow) { if (e.lunge > 0) return v.atk[1]; if (busy) return v.atk[0]; }
     if (set.slashT) { // dlhší sek s efektom (trubec roja: ružový šľah kosákov) – úder trvá len 0,15 s, šľah ostane vidieť dlhšie
       const now = performance.now();

@@ -528,7 +528,10 @@ function initOrcSprites() {
   // strážca kryštálu, boss roja z PixelLabu (guardian-art.js, chôdza a útok dorobené tools/guardian-anim.py zo smerov)
   lazySpr('guardian8', () => { const set = buildArt8(GUARDIAN_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.35; return set; });
   lazySpr('guardian', () => SPR.guardian8[2].walk);
-  lazySpr('egg', () => [artBuilding(EGG_ART, 0, false)]); // vajíčko: jedna kresba (SPR.x[0] = rozmery pri spawnEnemy)
+  lazySpr('egg', () => [artBuilding(EGG_ART, 0, false)]);
+  // kyselinová bomba roja z PixelLabu (bomb-art.js, napučanie pred výbuchom dorobené tools/bomb-anim.py)
+  lazySpr('acidbomb8', () => { const set = buildArt8(BOMB_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; return set; });
+  lazySpr('acidbomb', () => SPR.acidbomb8[2].walk); // vajíčko: jedna kresba (SPR.x[0] = rozmery pri spawnEnemy)
   // goblin-opravár z PixelLabu, jemná kresba (gobrepair-art.js): Dielňa za orkov, atk = 4 údery paličkou pri oprave
   lazySpr('gobrepair8', () => buildArt8(GOBREPAIR_ART, null, 3));
   lazySpr('sapper8', () => buildUnit8({ body: SA8, hand: GB8_HAND, legs: GOB_LEGS, noWeapon: true, fist: 'o' }));
