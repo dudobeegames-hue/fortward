@@ -897,6 +897,25 @@
   .skillOpt.dead img { filter: grayscale(1) brightness(.6); }
   .hero.sel.off { border-color: var(--ink); background: rgba(0,0,0,.28); box-shadow: none; }
   /* nasadený hrdina: veľká karta – hrdina hore, pod ním atribúty (kartičky ako Vylepšenia) a schopnosti s postupom používania */
+  .hero.cur { --rc0: #16285a; --rc1: #22408c; --rc2: #3c64c8; --rc3: #88b4ff; --rcg: rgba(92,140,224,.35); } /* okná ako vo výskume */
+  .orcs .hero.cur { --rc0: #1a304b; --rc1: #7a3a10; --rc2: #c06a20; --rc3: #ffb050; --rcg: rgba(255,140,30,.3); }
+  .hGrid { gap: 10px 8px; }
+  .hItem .win { height: 104px; cursor: default; }
+  .hItem .pic { width: 40px; height: 40px; }
+  .hItem .pic img { max-width: 34px; max-height: 34px; }
+  .hItem b { font-size: 11.5px; }
+  .hItem .hv { font-size: 11px; font-weight: 700; color: #ccd8e7; text-shadow: 1px 1px 0 var(--ink); text-align: center; line-height: 1.15; }
+  .hItem .hv em { font-style: normal; color: var(--gold); }
+  .hItem .apips { display: flex; gap: 2px; margin-top: auto; }
+  .hItem .apips i { width: 7px; height: 5px; border-radius: 1px; background: #1a2230; border: 1px solid var(--ink); }
+  .hItem .apips i.on { background: #7ee05e; }
+  .hItem .buyBtn { height: 28px; font-size: 13px; }
+  .hItem .buyBtn.off { background: linear-gradient(#56606e, #3e4652); box-shadow: inset 0 -3px 0 #262c34, 0 3px 6px rgba(0,0,0,.45); color: #c8d0da; text-shadow: 1px 1px 0 #1a1e24; }
+  .hItem.rLock .front { filter: saturate(.4) brightness(.8); }
+  .hItem.shake { animation: perkShake .3s; }
+  .abxGrid { margin: -2px 6px 4px; }
+  .abxGrid .hItem.spc .side { box-shadow: inset 0 0 0 2px #b88420, inset 0 3px 0 1px rgba(255,255,255,.18), inset 0 -4px 0 1px rgba(0,0,0,.35), 0 4px 8px rgba(0,0,0,.5); }
+  .pendTxt { color: var(--gold); font-weight: 700; }
   .hero.sel.cur { width: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
   .hero.cur .heroMain { flex: 0 0 auto; }
   .hSec { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }

@@ -8466,6 +8466,7 @@
   // ---- karta hrdinu: na mape v ponuke hrdinov aj v boji (ťuk na portrét pri stavaní). Nasadený hrdina má na karte atribúty
   // (bod z úrovne + zlatky) a schopnosti s postupom používania a výberom rozšírenia; ostatní len portrét a sloty ----
   const ATTR_COST = n => 30 + 30 * n; // cena ďalšieho vylepšenia atribútu v zlatkách (n = body v ňom)
+  const ABX_COST = n => 40 + 25 * n, ABX_SPEC_COST = n => 150 + 150 * n; // ceny vylepšení schopnosti: obnova a sila podľa počtu, špeciál 150 / 300 / 450
   const heroViews = () => { if (!$('heroes').hidden) renderHeroes(); if (!$('heroUp').hidden) renderHeroUp(); if (!$('map').hidden) renderMapBar(); updateHud(); };
   function heroCardEl(id) {
     const h = HEROES[id], m = metaOf(id), on = id === st.hero;
@@ -8495,64 +8496,66 @@
       kingMeta.attr[aid] = a0; if (!a0) delete kingMeta.attr[aid]; return v; };
     const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
     sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
-    const grid = document.createElement('div'); grid.className = 'attrGrid';
-    for (const a of ATTRS) {
-      const n = attr(a.id), max = n >= ATTR_MAX, cost = ATTR_COST(n), can = !max && free > 0, rich = (st.chest || 0) >= cost, b = document.createElement('button');
-      b.className = 'perkCard attrCard' + (max ? ' max' : can && rich ? ' can' : '');
-      b.innerHTML = (can ? '<img class="upA" src="' + FINE_ICONS.upArrow + '" alt="">' : '') + '<img class="pic" src="' + FINE_ICONS.attr[a.id] + '" alt=""><b>' + a.name + '</b>' +
-        '<span class="pval">' + val(a.id, 0) + (max ? '' : ' → <em>' + val(a.id, 1) + '</em>') + '</span>' +
-        '<span class="apips">' + Array.from({ length: ATTR_MAX }, (_, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('') + '</span>' +
-        (max ? '' : '<span class="aCost' + (rich ? '' : ' poor') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</span>');
-      b.addEventListener('click', () => {
-        if (max) return;
+    // okno ako vo výskume: obrázok na podstavci, názov, hodnota teraz → potom, dieliky a pod ním zelené tlačidlo s cenou
+    const shop = (cls, pic, name, sub, pips, cost, ok, why, buy) => {
+      const b = document.createElement('div'), rich = (st.chest || 0) >= cost;
+      b.className = 'resItem hItem ' + cls + (cost == null ? ' rDone' : ok && rich ? ' rBuy' : ok ? ' rPoor' : ' rLock');
+      b.innerHTML = '<div class="win"><div class="side front"><span class="pic"><img src="' + pic + '" alt=""></span><b>' + name + '</b>' + (sub ? '<span class="hv">' + sub + '</span>' : '') + (pips || '') + '</div></div>' +
+        (cost == null ? '' : '<button class="buyBtn' + (ok && rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>');
+      const bt = b.querySelector('.buyBtn');
+      if (bt) bt.addEventListener('click', () => {
         const no = msg => { AUDIO.play('deny'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); toast(msg); };
-        if (!can) { no('Bod na vylepšenie získa hrdina za každú novú úroveň (2 body)'); return; }
+        if (!ok) { no(why); return; }
         if (!rich) { no('Chýba ' + (cost - (st.chest || 0)) + ' zlatiek – zlatky získaš v misiách'); return; }
         st.chest -= cost; saveJSON(sk('chest'), st.chest); updateChest();
-        const hpOld = kingMax();
-        kingMeta.attr[a.id] = n + 1; saveKing();
-        if (st.king && !st.king.dead) { st.king.hp = Math.min(kingMax(), st.king.hp + Math.max(0, kingMax() - hpOld)); if (a.id === 'move') st.king.spd = hd.spd * HERO_SPD * attrMul('move'); }
-        AUDIO.play('upgrade'); heroViews();
+        buy(); AUDIO.play('upgrade'); heroViews();
       });
-      grid.appendChild(b);
+      return b;
+    };
+    const pipsOf = (n, max) => '<span class="apips">' + Array.from({ length: max }, (_, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('') + '</span>';
+    const grid = document.createElement('div'); grid.className = 'resGrid hGrid';
+    for (const a of ATTRS) {
+      const n = attr(a.id), max = n >= ATTR_MAX;
+      grid.appendChild(shop('', FINE_ICONS.attr[a.id], a.name, val(a.id, 0) + (max ? '' : ' → <em>' + val(a.id, 1) + '</em>'), pipsOf(n, ATTR_MAX), max ? null : ATTR_COST(n), free > 0,
+        'Bod na vylepšenie získa hrdina za každú novú úroveň (2 body)', () => {
+          const hpOld = kingMax();
+          kingMeta.attr[a.id] = n + 1; saveKing();
+          if (st.king && !st.king.dead) { st.king.hp = Math.min(kingMax(), st.king.hp + Math.max(0, kingMax() - hpOld)); if (a.id === 'move') st.king.spd = hd.spd * HERO_SPD * attrMul('move'); }
+        }));
     }
     c.appendChild(grid);
     sec('Schopnosti', 'rastú používaním v boji');
     const sl = document.createElement('div'); sl.className = 'hSkills';
     m.slots.forEach((sid, i) => {
       const r = document.createElement('div');
-      if (m.lvl < KING_SLOT_LVL[i]) { r.className = 'hSkill lock'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Slot ' + (i + 1) + '</b><small>odomkne sa na úrovni ' + KING_SLOT_LVL[i] + '</small></span>'; }
-      else if (!sid) {
+      if (m.lvl < KING_SLOT_LVL[i]) { r.className = 'hSkill lock'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Slot ' + (i + 1) + '</b><small>odomkne sa na úrovni ' + KING_SLOT_LVL[i] + '</small></span>'; sl.appendChild(r); return; }
+      if (!sid) {
         r.className = 'hSkill empty'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Voľný slot</b><small>vyber schopnosť – výber je natrvalo</small></span><button class="huPlus pick">Vybrať</button>';
         r.querySelector('button').addEventListener('click', () => openSkillPick(i, id));
-      } else {
-        const inf = POWER_INFO[sid], l = abilLvl(sid, m), maxed = l >= ABIL_MAX, used = Math.max(m.use[sid] || 0, abilUsesTo(l)), left = maxed ? 0 : abilUsesTo(l + 1) - used;
-        const p = maxed ? 100 : Math.round((used - abilUsesTo(l)) / abilNeed(l) * 100), pend = abilPending(sid, m), fx = abilFxTxt(sid, m);
-        r.className = 'hSkill' + (pend ? ' pend' : '');
-        r.innerHTML = '<img src="' + ICONS[inf.icon] + '" alt=""><span class="i"><b>' + inf.name + ' <em>úr. ' + l + '</em></b>' +
-          '<span class="useBar"><i style="width:' + p + '%"></i></span><small>' + (maxed ? 'najvyššia úroveň' : 'úroveň ' + (l + 1) + ' po ' + left + ' ' + (left === 1 ? 'použití' : 'použitiach')) + '</small>' +
-          (fx ? '<small class="fx">' + fx + '</small>' : '') + '</span>';
-        if (pend) { // za novú úroveň: vyber rozšírenie (dobíjanie, sila, na úrovni 10/20/30 aj špeciál)
-          const opts = document.createElement('div'); opts.className = 'abxOpts';
-          opts.innerHTML = '<span class="abxHead">Nová úroveň – vyber rozšírenie' + (pend > 1 ? ' (' + pend + '×)' : '') + '</span>';
-          const opt = (kind, name, txt, spc) => {
-            const b = document.createElement('button'); b.className = 'abxOpt' + (spc ? ' spc' : '');
-            b.innerHTML = '<img src="' + FINE_ICONS.upArrow + '" alt=""><span><b>' + name + '</b><small>' + txt + '</small></span>';
-            b.addEventListener('click', () => {
-              if (abilPending(sid, m) <= 0 || (kind === 'sp' && specAvail(sid, m) <= 0)) { AUDIO.play('deny'); return; }
-              m.abx[sid] = Object.assign({ cd: 0, pow: 0, sp: 0 }, m.abx[sid]); m.abx[sid][kind]++; saveKing();
-              AUDIO.play('upgrade'); heroViews();
-            });
-            opts.appendChild(b);
-          };
-          const x = abx(sid, m), fxk = ABIL_FX[sid] || 'pow';
-          opt('cd', 'Rýchlejšie dobíjanie', 'dobíjanie −' + Math.round(ABX_CD * (x.cd + 1) * 100) + ' %');
-          opt('pow', abilPowName(sid), (fxk.includes('pow') ? 'sila +' + Math.round(ABX_POW * (x.pow + 1) * 100) + ' %' : 'trvanie +' + Math.round(ABX_DUR * (x.pow + 1) * 100) + ' %'));
-          if (specAvail(sid, m) > 0 && SPEC[sid]) opt('sp', 'Špeciál: ' + SPEC[sid].name, SPEC[sid].txt(x.sp + 1), true);
-          r.appendChild(opts);
-        }
+        sl.appendChild(r); return;
       }
+      const inf = POWER_INFO[sid], l = abilLvl(sid, m), maxed = l >= ABIL_MAX, used = Math.max(m.use[sid] || 0, abilUsesTo(l)), left = maxed ? 0 : abilUsesTo(l + 1) - used;
+      const p = maxed ? 100 : Math.round((used - abilUsesTo(l)) / abilNeed(l) * 100), pend = abilPending(sid, m);
+      r.className = 'hSkill' + (pend ? ' pend' : '');
+      r.innerHTML = '<img src="' + ICONS[inf.icon] + '" alt=""><span class="i"><b>' + inf.name + ' <em>úr. ' + l + '</em></b>' +
+        '<span class="useBar"><i style="width:' + p + '%"></i></span><small>' + (maxed ? 'najvyššia úroveň' : 'úroveň ' + (l + 1) + ' po ' + left + ' ' + (left === 1 ? 'použití' : 'použitiach')) +
+        (pend ? ' · <span class="pendTxt">' + pend + '× vylepšenie</span>' : '') + '</small></span>';
       sl.appendChild(r);
+      // pod schopnosťou tri bublinky vylepšení: rýchlosť obnovy, sila (či trvanie), špeciál (sprístupní sa na úrovni 10, 20, 30)
+      const x = abx(sid, m), fxk = ABIL_FX[sid] || 'pow', ug = document.createElement('div'); ug.className = 'resGrid hGrid abxGrid';
+      const add = kind => () => { m.abx[sid] = Object.assign({ cd: 0, pow: 0, sp: 0 }, m.abx[sid]); m.abx[sid][kind]++; saveKing(); };
+      const noPend = 'Vylepšenie schopnosti sa sprístupní s jej ďalšou úrovňou – schopnosť rastie používaním v boji';
+      const cdMax = abilCd(sid) <= 0.45 + 1e-6;
+      ug.appendChild(shop('', FINE_ICONS.abCd, 'Rýchlosť obnovy', '−' + Math.round(ABX_CD * x.cd * 100) + ' %' + (cdMax ? '' : ' → <em>−' + Math.round(ABX_CD * (x.cd + 1) * 100) + ' %</em>'), '',
+        cdMax ? null : ABX_COST(x.cd), pend > 0, noPend, add('cd')));
+      const powTxt = k => fxk.includes('pow') ? '+' + Math.round(ABX_POW * k * 100) + ' %' : '+' + Math.round(ABX_DUR * k * 100) + ' %';
+      ug.appendChild(shop('', fxk.includes('pow') ? FINE_ICONS.attr.str : FINE_ICONS.abCd, abilPowName(sid), powTxt(x.pow) + ' → <em>' + powTxt(x.pow + 1) + '</em>', '', ABX_COST(x.pow), pend > 0, noPend, add('pow')));
+      if (SPEC[sid]) {
+        const spMax = x.sp >= ABIL_SPEC.length, nextAt = ABIL_SPEC[x.sp];
+        ug.appendChild(shop('spc', ICONS[inf.icon], SPEC[sid].name, SPEC[sid].txt(spMax ? x.sp : x.sp + 1), pipsOf(x.sp, ABIL_SPEC.length), spMax ? null : ABX_SPEC_COST(x.sp),
+          pend > 0 && specAvail(sid, m) > 0, specAvail(sid, m) > 0 ? noPend : 'Špeciál sa sprístupní na úrovni ' + nextAt + ' schopnosti', add('sp')));
+      }
+      sl.appendChild(ug);
     });
     c.appendChild(sl);
     return c;

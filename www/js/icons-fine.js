@@ -317,6 +317,17 @@ const FINE_ICONS = (() => {
     }
     return null;
   }));
+  // rýchlosť obnovy schopnosti: presýpacie hodiny (drevený rám, sklo s pieskom)
+  const atCd = icon(24, 24, each => each((px, py) => {
+    if ((py >= 2 && py < 4.5) || (py >= 19.5 && py < 22)) return px >= 4 && px <= 20 ? pick(WOOD, py < 4 || py > 21 ? 2 : 4 - (px - 12) * 0.1) : null; // dosky
+    if (py >= 4.5 && py < 19.5 && (Math.abs(px - 5.5) < 1 || Math.abs(px - 18.5) < 1)) return pick(WOOD, px < 12 ? 4 : 2); // stĺpiky
+    const dy = Math.abs(py - 12), hw = 1 + dy * 0.62; // sklo: zúžené v strede
+    if (py >= 4.5 && py < 19.5 && Math.abs(px - 12) < hw) {
+      const sand = (py > 12 && py > 19.5 - (19.5 - 12) * 0.55) || (py < 12 && py > 9.5) || (Math.abs(px - 12) < 0.7 && py > 11 && py < 16);
+      return sand ? pick(GOLD, 4 - (py - 12) * 0.05) : (px < 11 ? '#e8f4ff' : '#a8c4dc');
+    }
+    return null;
+  }));
   // vylepšenie: zelená šípka nahor
   const upArrow = icon(22, 22, each => each((px, py) => {
     const dx = Math.abs(px - 11);
@@ -326,5 +337,5 @@ const FINE_ICONS = (() => {
   }));
 
   return { swords, hall, globe, trophy, trophySmall, research, chest, home, map: mapIcon(false), mapOn: mapIcon(true), lock: lockIcon(false), lockOpen: lockIcon(true), undo, hammer,
-    attr: { hp: atHp, str: atStr, aspd: atAspd, move: atMove, regen: atRegen, learn: atLearn }, upArrow };
+    attr: { hp: atHp, str: atStr, aspd: atAspd, move: atMove, regen: atRegen, learn: atLearn }, abCd: atCd, upArrow };
 })();
