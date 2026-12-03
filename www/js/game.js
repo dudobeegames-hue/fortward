@@ -6966,7 +6966,7 @@
     $('kingLvl').textContent = kingMeta.lvl;
     const hk = $('hud-king'), bld = st.phase === 'build' && !isAssault();
     hk.classList.toggle('tap', bld);
-    hk.classList.toggle('neon', bld && heroTodo()); // nový bonus, voľný slot či voľné body
+    hk.classList.toggle('neon', false); // v hre sa hrdina len vymieňa – vylepšuje sa na mape (tam svieti ponuka hrdinov)
     $('xpFill').style.width = (kingMeta.lvl >= KING_MAX_LVL ? 100 : Math.min(100, kingMeta.xp / kingXpNeed(kingMeta.lvl) * 100)) + '%';
   }
 
@@ -8599,7 +8599,12 @@
     }
     $('heroPick').hidden = false;
   }
-  $('hud-king').addEventListener('click', openHeroUp); // okno hrdinu (výmena hrdinu je v ňom)
+  // ťuk na portrét hrdinu v hre: len výmena hrdinu (vylepšovanie je v ponuke hrdinov na mape)
+  $('hud-king').addEventListener('click', () => {
+    if (st.phase !== 'build' || isAssault()) return;
+    if (ownedHeroes().length < 2) { AUDIO.play('deny'); toast('Hrdinu vylepšíš na mape v ponuke hrdinov'); return; }
+    openHeroPick();
+  });
   $('heroBack').addEventListener('click', () => { AUDIO.play('click'); $('heroPick').hidden = true; });
   $('heroPick').addEventListener('click', ev => { if (ev.target === $('heroPick')) $('heroPick').hidden = true; });
   $('skillPick').addEventListener('click', ev => { if (ev.target === $('skillPick')) $('skillPick').hidden = true; });
