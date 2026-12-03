@@ -328,7 +328,7 @@
   const HERO_IDS = Object.keys(HEROES);
   // hrdinovia rasy hráča: za ľudí kráľ, paladin a čarodejka, za orkov náčelník (na mieste kráľa) a orkskí hrdinovia
   const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race === 'orc') === isOrc());
-  const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {} }); // attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
+  const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {}, abx: {} }); // attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
   const kingMeta = newHeroMeta(); // vždy údaje práve nasadeného hrdinu (st.hero); ostatní sú uložení každý zvlášť
   const heroDef = () => HEROES[st.hero] || HEROES.king;
   const heroName = () => heroDef().name;
@@ -340,6 +340,7 @@
     if (!m.sk || typeof m.sk !== 'object') m.sk = {};
     if (!m.attr || typeof m.attr !== 'object') m.attr = {}; // staré uloženia: bonusy (tal) a body do schopností sa nahradili atribútmi – všetky body sú voľné
     if (!m.use || typeof m.use !== 'object') m.use = {};
+    if (!m.abx || typeof m.abx !== 'object') { m.abx = {}; for (const sid in m.sk) { const l = m.sk[sid] || 1; if (l > 1) m.abx[sid] = { cd: Math.floor((l - 1) / 2), pow: Math.ceil((l - 1) / 2), sp: 0 }; } } // staré úrovne: polovica dobíjanie, polovica sila
     delete m.tal; delete m.pending; delete m.offer;
     return m;
   }
@@ -379,7 +380,7 @@
   const POWER_INFO = {
     volley:    { name: 'Šípová salva', desc: 'Dážď šípov na zvolené miesto.', icon: 'sp_volley' },
     freeze:    { name: 'Mráz',         desc: 'Nepriatelia v okolí na pár sekúnd takmer zamrznú.',     icon: 'sp_frost' },
-    lightning: { name: 'Blesk',        desc: 'Silný úder do nepriateľa, preskočí na dvoch ďalších a všetkých na 2 s omráči.', icon: 'sp_bolt' },
+    lightning: { name: 'Blesk',        desc: 'Silný úder do nepriateľa, ktorý ho na 2 s omráči. Špeciál pridá preskok na ďalších.', icon: 'sp_bolt' },
     fireball:  { name: 'Ohnivá guľa',  desc: 'Výbuch zraní hordu v okolí a podpáli ju.',              icon: 'sp_fire' },
     warcry:    { name: 'Pokrik',       desc: 'Na chvíľu posilní a zrýchli hrdinu aj vojakov.',        icon: 'sp_warcry' },
     shield:    { name: 'Svätý štít',   desc: 'Vlna okolo paladina rozžiari budovy aj radnicu v dosahu – kým sa lesknú, sú nezraniteľné.', icon: 'sp_shield' },
@@ -391,7 +392,7 @@
     axe:       { name: 'Vrhnutá sekera', desc: 'Sekera letí k zvolenému miestu a späť – každého na ceste zasiahne dvakrát.', icon: 'sp_axe' },
     totem:     { name: 'Totem duchov', desc: 'Šaman zapichne totem, ktorý 8 s lieči orkov aj náčelníka okolo seba.', icon: 'sp_totem' },
     poison:    { name: 'Jedový mrak',  desc: 'Zelený mrak na zvolenom mieste zraňuje každého v ňom a spomaľuje ho.', icon: 'sp_poison' },
-    hex:       { name: 'Zakliatie',    desc: 'Až troch nepriateľov v dosahu natrvalo premení na netopiere, ktoré sa pridajú k orkom a napádajú svojich.', icon: 'sp_hex' },
+    hex:       { name: 'Zakliatie',    desc: 'Nepriateľa v dosahu natrvalo premení na netopiera, ktorý sa pridá k orkom a napáda svojich. Špeciál zakľaje viacerých.', icon: 'sp_hex' },
     charge:    { name: 'Nápor',        desc: 'Vojvoda sa rozbehne k zvolenému miestu, zraní každého na ceste, odhodí ho nabok a omráči.', icon: 'sp_charge' },
     hide:      { name: 'Medvedia koža', desc: 'Vojvoda a všetky jeho jednotky na bojisku dostávajú 6 s o polovicu menej poškodenia.', icon: 'sp_hide' },
     feast:     { name: 'Krvavá hostina', desc: 'Na 8 s udiera vojvoda o 30 % silnejšie a každým úderom sa lieči.', icon: 'sp_feast' },
@@ -422,14 +423,45 @@
   const saveKing = () => saveMetaOf(st.hero || 'king', kingMeta);
   // úrovne schopností (1–10): schopnosť sa vylepšuje sama tým, ako ju hráč používa (ABIL_USES); každá úroveň mierne zvýši silu (+8 %)
   // alebo trvanie (+5 %) a skráti nabíjanie (−3 %) – na úrovni 10 je to +72 % sily / +45 % trvania a −27 % nabíjania
-  const ABIL_MAX = 10;
+  const ABIL_MAX = 30, ABIL_SPEC = [10, 20, 30]; // špeciálne rozšírenie sa sprístupní na úrovni 10, 20 a 30
   const abilLvl = (id, m) => ((m || kingMeta).sk || {})[id] || 1;
-  const abilPow = id => 1 + 0.08 * (abilLvl(id) - 1);
-  const abilDur = id => 1 + 0.05 * (abilLvl(id) - 1);
-  const abilCd = id => 1 - 0.03 * (abilLvl(id) - 1);
+  // rozšírenia schopnosti (m.abx[id]): cd = rýchlejšie dobíjanie, pow = sila (či trvanie), sp = špeciál (0–3)
+  const abx = (id, m) => ((m || kingMeta).abx || {})[id] || { cd: 0, pow: 0, sp: 0 };
+  const ABX_CD = 0.035, ABX_POW = 0.06, ABX_DUR = 0.05;
+  const abilPow = id => 1 + ABX_POW * abx(id).pow;
+  const abilDur = id => 1 + ABX_DUR * abx(id).pow;
+  const abilCd = id => Math.max(0.45, 1 - ABX_CD * abx(id).cd);
+  const spT = id => abx(id).sp; // počet špeciálnych rozšírení
+  const abilPending = (id, m) => { const x = abx(id, m); return Math.max(0, abilLvl(id, m) - 1 - x.cd - x.pow - x.sp); }; // nevybrané rozšírenia
+  const specAvail = (id, m) => ABIL_SPEC.filter(l => abilLvl(id, m) >= l).length - abx(id, m).sp; // sprístupnené a ešte nevzaté špeciály
+  // špeciálne rozšírenia: 'R' = väčší dosah účinku (+25 % za stupeň), inak vlastný účinok
+  const SPEC = {
+    volley:    { k: 'R', name: 'Širšia salva',      txt: t => 'salva pokryje o ' + 25 * t + ' % väčšie územie' },
+    fireball:  { k: 'R', name: 'Väčší výbuch',      txt: t => 'výbuch o ' + 25 * t + ' % širší' },
+    freeze:    { k: 'R', name: 'Ľadová búrka',      txt: t => 'mráz zasiahne o ' + 25 * t + ' % väčšie územie' },
+    lightning: { name: 'Reťazový blesk',            txt: t => 'blesk zasiahne ' + (1 + t) + (t ? ' nepriateľov' : ' nepriateľa') },
+    warcry:    { name: 'Bojový šialenec',           txt: t => 'údery počas pokriku ×' + (1.8 + 0.2 * t).toFixed(1).replace('.', ',') },
+    shield:    { k: 'R', name: 'Svätá klenba',      txt: t => 'štít chráni o ' + 25 * t + ' % ďalej' },
+    heal:      { k: 'R', name: 'Svätý kruh',        txt: t => 'lieči o ' + 25 * t + ' % ďalej' },
+    firewall:  { k: 'R', name: 'Dlhá stena',        txt: t => 'stena o ' + 25 * t + ' % dlhšia' },
+    teleport:  { k: 'R', name: 'Rázová vlna',       txt: t => 'omráči o ' + 25 * t + ' % ďalej' },
+    rage:      { k: 'R', name: 'Krik hordy',        txt: t => 'zúrivosť zasiahne o ' + 25 * t + ' % ďalej' },
+    roar:      { k: 'R', name: 'Hrom',              txt: t => 'rev odhodí o ' + 25 * t + ' % ďalej' },
+    axe:       { k: 'R', name: 'Ďaleký hod',        txt: t => 'sekera letí o ' + 25 * t + ' % ďalej' },
+    totem:     { k: 'R', name: 'Mocný totem',       txt: t => 'totem lieči o ' + 25 * t + ' % ďalej' },
+    poison:    { k: 'R', name: 'Hustý mrak',        txt: t => 'mrak o ' + 25 * t + ' % väčší' },
+    hex:       { name: 'Hromadné zakliatie',        txt: t => 'zaklína ' + (1 + t) + (t ? ' nepriateľov' : ' nepriateľa') },
+    charge:    { k: 'R', name: 'Dlhý nápor',        txt: t => 'nápor o ' + 25 * t + ' % dlhší' },
+    hide:      { name: 'Kamenná koža',              txt: t => 'zastaví ' + (50 + 10 * t) + ' % poškodenia' },
+    feast:     { name: 'Krvilačnosť',               txt: t => 'lieči sa ' + (50 + 25 * t) + ' % zo zásahu' },
+  };
+  // kúzlo so špeciálom: väčší dosah (R, šírka steny, dĺžka hodu či náporu)
+  const spellSpec = id => { const b = SPELLS[id], S = SPEC[id], f = 1 + 0.25 * spT(id); if (!S || S.k !== 'R' || f === 1) return b;
+    return Object.assign({}, b, b.R ? { R: b.R * f } : {}, b.w ? { w: b.w * f } : {}, b.range ? { range: b.range * f } : {}); };
+  const cryDmg = () => CRY_DMG + 0.2 * spT('warcry');
   const spCd = id => SPELLS[id].cd * abilCd(id);
   // koľko použití treba na ďalšiu úroveň schopnosti: z 1 na 2 tri, potom vždy o jedno viac (na úroveň 10 spolu 63 použití)
-  const abilNeed = l => l + 2;
+  const abilNeed = l => 2 + Math.floor(l / 3); // z 1 na 2 dve použitia, každé tri úrovne o jedno viac (na úroveň 30 spolu 183)
   const abilUsesTo = l => { let n = 0; for (let k = 1; k < l; k++) n += abilNeed(k); return n; }; // použitia od začiatku po úroveň l
   // schopnosť použitá: pripočíta použitie, pri dosiahnutí ďalšej úrovne sa schopnosť vylepší (aj počas boja)
   function abilityUsed(id) {
@@ -437,14 +469,14 @@
     let l = abilLvl(id);
     if (m.use[id] < abilUsesTo(l)) m.use[id] = abilUsesTo(l) + 1; // staré uloženie s úrovňou bez použití: pokračuje od jej začiatku
     while (l < ABIL_MAX && m.use[id] >= abilUsesTo(l + 1)) l++;
-    if (l > abilLvl(id)) { m.sk[id] = l; banner(POWER_INFO[id].name + ' – úroveň ' + l + '!'); AUDIO.play('upgrade'); }
+    if (l > abilLvl(id)) { m.sk[id] = l; banner(POWER_INFO[id].name + ' – úroveň ' + l + '!'); AUDIO.play('upgrade'); if (st.phase !== 'battle') heroViews(); } // rozšírenie si hráč vyberie na karte hrdinu
     saveKing();
   }
   // čo schopnosť s úrovňou zlepšuje: sila (pow) a/alebo trvanie (dur); nabíjanie sa skracuje vždy
   const ABIL_FX = { volley: 'pow', freeze: 'dur', lightning: 'pow', fireball: 'pow', warcry: 'dur', shield: 'dur', heal: 'pow', firewall: 'pow dur', teleport: 'pow',
     rage: 'dur', roar: 'pow', axe: 'pow', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur' };
   // hrdina má čo robiť (vybrať bonus, schopnosť, minúť bod) – jeho panel v HUD pri stavaní žiari
-  const heroTodo = () => emptySlots() > 0 || (attrFree() > 0 && ATTRS.some(a => attr(a.id) < ATTR_MAX));
+  const heroTodo = () => emptySlots() > 0 || (attrFree() > 0 && ATTRS.some(a => attr(a.id) < ATTR_MAX)) || kingMeta.slots.some(sid => sid && abilPending(sid) > 0);
   function gainKingXp(n) {
     if (kingMeta.lvl >= KING_MAX_LVL) return 0;
     n = Math.round(n * heroXpMul()); // učenlivosť hrdinu
@@ -2420,7 +2452,7 @@
       cleaving = false;
     }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
-    u.hp -= dmg * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
+    u.hp -= dmg * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
     part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, '#e84838', 100);
     if (u.hp > 0) return;
     if (u.isKing) { // kráľ padol – do konca vlny nebojuje, po vlne ho možno oživiť za zlato
@@ -2655,7 +2687,7 @@
     if (Math.hypot(tx - k.x, ty - k.y) > 2) { moveKnight(k, tx, ty, k.spd * waterMul(k), dt); k.anim += dt * 6; return; }
     if (k.cd > 0) return;
     k.cd = heroDef().cd * attrMul('aspd') * rageMul(k); k.swing = 0.3; AUDIO.play('kingHit');
-    hitCamp(o, kingDmg() * (st.cryT > 0 ? CRY_DMG : 1) * (k.feastT > 0 ? 1.3 : 1));
+    hitCamp(o, kingDmg() * (st.cryT > 0 ? cryDmg() : 1) * (k.feastT > 0 ? 1.3 : 1));
     for (let q = 0; q < 4; q++) part(o.x + side * 4, o.y - 8, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.35, '#c6a272', 80);
   }
   // nepriatelia, ku ktorým vojak nenašiel cestu: na pár sekúnd ich pri výbere cieľa vynechá
@@ -2676,7 +2708,7 @@
     if (!u.tgt) u.tgt = u.isKing ? nearestEnemyWhere(u.x, u.y, e => heroReaches(e, aggro) && !doomed(e, heroEta(u, e, 8)), true) : nearestEnemy(homeX, homeY, aggro, true, e => !skipped(u, e));
     const t = u.tgt;
     const cry = st.cryT > 0 ? 1 : 0, spd = (u.spd || 26) * (1 + (CRY_SPD - 1) * cry) * waterMul(u);
-    if (cry) dmg *= CRY_DMG;
+    if (cry) dmg *= cryDmg();
     if (u.auraT > 0) { u.auraT -= dt; dmg *= TOTEM.dmg; } // aura šamanovho totemu
     if (t) {
       const d = Math.hypot(t.x - u.x, t.y - u.y);
@@ -2721,7 +2753,7 @@
           }
           u.run = 0;
           if (u.feastT > 0) { // krvavá hostina: silnejší úder a vojvoda sa lieči z rany
-            mul *= 1.3; u.hp = Math.min(kingMax(), u.hp + dmg * mul * 0.5);
+            mul *= 1.3; u.hp = Math.min(kingMax(), u.hp + dmg * mul * (0.5 + 0.25 * spT('feast')));
             for (let k = 0; k < 5; k++) part(t.x, t.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 25, 0.4, k % 2 ? '#c81818' : '#ff6a50', 80);
           }
           if (cleave) { for (const e of st.enemies) if (!e.dead && Math.hypot(e.x - t.x, e.y - t.y) < 10) damage(e, dmg * mul); }
@@ -3185,7 +3217,7 @@
     }
     // drží si cieľ, kým žije a je v dosahu – inak by sa pri viacerých nepriateľoch otáčal z jedného na druhého a blikal
     if (near && prev && prev.d && !prev.dead && prev.y > G.gy0 + 4 && Math.hypot(prev.x - u.x, prev.y - u.y) <= ARCHER_RANGE) u.aimT = prev;
-    if (near && u.cd <= 0 && shoot(u.x, u.y, u.x, u.y - 9, ARCHER_RANGE, 'arrow', 180, u.dmg * (st.cryT > 0 ? CRY_DMG : 1), 0, ARCHER_PRIO)) {
+    if (near && u.cd <= 0 && shoot(u.x, u.y, u.x, u.y - 9, ARCHER_RANGE, 'arrow', 180, u.dmg * (st.cryT > 0 ? cryDmg() : 1), 0, ARCHER_PRIO)) {
       u.cd = ARCHER_CD / (st.cryT > 0 ? CRY_SPD : 1) * rageMul(u); u.swing = 0.1;
       u.aimT = st.proj[st.proj.length - 1].tgt || u.aimT; // vystrelil na prednostný cieľ – k nemu sa otočí
     }
@@ -3194,7 +3226,7 @@
       if (o && Math.hypot(o.x - u.x, o.y - u.y) <= ARCHER_RANGE) u.aimT = campAim(o);
       if (u.cd <= 0 && o && Math.hypot(o.x - u.x, o.y - u.y) <= ARCHER_RANGE) {
         const a = campAim(o);
-        st.proj.push({ k: 'arrow', x: u.x, y: u.y - 9, tgt: null, tx: a.x + (Math.random() - 0.5) * 6, ty: a.y, dmg: u.dmg * (st.cryT > 0 ? CRY_DMG : 1), spd: 180, splash: 0, vx: 0, vy: -1, campT: o });
+        st.proj.push({ k: 'arrow', x: u.x, y: u.y - 9, tgt: null, tx: a.x + (Math.random() - 0.5) * 6, ty: a.y, dmg: u.dmg * (st.cryT > 0 ? cryDmg() : 1), spd: 180, splash: 0, vx: 0, vy: -1, campT: o });
         u.cd = ARCHER_CD / (st.cryT > 0 ? CRY_SPD : 1) * rageMul(u); u.swing = 0.1; AUDIO.play('arrow');
       }
     }
@@ -3403,7 +3435,7 @@
   function castSpell0(id, x, y) {
     if (st.phase !== 'battle' || !spellOn(id) || !kingUp() || st[SPELLS[id].cdKey] > 0) { AUDIO.play('deny'); return false; }
     if (id === 'volley') { volley(x, y); return true; }
-    const sp = SPELLS[id], pow = spellPow() * abilPow(id), k = st.king, dm = abilDur(id);
+    const sp = spellSpec(id), pow = spellPow() * abilPow(id), k = st.king, dm = abilDur(id);
     if (id === 'warcry') {
       st.cryT = (ABIL.warcry.dur) * dm; st.cryCd = spCd(id); AUDIO.play('horn'); banner('Pokrik!');
       return true;
@@ -3479,7 +3511,7 @@
     }
     if (id === 'hex') { // zakliatie: až traja najbližší (nie bossovia, obri ani letci) sa natrvalo premenia na netopiere hordy
       const pick = st.enemies.filter(e => !e.dead && !e.d.fly && !e.d.boss && !e.d.giant && !e.d.ram && Math.hypot(e.x - x, (e.y - y) / 0.7) < sp.R)
-        .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 3);
+        .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 1 + spT('hex')); // špeciál: 1–4 zakliati
       if (!pick.length) { AUDIO.play('deny'); return false; } // zakliatie treba zoslať na nepriateľov
       const hp = 20 * pow;
       for (const e of pick) {
@@ -3554,7 +3586,8 @@
       let cur = near(x, y, hit);
       if (!cur) { AUDIO.play('deny'); return false; } // blesk treba zoslať na nepriateľa
       const pts = [{ x: cur.x + 6, y: Math.max(0, cur.y - 120) }];
-      for (let n = 0; n < 3 && cur; n++) { hit.push(cur); pts.push({ x: cur.x, y: cur.y - cur.h * 0.5 }); cur = near(cur.x, cur.y, hit); }
+      // špeciál: reťazový blesk (1–4 nepriatelia)
+      for (let n = 0; n < 1 + spT('lightning') && cur; n++) { hit.push(cur); pts.push({ x: cur.x, y: cur.y - cur.h * 0.5 }); cur = near(cur.x, cur.y, hit); }
       hit.forEach((e, n) => { damage(e, (n ? 21 : 35) * pow); e.stunT = Math.max(e.stunT || 0, e.d.boss ? 0.8 : 2); }); // blesk omráči na 2 s (bossov kratšie)
       for (const e of hit) st.marks.push({ x: e.x, y: e.y, life: 1.3, max: 1.3, bolt: true, seed: Math.random() * 6.28 }); // záblesk na zemi pod zasiahnutým
       st.bolts.push({ pts, life: 0.3, max: 0.3 });
@@ -3565,7 +3598,7 @@
   }
   // výbuch ohnivej gule
   function fireballBlast(x, y) {
-    const sp = SPELLS.fireball, pow = spellPow() * abilPow('fireball');
+    const sp = spellSpec('fireball'), pow = spellPow() * abilPow('fireball');
     for (const e of st.enemies) {
       if (e.dead || Math.hypot(e.x - x, (e.y - y) / 0.7) > sp.R) continue;
       e.burnT = 3; e.burnDps = Math.max(e.burnDps || 0, 4 * pow);
@@ -3584,8 +3617,8 @@
     st.volleyT = volleyCd();
     AUDIO.play('volley');
     st.marks.push({ x, y, life: 0.7, max: 0.7 });
-    const R = 13;
-    for (let k = 0; k < 7; k++) {
+    const R = 13 * (1 + 0.25 * spT('volley')); // špeciál: širšia salva
+    for (let k = 0; k < 7 + 2 * spT('volley'); k++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * R;
       const tx = x + Math.cos(a) * r, ty = y + Math.sin(a) * r * 0.7;
       st.drops.push({ x: tx, ty, y: ty - 80, delay: k * 0.04 + Math.random() * 0.05, dmg: volleyDmg() * abilPow('volley') });
@@ -8148,7 +8181,7 @@
     u.aimP = { x: o.x, y: o.y - 6 };
     if (u.cd > 0) return;
     u.cd = 0.8; u.swing = 0.15; u.run = 0; AUDIO.play('clang');
-    hitCamp(o, u.dmg * (cry ? CRY_DMG : 1));
+    hitCamp(o, u.dmg * (cry ? cryDmg() : 1));
   }
   // lukostrelec: keď nemá na dostrel nikoho ani žiadnu stavbu, podíde k najbližšej stavbe, na ktorú vedie cesta
   function assaultArcherSpot(u) {
@@ -8426,71 +8459,104 @@
         c.appendChild(bb); list.appendChild(c);
         continue;
       }
-      const m = metaOf(id), on = id === st.hero;
-      const need = kingXpNeed(m.lvl), pct = m.lvl >= KING_MAX_LVL ? 100 : Math.round(m.xp / need * 100);
-      const c = document.createElement('div'); c.className = 'hero sel' + (on ? ' cur' : ' off');
-      shineIf(c, heroIsNew(id), () => { markHeroSeen(id); c.classList.remove('shine'); renderMapBar(); });
-      c.innerHTML = '<div class="heroMain"><span class="tag">' + (on ? 'Nasadený' : 'Ťukni a nasaď') + '</span><img src="' + heroIcon(id) + '" alt=""><b>' + h.name + ' · úroveň ' + m.lvl + '</b>' +
-        '<span class="xpBar"><i style="width:' + pct + '%"></i></span><small>' + (m.lvl >= KING_MAX_LVL ? 'najvyššia úroveň' : 'XP ' + m.xp + ' / ' + need) + (on ? '' : ' · ' + h.desc) + '</small></div>';
-      if (!on) { // nenasadený hrdina: ťuk ho nasadí; vedľa len jeho tri sloty
-        c.querySelector('.heroMain').addEventListener('click', () => { setActiveHero(id); AUDIO.play('upgrade'); renderHeroes(); renderMapBar(); });
-        const row = document.createElement('div'); row.className = 'skills';
-        m.slots.forEach((sid, i) => {
-          const bt = document.createElement('button');
-          if (m.lvl < KING_SLOT_LVL[i]) { bt.className = 'skill lock'; bt.innerHTML = '<span>úroveň ' + KING_SLOT_LVL[i] + '</span>'; }
-          else if (!sid) { bt.className = 'skill empty'; bt.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span>voľný</span>'; }
-          else { bt.className = 'skill'; bt.innerHTML = '<img src="' + ICONS[POWER_INFO[sid].icon] + '" alt=""><span>úr. ' + abilLvl(sid, m) + '</span>'; }
-          bt.addEventListener('click', () => AUDIO.play('deny'));
-          row.appendChild(bt);
-        });
-        c.appendChild(row);
-      } else { // nasadený hrdina: atribúty a schopnosti priamo na karte
-        const free = attrFree(), hd = heroDef();
-        const val = (aid, add) => { const a0 = kingMeta.attr[aid] || 0; kingMeta.attr[aid] = a0 + add; // hodnota pri +add bodoch
-          const v = aid === 'hp' ? Math.round(kingMax()) : aid === 'str' ? Math.round(kingDmg()) : aid === 'aspd' ? (1 / (hd.cd * attrMul('aspd'))).toFixed(2) + '/s'
-            : aid === 'move' ? Math.round(hd.spd * HERO_SPD * attrMul('move')) : aid === 'regen' ? heroRegen().toFixed(1) + ' %/s' : Math.round(heroXpMul() * 100) + ' %';
-          kingMeta.attr[aid] = a0; if (!a0) delete kingMeta.attr[aid]; return v; };
-        const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
-        sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
-        const grid = document.createElement('div'); grid.className = 'attrGrid';
-        for (const a of ATTRS) {
-          const n = attr(a.id), max = n >= ATTR_MAX, can = !max && free > 0, b = document.createElement('button');
-          b.className = 'perkCard attrCard' + (max ? ' max' : can ? ' can' : '');
-          b.innerHTML = (can ? '<img class="upA" src="' + FINE_ICONS.upArrow + '" alt="">' : '') + '<img class="pic" src="' + FINE_ICONS.attr[a.id] + '" alt=""><b>' + a.name + '</b>' +
-            '<span class="pval">' + val(a.id, 0) + (max ? '' : ' → <em>' + val(a.id, 1) + '</em>') + '</span>' +
-            '<span class="apips">' + Array.from({ length: ATTR_MAX }, (_, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('') + '</span>';
-          b.addEventListener('click', () => {
-            if (max) return;
-            if (!can) { AUDIO.play('deny'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); toast('Body do atribútov získa hrdina za každú novú úroveň (2 body)'); return; }
-            kingMeta.attr[a.id] = n + 1; saveKing();
-            AUDIO.play('upgrade'); renderHeroes(); renderMapBar();
-          });
-          grid.appendChild(b);
-        }
-        c.appendChild(grid);
-        sec('Schopnosti', 'rastú používaním v boji');
-        const sl = document.createElement('div'); sl.className = 'hSkills';
-        m.slots.forEach((sid, i) => {
-          const r = document.createElement('div');
-          if (m.lvl < KING_SLOT_LVL[i]) { r.className = 'hSkill lock'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Slot ' + (i + 1) + '</b><small>odomkne sa na úrovni ' + KING_SLOT_LVL[i] + '</small></span>'; }
-          else if (!sid) {
-            r.className = 'hSkill empty'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Voľný slot</b><small>vyber schopnosť – výber je natrvalo</small></span><button class="huPlus pick">Vybrať</button>';
-            r.querySelector('button').addEventListener('click', () => openSkillPick(i, id));
-          } else {
-            const inf = POWER_INFO[sid], l = abilLvl(sid, m), maxed = l >= ABIL_MAX, used = Math.max(m.use[sid] || 0, abilUsesTo(l)), left = maxed ? 0 : abilUsesTo(l + 1) - used;
-            const p = maxed ? 100 : Math.round((used - abilUsesTo(l)) / abilNeed(l) * 100);
-            r.className = 'hSkill';
-            r.innerHTML = '<img src="' + ICONS[inf.icon] + '" alt=""><span class="i"><b>' + inf.name + ' <em>úr. ' + l + '</em></b>' +
-              '<span class="useBar"><i style="width:' + p + '%"></i></span><small>' + (maxed ? 'najvyššia úroveň' : 'úroveň ' + (l + 1) + ' po ' + left + ' ' + (left === 1 ? 'použití' : 'použitiach')) + '</small></span>';
-          }
-          sl.appendChild(r);
-        });
-        c.appendChild(sl);
-      }
-      list.appendChild(c);
+      list.appendChild(heroCardEl(id));
     }
   }
 
+  // ---- karta hrdinu: na mape v ponuke hrdinov aj v boji (ťuk na portrét pri stavaní). Nasadený hrdina má na karte atribúty
+  // (bod z úrovne + zlatky) a schopnosti s postupom používania a výberom rozšírenia; ostatní len portrét a sloty ----
+  const ATTR_COST = n => 30 + 30 * n; // cena ďalšieho vylepšenia atribútu v zlatkách (n = body v ňom)
+  const heroViews = () => { if (!$('heroes').hidden) renderHeroes(); if (!$('heroUp').hidden) renderHeroUp(); if (!$('map').hidden) renderMapBar(); updateHud(); };
+  function heroCardEl(id) {
+    const h = HEROES[id], m = metaOf(id), on = id === st.hero;
+    const need = kingXpNeed(m.lvl), pct = m.lvl >= KING_MAX_LVL ? 100 : Math.round(m.xp / need * 100);
+    const c = document.createElement('div'); c.className = 'hero sel' + (on ? ' cur' : ' off');
+    shineIf(c, heroIsNew(id), () => { markHeroSeen(id); c.classList.remove('shine'); renderMapBar(); });
+    c.innerHTML = '<div class="heroMain"><span class="tag">' + (on ? 'Nasadený' : 'Ťukni a nasaď') + '</span><img src="' + heroIcon(id) + '" alt=""><b>' + h.name + ' · úroveň ' + m.lvl + '</b>' +
+      '<span class="xpBar"><i style="width:' + pct + '%"></i></span><small>' + (m.lvl >= KING_MAX_LVL ? 'najvyššia úroveň' : 'XP ' + m.xp + ' / ' + need) + (on ? '' : ' · ' + h.desc) + '</small></div>';
+    if (!on) { // nenasadený hrdina: ťuk ho nasadí; vedľa len jeho tri sloty
+      c.querySelector('.heroMain').addEventListener('click', () => { setActiveHero(id); AUDIO.play('upgrade'); heroViews(); });
+      const row = document.createElement('div'); row.className = 'skills';
+      m.slots.forEach((sid, i) => {
+        const bt = document.createElement('button');
+        if (m.lvl < KING_SLOT_LVL[i]) { bt.className = 'skill lock'; bt.innerHTML = '<span>úroveň ' + KING_SLOT_LVL[i] + '</span>'; }
+        else if (!sid) { bt.className = 'skill empty'; bt.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span>voľný</span>'; }
+        else { bt.className = 'skill'; bt.innerHTML = '<img src="' + ICONS[POWER_INFO[sid].icon] + '" alt=""><span>úr. ' + abilLvl(sid, m) + '</span>'; }
+        bt.addEventListener('click', () => AUDIO.play('deny'));
+        row.appendChild(bt);
+      });
+      c.appendChild(row);
+      return c;
+    }
+    const free = attrFree(), hd = heroDef();
+    const val = (aid, add) => { const a0 = kingMeta.attr[aid] || 0; kingMeta.attr[aid] = a0 + add; // hodnota pri +add bodoch
+      const v = aid === 'hp' ? Math.round(kingMax()) : aid === 'str' ? Math.round(kingDmg()) : aid === 'aspd' ? (1 / (hd.cd * attrMul('aspd'))).toFixed(2) + '/s'
+        : aid === 'move' ? Math.round(hd.spd * HERO_SPD * attrMul('move')) : aid === 'regen' ? heroRegen().toFixed(1) + ' %/s' : Math.round(heroXpMul() * 100) + ' %';
+      kingMeta.attr[aid] = a0; if (!a0) delete kingMeta.attr[aid]; return v; };
+    const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
+    sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
+    const grid = document.createElement('div'); grid.className = 'attrGrid';
+    for (const a of ATTRS) {
+      const n = attr(a.id), max = n >= ATTR_MAX, cost = ATTR_COST(n), can = !max && free > 0, rich = (st.chest || 0) >= cost, b = document.createElement('button');
+      b.className = 'perkCard attrCard' + (max ? ' max' : can && rich ? ' can' : '');
+      b.innerHTML = (can ? '<img class="upA" src="' + FINE_ICONS.upArrow + '" alt="">' : '') + '<img class="pic" src="' + FINE_ICONS.attr[a.id] + '" alt=""><b>' + a.name + '</b>' +
+        '<span class="pval">' + val(a.id, 0) + (max ? '' : ' → <em>' + val(a.id, 1) + '</em>') + '</span>' +
+        '<span class="apips">' + Array.from({ length: ATTR_MAX }, (_, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('') + '</span>' +
+        (max ? '' : '<span class="aCost' + (rich ? '' : ' poor') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</span>');
+      b.addEventListener('click', () => {
+        if (max) return;
+        const no = msg => { AUDIO.play('deny'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); toast(msg); };
+        if (!can) { no('Bod na vylepšenie získa hrdina za každú novú úroveň (2 body)'); return; }
+        if (!rich) { no('Chýba ' + (cost - (st.chest || 0)) + ' zlatiek – zlatky získaš v misiách'); return; }
+        st.chest -= cost; saveJSON(sk('chest'), st.chest); updateChest();
+        const hpOld = kingMax();
+        kingMeta.attr[a.id] = n + 1; saveKing();
+        if (st.king && !st.king.dead) { st.king.hp = Math.min(kingMax(), st.king.hp + Math.max(0, kingMax() - hpOld)); if (a.id === 'move') st.king.spd = hd.spd * HERO_SPD * attrMul('move'); }
+        AUDIO.play('upgrade'); heroViews();
+      });
+      grid.appendChild(b);
+    }
+    c.appendChild(grid);
+    sec('Schopnosti', 'rastú používaním v boji');
+    const sl = document.createElement('div'); sl.className = 'hSkills';
+    m.slots.forEach((sid, i) => {
+      const r = document.createElement('div');
+      if (m.lvl < KING_SLOT_LVL[i]) { r.className = 'hSkill lock'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Slot ' + (i + 1) + '</b><small>odomkne sa na úrovni ' + KING_SLOT_LVL[i] + '</small></span>'; }
+      else if (!sid) {
+        r.className = 'hSkill empty'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Voľný slot</b><small>vyber schopnosť – výber je natrvalo</small></span><button class="huPlus pick">Vybrať</button>';
+        r.querySelector('button').addEventListener('click', () => openSkillPick(i, id));
+      } else {
+        const inf = POWER_INFO[sid], l = abilLvl(sid, m), maxed = l >= ABIL_MAX, used = Math.max(m.use[sid] || 0, abilUsesTo(l)), left = maxed ? 0 : abilUsesTo(l + 1) - used;
+        const p = maxed ? 100 : Math.round((used - abilUsesTo(l)) / abilNeed(l) * 100), pend = abilPending(sid, m), fx = abilFxTxt(sid, m);
+        r.className = 'hSkill' + (pend ? ' pend' : '');
+        r.innerHTML = '<img src="' + ICONS[inf.icon] + '" alt=""><span class="i"><b>' + inf.name + ' <em>úr. ' + l + '</em></b>' +
+          '<span class="useBar"><i style="width:' + p + '%"></i></span><small>' + (maxed ? 'najvyššia úroveň' : 'úroveň ' + (l + 1) + ' po ' + left + ' ' + (left === 1 ? 'použití' : 'použitiach')) + '</small>' +
+          (fx ? '<small class="fx">' + fx + '</small>' : '') + '</span>';
+        if (pend) { // za novú úroveň: vyber rozšírenie (dobíjanie, sila, na úrovni 10/20/30 aj špeciál)
+          const opts = document.createElement('div'); opts.className = 'abxOpts';
+          opts.innerHTML = '<span class="abxHead">Nová úroveň – vyber rozšírenie' + (pend > 1 ? ' (' + pend + '×)' : '') + '</span>';
+          const opt = (kind, name, txt, spc) => {
+            const b = document.createElement('button'); b.className = 'abxOpt' + (spc ? ' spc' : '');
+            b.innerHTML = '<img src="' + FINE_ICONS.upArrow + '" alt=""><span><b>' + name + '</b><small>' + txt + '</small></span>';
+            b.addEventListener('click', () => {
+              if (abilPending(sid, m) <= 0 || (kind === 'sp' && specAvail(sid, m) <= 0)) { AUDIO.play('deny'); return; }
+              m.abx[sid] = Object.assign({ cd: 0, pow: 0, sp: 0 }, m.abx[sid]); m.abx[sid][kind]++; saveKing();
+              AUDIO.play('upgrade'); heroViews();
+            });
+            opts.appendChild(b);
+          };
+          const x = abx(sid, m), fxk = ABIL_FX[sid] || 'pow';
+          opt('cd', 'Rýchlejšie dobíjanie', 'dobíjanie −' + Math.round(ABX_CD * (x.cd + 1) * 100) + ' %');
+          opt('pow', abilPowName(sid), (fxk.includes('pow') ? 'sila +' + Math.round(ABX_POW * (x.pow + 1) * 100) + ' %' : 'trvanie +' + Math.round(ABX_DUR * (x.pow + 1) * 100) + ' %'));
+          if (specAvail(sid, m) > 0 && SPEC[sid]) opt('sp', 'Špeciál: ' + SPEC[sid].name, SPEC[sid].txt(x.sp + 1), true);
+          r.appendChild(opts);
+        }
+      }
+      sl.appendChild(r);
+    });
+    c.appendChild(sl);
+    return c;
+  }
   // výber schopnosti do slotu (schopnosť z iného slotu sa vymení)
   function openSkillPick(i, id) {
     id = id || st.hero;
@@ -8507,8 +8573,7 @@
       b.addEventListener('click', () => {
         if (taken || m.slots[i]) return;
         m.slots[i] = pid; saveMetaOf(id, m);
-        AUDIO.play('upgrade'); $('skillPick').hidden = true; renderHeroes(); renderMapBar();
-        if (!$('heroUp').hidden) renderHeroUp(); updateHud();
+        AUDIO.play('upgrade'); $('skillPick').hidden = true; heroViews();
       });
       box.appendChild(b);
     }
@@ -8794,65 +8859,18 @@
   // ---- okno hrdinu (ťuk na panel hrdinu pri stavaní): bonus za novú úroveň (1 z 3), schopnosti do slotov
   // a ich úrovne – za každú úroveň hrdinu 1 bod, schopnosť sa dá vylepšiť až po úroveň 10 ----
 
-  const abilFxTxt = (id, l) => {
-    const fx = ABIL_FX[id] || 'pow', out = [];
-    if (fx.includes('pow')) out.push('sila +' + 8 * (l - 1) + ' %');
-    if (fx.includes('dur')) out.push('trvanie +' + 5 * (l - 1) + ' %');
-    out.push('nabíjanie −' + 3 * (l - 1) + ' %');
+  const abilPowName = id => { const fx = ABIL_FX[id] || 'pow'; return fx.includes('pow') && fx.includes('dur') ? 'Sila a trvanie' : fx.includes('dur') ? 'Trvanie' : 'Sila'; };
+  const abilFxTxt = (id, m) => { // čo už rozšírenia schopnosti dávajú
+    const x = abx(id, m), fx = ABIL_FX[id] || 'pow', out = [];
+    if (x.cd) out.push('dobíjanie −' + Math.round(ABX_CD * x.cd * 100) + ' %');
+    if (x.pow && fx.includes('pow')) out.push('sila +' + Math.round(ABX_POW * x.pow * 100) + ' %');
+    if (x.pow && fx.includes('dur')) out.push('trvanie +' + Math.round(ABX_DUR * x.pow * 100) + ' %');
+    if (SPEC[id]) out.push(SPEC[id].txt(x.sp));
     return out.join(' · ');
   };
-  function renderHeroUp() {
-    const m = kingMeta;
-    $('huImg').src = heroIcon(st.hero);
-    $('huName').textContent = heroName() + ' · úroveň ' + m.lvl;
-    const need = kingXpNeed(m.lvl);
-    $('huXp').style.width = (m.lvl >= KING_MAX_LVL ? 100 : Math.min(100, m.xp / need * 100)) + '%';
-    $('huXpTxt').textContent = m.lvl >= KING_MAX_LVL ? 'najvyššia úroveň' : 'skúsenosti ' + m.xp + ' / ' + need;
-    // atribúty: základ hrdinu + body (2 za každú úroveň); každý bod hneď zlepší hodnotu
-    const bx = $('huBonus'); bx.innerHTML = ''; bx.classList.remove('done');
-    const free = attrFree(), hd = heroDef();
-    const h = document.createElement('div'); h.className = 'huSec';
-    h.innerHTML = '<span>Atribúty</span><em>' + (free ? 'voľné body: ' + free : '2 body za každú úroveň') + '</em>';
-    bx.appendChild(h);
-    const val = id => id === 'hp' ? Math.round(kingMax()) : id === 'str' ? Math.round(kingDmg()) : id === 'aspd' ? (1 / (hd.cd * attrMul('aspd'))).toFixed(2) + '/s'
-      : id === 'move' ? Math.round(hd.spd * HERO_SPD * attrMul('move')) : id === 'regen' ? heroRegen().toFixed(1) + ' %/s' : Math.round(heroXpMul() * 100) + ' %';
-    for (const a of ATTRS) {
-      const n = attr(a.id), full = n >= ATTR_MAX, r = document.createElement('div');
-      r.className = 'huAttr';
-      r.innerHTML = '<span class="i"><b>' + a.name + ' <span class="v">' + val(a.id) + '</span></b><span class="row"><span class="lv">' + Array.from({ length: ATTR_MAX }, (_, k) => '<i' + (k < n ? ' class="on"' : '') + '></i>').join('') + '</span><small>' + a.desc + '</small></span></span>' +
-        '<button class="huPlus"' + (free && !full ? '' : ' disabled') + '>' + (full ? '<b>max</b>' : '<b>+</b>1 bod') + '</button>';
-      r.querySelector('button').addEventListener('click', () => {
-        if (!attrFree() || attr(a.id) >= ATTR_MAX) { AUDIO.play('deny'); return; }
-        const hpOld = kingMax();
-        m.attr[a.id] = attr(a.id) + 1; saveKing();
-        if (st.king && !st.king.dead) { st.king.hp = Math.min(kingMax(), st.king.hp + Math.max(0, kingMax() - hpOld)); if (a.id === 'move') st.king.spd = hd.spd * HERO_SPD * attrMul('move'); }
-        AUDIO.play('upgrade'); renderHeroUp(); updateHud();
-      });
-      bx.appendChild(r);
-    }
-    // schopnosti: tri sloty (odomknú sa na úrovni 2, 5, 9); úroveň 1–10 rastie sama používaním schopnosti v boji
-    $('huPts').textContent = 'rastú používaním'; // riadok ostáva, nech sa okno neposúva
-    const sk = $('huSkills'); sk.innerHTML = '';
-    m.slots.forEach((sid, i) => {
-      const r = document.createElement('div');
-      if (!slotOpen(i)) {
-        r.className = 'huSkill lock';
-        r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Slot ' + (i + 1) + '</b><small>odomkne sa na úrovni ' + KING_SLOT_LVL[i] + '</small></span><span></span>';
-      } else if (!sid) {
-        r.className = 'huSkill';
-        r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Voľný slot</b><small>vyber schopnosť – výber je natrvalo</small></span><button class="huPlus pick">Vybrať</button>';
-        r.querySelector('button').addEventListener('click', () => openSkillPick(i));
-      } else {
-        const inf = POWER_INFO[sid], l = abilLvl(sid), maxed = l >= ABIL_MAX;
-        const used = Math.max(m.use[sid] || 0, abilUsesTo(l)), left = maxed ? 0 : abilUsesTo(l + 1) - used;
-        r.className = 'huSkill';
-        r.innerHTML = '<img src="' + ICONS[inf.icon] + '" alt=""><span class="i"><b>' + inf.name + ' · úr. ' + l + '</b><span class="lv">' + Array.from({ length: ABIL_MAX }, (_, k) => '<i' + (k < l ? ' class="on"' : '') + '></i>').join('') + '</span><small>' +
-          (maxed ? 'najvyššia úroveň · ' + abilFxTxt(sid, l) : (l > 1 ? abilFxTxt(sid, l) + ' · ' : '') + 'ďalšia úroveň po ' + left + ' ' + (left === 1 ? 'použití' : 'použitiach')) + '</small></span>' +
-          '<span class="huUse"><i style="width:' + (maxed ? 100 : Math.round((used - abilUsesTo(l)) / abilNeed(l) * 100)) + '%"></i></span>';
-      }
-      sk.appendChild(r);
-    });
-    $('huSwap').hidden = ownedHeroes().length < 2 || st.phase === 'map'; // na mape sa hrdina vymieňa priamo v ponuke hrdinov
+  function renderHeroUp() { // okno hrdinu v boji: tá istá karta ako v ponuke hrdinov na mape
+    const box = $('huBonus'); box.innerHTML = ''; box.appendChild(heroCardEl(st.hero));
+    $('huSwap').hidden = ownedHeroes().length < 2 || st.phase === 'map';
   }
   function openHeroUp() {
     if (st.phase !== 'map' && (st.phase !== 'build' || isAssault())) return; // počas stavby a na mape (ponuka hrdinov)
