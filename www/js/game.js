@@ -9188,10 +9188,23 @@
   // ---------------- Slučka ----------------
   let last = performance.now(), acc = 0;
   const DT = 1 / 60;
+  // ---- šetrenie batérie: obraz sa nekreslí pri každej obnove displeja (120 Hz telefóny by kreslili 120× za sekundu
+  // celé plátno v plnom rozlíšení) – v boji najviac 60 snímok, pri stavaní a na mape 30 (pri dotyku prstom krátko 60),
+  // keď obrazovku zakrýva menu (výskum, hrdinovia, obchod, pozície, úvod), len 5; herná logika beží ďalej normálne ----
+  let lastDraw = 0, touchT = 0;
+  const COVERS = ['heroes', 'research', 'perks', 'shop', 'trophies', 'slots', 'title'].map(id => document.getElementById(id)).filter(Boolean);
+  ['pointerdown', 'pointermove', 'wheel'].forEach(ev => window.addEventListener(ev, () => { touchT = performance.now(); }, { passive: true }));
+  function drawFps(now) {
+    if (st.phase === 'title' || COVERS.some(el => !el.hidden)) return 5;
+    if (st.phase === 'battle' && !st.paused) return 60;
+    return now - touchT < 600 ? 60 : 30; // ťahanie stavby, posúvanie mapy – plynulo
+  }
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const draw = now - lastDraw >= 1000 / drawFps(now) - 3; // 3 ms rezerva: pri 60 Hz displeji sa 30 snímok trafí na každú druhú obnovu
+    if (draw) lastDraw = now;
     if (!scene) { resize(); requestAnimationFrame(frame); return; }
-    if (st.paused) { acc = 0; render(now / 1000); requestAnimationFrame(frame); return; } // pauza: všetko stojí, len sa kreslí
+    if (st.paused) { acc = 0; if (draw) render(now / 1000); requestAnimationFrame(frame); return; } // pauza: všetko stojí, len sa kreslí
     if (st.phase === 'battle') {
       // spomalenie na tretinu, posledných 0,3 s sa plynulo vráti na plnú rýchlosť
       const slow = slowmoT <= 0 ? 1 : slowmoT > 0.3 ? 0.33 : 0.33 + 0.67 * (1 - slowmoT / 0.3);
@@ -9201,6 +9214,7 @@
     } else { acc = 0; updateFx(dt); mapTick(dt); heroWalkHome(dt); siegeWalkHome(dt); }
     camTick(dt);
     syncJoy(); // ovládač hrdinu len v boji, kým hrdina žije
+    if (!draw) { requestAnimationFrame(frame); return; }
     render(now / 1000);
     if (st.phase !== 'title') hudTick(); // na úvodnej obrazovke je HUD skrytý – neprepisovať jeho štýly každú snímku (spomaľovalo ťuky na slabších tabletoch)
     requestAnimationFrame(frame);
