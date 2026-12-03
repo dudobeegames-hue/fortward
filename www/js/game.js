@@ -8497,10 +8497,10 @@
     const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
     sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
     // okno ako vo výskume: obrázok na podstavci, názov, hodnota teraz → potom, dieliky a pod ním zelené tlačidlo s cenou
-    const shop = (cls, pic, name, sub, pips, cost, ok, why, buy) => {
+    const shop = (cls, pic, name, sub, pips, cost, ok, why, buy, badge) => { // badge = štítok nad oknom (napr. od úrovne 10)
       const b = document.createElement('div'), rich = (st.chest || 0) >= cost;
       b.className = 'resItem hItem ' + cls + (cost == null ? ' rDone' : ok && rich ? ' rBuy' : ok ? ' rPoor' : ' rLock');
-      b.innerHTML = '<div class="win"><div class="side front"><span class="pic"><img src="' + pic + '" alt=""></span><b>' + name + '</b>' + (sub ? '<span class="hv">' + sub + '</span>' : '') + (pips || '') + '</div></div>' +
+      b.innerHTML = (badge ? '<em class="opt lvlReq">' + badge + '</em>' : '') + '<div class="win"><div class="side front"><span class="pic"><img src="' + pic + '" alt=""></span><b>' + name + '</b>' + (sub ? '<span class="hv">' + sub + '</span>' : '') + (pips || '') + '</div></div>' +
         (cost == null ? '' : '<button class="buyBtn' + (ok && rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>');
       const bt = b.querySelector('.buyBtn');
       if (bt) bt.addEventListener('click', () => {
@@ -8553,7 +8553,8 @@
       if (SPEC[sid]) {
         const spMax = x.sp >= ABIL_SPEC.length, nextAt = ABIL_SPEC[x.sp];
         ug.appendChild(shop('spc', ICONS[inf.icon], SPEC[sid].name, SPEC[sid].txt(spMax ? x.sp : x.sp + 1), pipsOf(x.sp, ABIL_SPEC.length), spMax ? null : ABX_SPEC_COST(x.sp),
-          pend > 0 && specAvail(sid, m) > 0, specAvail(sid, m) > 0 ? noPend : 'Špeciál sa sprístupní na úrovni ' + nextAt + ' schopnosti', add('sp')));
+          pend > 0 && specAvail(sid, m) > 0, specAvail(sid, m) > 0 ? noPend : 'Špeciál sa sprístupní na úrovni ' + nextAt + ' schopnosti', add('sp'),
+          !spMax && specAvail(sid, m) <= 0 ? 'od úrovne ' + nextAt : null)); // kým nie je sprístupnený, štítok ukáže, od ktorej úrovne
       }
       sl.appendChild(ug);
     });
