@@ -896,6 +896,34 @@
   .skillOpt img.hp { width: 42px; height: 42px; object-fit: contain; }
   .skillOpt.dead img { filter: grayscale(1) brightness(.6); }
   .hero.sel.off { border-color: var(--ink); background: rgba(0,0,0,.28); box-shadow: none; }
+  /* nasadený hrdina: veľká karta – hrdina hore, pod ním atribúty (kartičky ako Vylepšenia) a schopnosti s postupom používania */
+  .hero.sel.cur { width: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
+  .hero.cur .heroMain { flex: 0 0 auto; }
+  .hSec { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .hSec em { font-style: normal; color: var(--gold); text-transform: none; letter-spacing: 0; font-size: 13px; }
+  .attrGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .attrCard { padding: 8px 6px 7px; }
+  .attrCard .pic { width: 24px; height: 24px; }
+  .attrCard .upA { position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; image-rendering: pixelated; animation: upBob 1s ease-in-out infinite; }
+  @keyframes upBob { 50% { transform: translateY(-2px); } }
+  .attrCard .apips { display: flex; gap: 2px; margin-top: 2px; }
+  .attrCard .apips i { width: 9px; height: 5px; border-radius: 1px; background: #293544; border: 1px solid var(--ink); }
+  .attrCard .apips i.on { background: #7ee05e; }
+  .hSkills { display: flex; flex-direction: column; gap: 6px; }
+  .hSkill { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 10px; border: 2px solid var(--ink); background: rgba(0,0,0,.28); text-align: left; }
+  .hSkill img { width: 32px; height: 32px; max-width: none; max-height: none; image-rendering: pixelated; }
+  .hSkill .i { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .hSkill b { font-size: 14px; }
+  .hSkill b em { font-style: normal; color: var(--gold); margin-left: 4px; }
+  .hSkill small { -webkit-line-clamp: 2; }
+  .hSkill.lock { opacity: .55; }
+  .hSkill.empty { border-color: #b88420; border-style: dashed; }
+  .useBar { height: 8px; border-radius: 4px; border: 2px solid var(--ink); background: #293544; overflow: hidden; }
+  .useBar i { display: block; height: 100%; background: linear-gradient(90deg, #b88420, var(--gold)); }
+  /* nasadený hrdina: tlačidlo na vylepšenie schopností pod hrdinom a slotmi (cez celú šírku rámika) */
+  .hero.sel { flex-wrap: wrap; }
+  .hero .heroUpBtn { flex: 1 0 100%; margin-top: 2px; padding: 8px 10px; font-size: 14px; }
+  .hero .heroUpBtn em { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: #d02818; color: #fff; font-size: 12px; }
   .hero .buy { margin-top: 4px; }
   .hero .buy img { width: 16px; height: 16px; }
   #skillOpts { display: flex; flex-direction: column; gap: 8px; width: 100%; }
@@ -1012,6 +1040,21 @@
   .huSkill .lv i { width: 9px; height: 5px; border-radius: 1px; background: #293544; border: 1px solid var(--ink); }
   .huSkill .lv i.on { background: var(--gold); }
   .huSkill.lock { opacity: .55; }
+  /* atribúty hrdinu: názov s hodnotou, 10 dielikov bodov, tlačidlo +1 bod */
+  .huAttr { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 4px 8px 4px 10px; border-radius: 10px; border: 2px solid var(--ink); background: rgba(0,0,0,.28); }
+  .huAttr .i { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .huAttr .row { display: flex; align-items: center; gap: 8px; }
+  .huAttr b { font-size: 15px; color: var(--text); }
+  .huAttr b .v { color: var(--gold); font-weight: 700; margin-left: 4px; }
+  .huAttr small { font-size: 11px; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .huAttr .lv { display: flex; gap: 2px; flex: 0 0 auto; }
+  .huAttr .lv i { width: 8px; height: 5px; border-radius: 1px; background: #293544; border: 1px solid var(--ink); }
+  .huAttr .lv i.on { background: #7ee05e; }
+  .huAttr .huPlus { height: 34px; min-width: 46px; font-size: 11px; }
+  .huAttr .huPlus b { font-size: 15px; }
+  /* schopnosť: postup používania k ďalšej úrovni */
+  .huUse { width: 52px; height: 8px; border-radius: 4px; border: 2px solid var(--ink); background: #293544; overflow: hidden; align-self: center; }
+  .huUse i { display: block; height: 100%; background: linear-gradient(90deg, #b88420, var(--gold)); }
   .huPlus { min-width: 52px; height: 44px; padding: 0 6px; border-radius: 9px; border: 2px solid var(--ink); background: linear-gradient(#5a86e8, var(--blue)); color: #fff; font-weight: 700; font-size: 13px; line-height: 1.1;
     box-shadow: inset 0 -3px 0 var(--blue2), inset 0 2px 0 rgba(255,255,255,.3); }
   .huPlus b { display: block; font-size: 18px; }

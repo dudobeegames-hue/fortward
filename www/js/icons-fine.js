@@ -265,5 +265,66 @@ const FINE_ICONS = (() => {
     });
   });
 
-  return { swords, hall, globe, trophy, trophySmall, research, chest, home, map: mapIcon(false), mapOn: mapIcon(true), lock: lockIcon(false), lockOpen: lockIcon(true), undo, hammer };
+  // ---- atribúty hrdinu (24×24) a zelená šípka nahor (vylepšenie) ----
+  const RED = ['#4a0c10', '#7a1418', '#b02028', '#e03a3a', '#ff7a6a', '#ffc8b8'];
+  const GRN = ['#143a12', '#1e5a1a', '#2e8a26', '#4ab83a', '#7ee05e', '#c8ffb0'];
+  const LEATH = ['#2a160a', '#4a2a14', '#6e4422', '#9a6430', '#c08848'];
+  const BOOK = ['#1a2450', '#28387a', '#3c54b0', '#5c78d8'];
+  // zdravie: červené srdce s leskom
+  const atHp = icon(24, 24, each => each((px, py) => {
+    const inside = Math.hypot(px - 7.6, py - 8.6) < 5.2 || Math.hypot(px - 16.4, py - 8.6) < 5.2 || (py >= 9 && py <= 21.5 && Math.abs(px - 12) < (21.5 - py) * 0.92);
+    if (!inside) return null;
+    return Math.hypot(px - 7, py - 7.5) < 2 ? RED[5] : pick(RED, 3.6 - (px - 12) * 0.12 - (py - 11) * 0.12);
+  }));
+
+  // sila: zaťatá päsť v kovovej rukavici – zjednodušene meč s hrubou čepeľou nahor
+  const atStr = icon(24, 24, each => each((px, py) => {
+    const u = py, v = px - 12;
+    if (u > 2 && u < 15 && Math.abs(v) < Math.min(2.6, (u - 1.5) * 0.9)) return v < -0.4 ? STEEL[5] : v > 0.6 ? STEEL[2] : STEEL[4]; // čepeľ
+    if (u >= 15 && u < 17.4 && Math.abs(v) < 7) return pick(GOLD, v < 0 ? 4.6 : 3);                                         // priečka
+    if (u >= 17.4 && u < 21 && Math.abs(v) < 1.6) return Math.floor(u) % 2 ? WOOD[2] : WOOD[4];                            // rukoväť
+    if (Math.hypot(v, u - 22) < 1.9) return pick(GOLD, 4);                                                                // hlavica
+    return null;
+  }));
+  // rýchlosť útoku: blesk (zlatý)
+  const atAspd = icon(24, 24, each => each((px, py) => {
+    const inPoly = (pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
+    if (!inPoly([[14, 1.5], [5, 13.5], [11, 13.5], [8.5, 22.5], [19, 9.5], [13, 9.5], [16.5, 1.5]])) return null;
+    return pick(GOLD, 5 - (px - 8) * 0.12 - (py - 6) * 0.08);
+  }));
+  // rýchlosť pohybu: kožená čižma s krídelkom
+  const atMove = icon(24, 24, each => each((px, py) => {
+    if (px >= 8 && px <= 14 && py >= 4 && py <= 16) return pick(LEATH, px < 10 ? 4 : px > 13 ? 1.6 : 3); // holeň
+    if (py > 15.5 && py <= 21 && px >= 8 && px <= 20 - (py < 18 ? 3 - (py - 15.5) : 0)) return py > 19.6 ? LEATH[0] : pick(LEATH, px < 10 ? 4 : 2.8); // chodidlo a špička
+    const wx = px - 15, wy = py - 6; // krídelko
+    if (wx > 0 && wx < 8 && wy > -3 && wy < 4 && wy > -3 + wx * 0.2 && wy < 4 - wx * 0.6) return wy < 0 ? '#ffffff' : '#c4dcff';
+    return null;
+  }));
+  // regenerácia: zelený kríž so žiarou
+  const atRegen = icon(24, 24, each => each((px, py) => {
+    const dx = Math.abs(px - 12), dy = Math.abs(py - 12);
+    if ((dx < 3.5 && dy < 9.5) || (dy < 3.5 && dx < 9.5)) return pick(GRN, 4.2 - (px - 12) * 0.08 - (py - 12) * 0.1 + (dx < 1.2 || dy < 1.2 ? 0.6 : 0));
+    return null;
+  }));
+  // učenlivosť: otvorená kniha so zlatou hviezdičkou
+  const atLearn = icon(24, 24, each => each((px, py, x, y) => {
+    if (Math.hypot(px - 12, py - 5) < 2.6 && (Math.abs(px - 12) < 0.9 || Math.abs(py - 5) < 0.9 || Math.hypot(px - 12, py - 5) < 1.4)) return GOLD[5];
+    const curve = Math.abs(px - 12) * 0.18;
+    if (py >= 9 + curve && py <= 19 + curve && px >= 2 && px <= 22) {
+      if (Math.abs(px - 12) < 0.8) return BOOK[0];                                                 // väzba
+      if (py > 17.4 + curve) return pick(BOOK, px < 12 ? 2 : 1);                                    // dosky
+      return (y % 2 === 0 && Math.abs(px - 12) > 2.5 && Math.abs(px - 12) < 8.5) ? PAPER[1] : pick(PAPER, px < 12 ? 4 : 3); // strany s riadkami
+    }
+    return null;
+  }));
+  // vylepšenie: zelená šípka nahor
+  const upArrow = icon(22, 22, each => each((px, py) => {
+    const dx = Math.abs(px - 11);
+    if (py >= 2 && py < 11 && dx < (py - 1.5) * 1.05) return pick(GRN, 4.6 - (px - 11) * 0.12 - (py - 2) * 0.12); // hrot
+    if (py >= 11 && py < 20 && dx < 3.6) return pick(GRN, (px < 10 ? 4.4 : px > 12.5 ? 2.4 : 3.4) - (py - 11) * 0.08);  // driek
+    return null;
+  }));
+
+  return { swords, hall, globe, trophy, trophySmall, research, chest, home, map: mapIcon(false), mapOn: mapIcon(true), lock: lockIcon(false), lockOpen: lockIcon(true), undo, hammer,
+    attr: { hp: atHp, str: atStr, aspd: atAspd, move: atMove, regen: atRegen, learn: atLearn }, upArrow };
 })();
