@@ -469,7 +469,7 @@
     let l = abilLvl(id);
     if (m.use[id] < abilUsesTo(l)) m.use[id] = abilUsesTo(l) + 1; // staré uloženie s úrovňou bez použití: pokračuje od jej začiatku
     while (l < ABIL_MAX && m.use[id] >= abilUsesTo(l + 1)) l++;
-    if (l > abilLvl(id)) { m.sk[id] = l; banner(POWER_INFO[id].name + ' – úroveň ' + l + '!'); AUDIO.play('upgrade'); if (st.phase !== 'battle') heroViews(); } // rozšírenie si hráč vyberie na karte hrdinu
+    if (l > abilLvl(id)) { m.sk[id] = l; banner(POWER_INFO[id].name + ' – úroveň ' + l + '! Vylepši ju na mape'); AUDIO.play('upgrade'); if (st.phase !== 'battle') heroViews(); } // rozšírenie si hráč vyberie na karte hrdinu
     saveKing();
   }
   // čo schopnosť s úrovňou zlepšuje: sila (pow) a/alebo trvanie (dur); nabíjanie sa skracuje vždy
@@ -7022,6 +7022,7 @@
       b.hidden = !spellOn(id);
       const p = cd > 0 ? 1 - cd / spellMax(id) : 1;
       b.style.setProperty('--p', (p * 100) + '%');
+      if (!b.hidden) { const l = abilLvl(id), mx = l >= ABIL_MAX, u = mx ? 1 : Math.max(0, Math.min(1, ((kingMeta.use[id] || 0) - abilUsesTo(l)) / abilNeed(l))); b.style.setProperty('--u', (u * 100) + '%'); b.classList.toggle('upNext', !mx && u >= 0.75); b.dataset.lv = l; } // postup k ďalšej úrovni schopnosti
       b.classList.toggle('ready', p >= 1 && st.spellSel !== id && kingUp());
       b.classList.toggle('dead', !kingUp());
       b.classList.toggle('sel', st.spellSel === id);
@@ -8482,15 +8483,35 @@
     }
   }
   let heroCardActive = null; // naozaj nasadený hrdina počas kreslenia kariet
+  let heroJust = null; // práve kúpené vylepšenie { hero, key, pop, t } – okno prebleskne ako vo výskume a vyskočí hodnota
+  const heroPowerSeen = {}; // posledná ukázaná moc hrdinu (pri raste vyskočí +N)
+  // celková moc hrdinu (jedno číslo na porovnanie): zdravie, poškodenie za sekundu, pohyb, regenerácia, učenlivosť a schopnosti (úroveň, špeciály)
+  function heroPower() {
+    const hd = heroDef(), hp = 120 * hd.hp * attrMul('hp'), dps = 12 * hd.dmg * attrMul('str') / (hd.cd * attrMul('aspd'));
+    let p = hp * 0.6 + dps * 8 + hd.spd * HERO_SPD * attrMul('move') * 0.5 + heroRegen() * 25 + heroXpMul() * 20;
+    for (const sid of kingMeta.slots) if (sid) { const x = abx(sid); p += abilLvl(sid) * 6 + x.sp * 30; }
+    return Math.round(p);
+  }
+  // o koľko sa hodnota zlepšila (z textu „teraz → potom“ okna): +12, +0.05/s, −4%
+  function heroDelta(sub) {
+    const t = String(sub).replace(/<[^>]+>/g, ''), parts = t.split('→');
+    if (parts.length < 2) return null;
+    const num = x => parseFloat(x.replace('−', '-').replace(/[^\d.\-]/g, '')), a = num(parts[0]), b = num(parts[1]);
+    if (!isFinite(a) || !isFinite(b)) return null;
+    const unit = parts[1].trim().replace(/^[−+\-]?[\d.]+/, ''), d = Math.round((b - a) * 100) / 100;
+    return (d >= 0 ? '+' : '−') + Math.abs(d) + unit;
+  }
   function heroCardEl(id) { heroCardActive = st.hero; return withHero(id, () => heroCardIn(id)); }
   function heroCardIn(id) {
     const h = HEROES[id], m = kingMeta; // kingMeta = údaje hrdinu tejto karty (withHero)
     const need = kingXpNeed(m.lvl), pct = m.lvl >= KING_MAX_LVL ? 100 : Math.round(m.xp / need * 100);
     const active = heroCardActive === id;
+    const pw = heroPower(), pwUp = heroPowerSeen[id] != null ? pw - heroPowerSeen[id] : 0; heroPowerSeen[id] = pw; // moc hrdinu, pri raste vyskočí +N
     const c = document.createElement('div'); c.className = 'hero sel full' + (active ? ' cur' : ' off');
     shineIf(c, heroIsNew(id), () => { markHeroSeen(id); c.classList.remove('shine'); renderMapBar(); });
     c.innerHTML = '<div class="heroMain"><span class="tag">' + (active ? 'Nasadený' : 'Ťukni a nasaď') + '</span><img src="' + heroIcon(id) + '" alt=""><b>' + h.name + ' · úroveň ' + m.lvl + '</b>' +
-      '<span class="xpBar"><i style="width:' + pct + '%"></i></span><small>' + (m.lvl >= KING_MAX_LVL ? 'najvyššia úroveň' : 'XP ' + m.xp + ' / ' + need) + (active ? '' : ' · ' + h.desc) + '</small></div>';
+      '<span class="xpBar"><i style="width:' + pct + '%"></i></span><small>' + (m.lvl >= KING_MAX_LVL ? 'najvyššia úroveň' : 'XP ' + m.xp + ' / ' + need) + (active ? '' : ' · ' + h.desc) + '</small>' +
+      '<span class="hPower"><img src="' + FINE_ICONS.swords + '" alt="">Moc hrdinu <b>' + pw + '</b>' + (pwUp > 0 ? '<i class="hPop">+' + pwUp + '</i>' : '') + '</span></div>';
     if (!active) c.querySelector('.heroMain').addEventListener('click', () => { setActiveHero(id); AUDIO.play('upgrade'); heroViews(); });
     const free = attrFree(), hd = heroDef();
     const val = (aid, add) => { const a0 = kingMeta.attr[aid] || 0; kingMeta.attr[aid] = a0 + add; // hodnota pri +add bodoch
@@ -8503,15 +8524,18 @@
     const shop = (cls, pic, name, sub, pips, cost, ok, why, buy, badge) => { // badge = štítok nad oknom (napr. od úrovne 10)
       if (!active) { ok = false; why = 'Vylepšovať sa dá len nasadený hrdina – ťukni na jeho meno a nasaď ho'; } // nenasadený hrdina: len na pozretie
       const b = document.createElement('div'), rich = (st.chest || 0) >= cost;
-      b.className = 'resItem hItem ' + cls + (cost == null ? ' rDone' : ok && rich ? ' rBuy' : ok ? ' rPoor' : ' rLock');
+      const just = heroJust && heroJust.hero === id && heroJust.key === name && performance.now() - heroJust.t < 1500;
+      b.className = 'resItem hItem ' + cls + (cost == null ? ' rDone' : ok && rich ? ' rBuy' : ok ? ' rPoor' : ' rLock') + (just ? ' rJust' : '');
       b.innerHTML = (badge ? '<em class="opt lvlReq">' + badge + '</em>' : '') + '<div class="win"><div class="side front"><span class="pic"><img src="' + pic + '" alt=""></span><b>' + name + '</b>' + (sub ? '<span class="hv">' + sub + '</span>' : '') + (pips || '') + '</div></div>' +
-        (cost == null ? '' : '<button class="buyBtn' + (ok && rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>');
+        (cost == null ? '' : '<button class="buyBtn' + (ok && rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>') +
+        (just ? '<span class="burst"><i></i><i></i>' + '<b></b>'.repeat(8) + '</span>' + (heroJust.pop ? '<i class="hPop">' + heroJust.pop + '</i>' : '') : ''); // efekt kúpy ako vo výskume
       const bt = b.querySelector('.buyBtn');
       if (bt) bt.addEventListener('click', () => {
         const no = msg => { AUDIO.play('deny'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); toast(msg); };
         if (!ok) { no(why); return; }
         if (!rich) { no('Chýba ' + (cost - (st.chest || 0)) + ' zlatiek – zlatky získaš v misiách'); return; }
         st.chest -= cost; saveJSON(sk('chest'), st.chest); updateChest();
+        heroJust = { hero: id, key: name, pop: cls === 'spc' ? 'Špeciál!' : heroDelta(sub), t: performance.now() };
         withHero(id, buy); AUDIO.play('upgrade'); heroViews(); // vylepšenie patrí hrdinovi tejto karty
       });
       return b;
