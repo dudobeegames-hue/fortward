@@ -8521,13 +8521,16 @@
     const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
     sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
     // okno ako vo výskume: obrázok na podstavci, názov, hodnota teraz → potom, dieliky a pod ním zelené tlačidlo s cenou
+    // krátky dôvod priamo na sivom tlačidle (celé vysvetlenie povie ťuk)
+    const shortWhy = w => /nasadený/.test(w) ? 'nenasadený' : /^Bod/.test(w) ? 'chýba bod' : /na úrovni (\d+)/.test(w) ? 'od úr. ' + w.match(/na úrovni (\d+)/)[1] : 'ďalšia úroveň';
     const shop = (cls, pic, name, sub, pips, cost, ok, why, buy, badge) => { // badge = štítok nad oknom (napr. od úrovne 10)
       if (!active) { ok = false; why = 'Vylepšovať sa dá len nasadený hrdina – ťukni na jeho meno a nasaď ho'; } // nenasadený hrdina: len na pozretie
       const b = document.createElement('div'), rich = (st.chest || 0) >= cost;
       const just = heroJust && heroJust.hero === id && heroJust.key === name && performance.now() - heroJust.t < 1500;
       b.className = 'resItem hItem ' + cls + (cost == null ? ' rDone' : ok && rich ? ' rBuy' : ok ? ' rPoor' : ' rLock') + (just ? ' rJust' : '');
       b.innerHTML = (badge ? '<em class="opt lvlReq">' + badge + '</em>' : '') + '<div class="win"><div class="side front"><span class="pic"><img src="' + pic + '" alt=""></span><b>' + name + '</b>' + (sub ? '<span class="hv">' + sub + '</span>' : '') + (pips || '') + '</div></div>' +
-        (cost == null ? '' : '<button class="buyBtn' + (ok && rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>') +
+        (cost == null ? '' : ok ? '<button class="buyBtn' + (rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>' // chýbajú len peniaze: sivá cena
+          : '<button class="buyBtn off why">' + shortWhy(why) + '</button>') + // vylepšenie nedostupné: na tlačidle priamo dôvod
         (just ? '<span class="burst"><i></i><i></i>' + '<b></b>'.repeat(8) + '</span>' + (heroJust.pop ? '<i class="hPop">' + heroJust.pop + '</i>' : '') : ''); // efekt kúpy ako vo výskume
       const bt = b.querySelector('.buyBtn');
       if (bt) bt.addEventListener('click', () => {
