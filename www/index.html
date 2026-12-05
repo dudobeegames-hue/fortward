@@ -900,10 +900,14 @@
   .hero.cur { --rc0: #16285a; --rc1: #22408c; --rc2: #3c64c8; --rc3: #88b4ff; --rcg: rgba(92,140,224,.35); } /* okná ako vo výskume */
   .orcs .hero.cur { --rc0: #1a304b; --rc1: #7a3a10; --rc2: #c06a20; --rc3: #ffb050; --rcg: rgba(255,140,30,.3); }
   .hGrid { gap: 10px 8px; }
-  .hItem .win { height: 104px; cursor: default; }
-  .hItem .pic { width: 40px; height: 40px; }
+  .hItem .win { height: 112px; cursor: default; }
+  /* pevné rozloženie okna (ikonky v jednej výške vo všetkých oknách): ikonka, názov na jeden riadok, hodnota na jeden riadok, dieliky dole */
+  .hItem .side { justify-content: flex-start; gap: 2px; padding: 6px 3px 6px; }
+  .hItem .front b { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; letter-spacing: -.2px; flex: 0 0 auto; }
+  .hItem .hv { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; letter-spacing: -.2px; flex: 0 0 auto; }
+  .hItem.spc .hv { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 9.5px; line-height: 1.15; }
+  .hItem .pic { width: 40px; height: 40px; flex: 0 0 auto; }
   .hItem .pic img { max-width: 34px; max-height: 34px; }
-  .hItem b { font-size: 11.5px; }
   .hItem .hv { font-size: 11px; font-weight: 700; color: #ccd8e7; text-shadow: 1px 1px 0 var(--ink); text-align: center; line-height: 1.15; }
   .hItem .hv em { font-style: normal; color: var(--gold); }
   .hItem .apips { display: flex; gap: 2px; margin-top: auto; }

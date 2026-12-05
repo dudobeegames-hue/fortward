@@ -8447,7 +8447,7 @@
   // ---- Hrdinovia: zatiaľ len kráľ, ďalší hrdinovia prídu neskôr ----
   // karta Hrdinovia: kúpení hrdinovia s úrovňou a schopnosťami (nasadený má zlatý rámik), ostatní s cenou v gemoch
   function renderHeroes() {
-    const list = $('heroList'); list.innerHTML = '';
+    const list = $('heroList'), scr = $('heroes'), keep = scr.scrollTop; list.innerHTML = '';
     for (const id of heroIds()) {
       const h = HEROES[id];
       if (!ownsHero(id)) {
@@ -8461,6 +8461,7 @@
       }
       list.appendChild(heroCardEl(id));
     }
+    scr.scrollTop = keep; // po vylepšení ostane zoznam na tom istom mieste
   }
 
   // ---- karta hrdinu: na mape v ponuke hrdinov aj v boji (ťuk na portrét pri stavaní). Nasadený hrdina má na karte atribúty
@@ -8492,7 +8493,7 @@
     const free = attrFree(), hd = heroDef();
     const val = (aid, add) => { const a0 = kingMeta.attr[aid] || 0; kingMeta.attr[aid] = a0 + add; // hodnota pri +add bodoch
       const v = aid === 'hp' ? Math.round(kingMax()) : aid === 'str' ? Math.round(kingDmg()) : aid === 'aspd' ? (1 / (hd.cd * attrMul('aspd'))).toFixed(2) + '/s'
-        : aid === 'move' ? Math.round(hd.spd * HERO_SPD * attrMul('move')) : aid === 'regen' ? heroRegen().toFixed(1) + ' %/s' : Math.round(heroXpMul() * 100) + ' %';
+        : aid === 'move' ? Math.round(hd.spd * HERO_SPD * attrMul('move')) : aid === 'regen' ? heroRegen().toFixed(1) : Math.round(heroXpMul() * 100) + '%'; // regenerácia: jednotka %/s raz za oboma číslami
       kingMeta.attr[aid] = a0; if (!a0) delete kingMeta.attr[aid]; return v; };
     const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
     sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
@@ -8516,7 +8517,7 @@
     const grid = document.createElement('div'); grid.className = 'resGrid hGrid';
     for (const a of ATTRS) {
       const n = attr(a.id), max = n >= ATTR_MAX;
-      grid.appendChild(shop('', FINE_ICONS.attr[a.id], a.name, val(a.id, 0) + (max ? '' : ' → <em>' + val(a.id, 1) + '</em>'), pipsOf(n, ATTR_MAX), max ? null : ATTR_COST(n), free > 0,
+      grid.appendChild(shop('', FINE_ICONS.attr[a.id], a.name, val(a.id, 0) + (max ? '' : ' → <em>' + val(a.id, 1) + '</em>') + (a.id === 'regen' ? '%/s' : ''), pipsOf(n, ATTR_MAX), max ? null : ATTR_COST(n), free > 0,
         'Bod na vylepšenie získa hrdina za každú novú úroveň (2 body)', () => {
           const hpOld = kingMax();
           kingMeta.attr[a.id] = n + 1; saveKing();
@@ -8546,9 +8547,9 @@
       const add = kind => () => { m.abx[sid] = Object.assign({ cd: 0, pow: 0, sp: 0 }, m.abx[sid]); m.abx[sid][kind]++; saveKing(); };
       const noPend = 'Vylepšenie schopnosti sa sprístupní s jej ďalšou úrovňou – schopnosť rastie používaním v boji';
       const cdMax = abilCd(sid) <= 0.45 + 1e-6;
-      ug.appendChild(shop('', FINE_ICONS.abCd, 'Rýchlosť obnovy', '−' + Math.round(ABX_CD * x.cd * 100) + ' %' + (cdMax ? '' : ' → <em>−' + Math.round(ABX_CD * (x.cd + 1) * 100) + ' %</em>'), '',
+      ug.appendChild(shop('', FINE_ICONS.abCd, 'Obnova', '−' + Math.round(ABX_CD * x.cd * 100) + '%' + (cdMax ? '' : ' → <em>−' + Math.round(ABX_CD * (x.cd + 1) * 100) + '%</em>'), '',
         cdMax ? null : ABX_COST(x.cd), pend > 0, noPend, add('cd')));
-      const powTxt = k => fxk.includes('pow') ? '+' + Math.round(ABX_POW * k * 100) + ' %' : '+' + Math.round(ABX_DUR * k * 100) + ' %';
+      const powTxt = k => fxk.includes('pow') ? '+' + Math.round(ABX_POW * k * 100) + '%' : '+' + Math.round(ABX_DUR * k * 100) + '%';
       ug.appendChild(shop('', fxk.includes('pow') ? FINE_ICONS.attr.str : FINE_ICONS.abCd, abilPowName(sid), powTxt(x.pow) + ' → <em>' + powTxt(x.pow + 1) + '</em>', '', ABX_COST(x.pow), pend > 0, noPend, add('pow')));
       if (SPEC[sid]) {
         const spMax = x.sp >= ABIL_SPEC.length, nextAt = ABIL_SPEC[x.sp];
