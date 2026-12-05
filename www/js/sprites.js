@@ -1311,6 +1311,173 @@ function lazyVariants(spr) {
   Object.defineProperty(spr, 'sil', { get: () => sil || (sil = variantCanvas(spr.c, [51, 51, 68], spr.px)), enumerable: true });
   return spr;
 }
+// ---- nakazené jednotky (ovládnuté rojom): farba rasy -> tmavá fialová hmyzu, svietiace oči a ružové kryštály roja ----
+// Pracuje na hotových pixeloch snímky, takže platí pre každú 8-smerovú sadu (aj z PixelLabu s vlastnými farbami).
+// Snímka dostane navyše plátno glow (len oči a svetlo kryštálov), ktoré hra kreslí s pulzujúcou priehľadnosťou.
+const INF_RAMP = ['#2e2230', '#44324a', '#5e4660', '#7a5e78', '#9c809a'].map(hexRGB); // pancier hmyzu, tma -> svetlo
+const INF_CR = { x: hexRGB('#ffd0f4'), X: hexRGB('#f050c8'), Y: hexRGB('#8a1a78'), K: hexRGB('#1c140e') };
+const INF_EYE = hexRGB('#a0287c'), INF_EYE_GLOW = hexRGB('#ff9ae6'), INF_CR_GLOW = hexRGB('#ffffff');
+const INF_SHARD = ['..K..', '.KxK.', '.KxXK', 'KxXYK', 'KXYYK']; // úlomok na hlave (jemná kresba)
+const INF_CHIP = ['.K..', 'KxK.', 'KxK.', 'KxXK', 'KXYK'];          // úlomok na štíte a ramene
+const INF_SHARD1 = ['.K.', 'KxK', 'KXK'];                          // hrubá kresba (bez jemnej mriežky)
+function rgbHSV(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx / 255];
+}
+// farba rasy, ktorá sa prefarbí: ľudia modrá látka; orkovia ostro oranžová látka (koža a drevo majú menšiu sýtosť)
+const INF_FACTION = {
+  human: (h, s, v) => h >= 200 && h <= 255 && s >= 0.35 && v >= 0.25,
+  orc: (h, s, v) => h >= 15 && h <= 42 && v >= 0.45 && (s >= 0.8 || (v >= 0.9 && s >= 0.6)),
+};
+function infectFrame(fr, d, race) {
+  const W = fr.c.width, H = fr.c.height, hd = W > fr.w + 0.5, src = fr.px || fr.c.getContext('2d').getImageData(0, 0, W, H);
+  const id = new ImageData(new Uint8ClampedArray(src.data), W, H), a = id.data;
+  const glow = new Uint8Array(W * H); // 1 oko, 2 svetlo kryštálu
+  const isFac = INF_FACTION[race] || INF_FACTION.human;
+  const fac = new Uint8Array(W * H), op = i => a[i * 4 + 3] > 0;
+  const lum = i => (a[i * 4] * 0.3 + a[i * 4 + 1] * 0.59 + a[i * 4 + 2] * 0.11) / 255;
+  const dark = i => op(i) && lum(i) < 0.16;
+  const hsv = i => rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]);
+  const metal = i => { if (!op(i) || dark(i)) return false; const [, s, v] = hsv(i); return s < 0.25 && v > 0.35; };
+  let top = H, bot = -1;
+  for (let i = 0; i < W * H; i++) if (op(i)) { const y = (i / W) | 0; top = Math.min(top, y); bot = Math.max(bot, y); }
+  if (bot < 0) return fr;
+  const bh = bot - top + 1;
+  // 1) farba rasy -> fialová podľa jasu
+  for (let i = 0; i < W * H; i++) {
+    if (!op(i) || dark(i)) continue;
+    const [h, s, v] = hsv(i);
+    if (!isFac(h, s, v)) continue;
+    fac[i] = 1;
+    const c = INF_RAMP[v >= 0.9 ? 4 : v >= 0.8 ? 3 : v >= 0.62 ? 2 : v >= 0.42 ? 1 : 0];
+    a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2];
+  }
+  const put = (x, y, c, gl) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2]; a[i * 4 + 3] = 255; glow[i] = gl || 0; };
+  const stamp = (shape, x0, y0, flip) => shape.forEach((r, k) => { for (let j = 0; j < r.length; j++) { const ch = r[flip ? r.length - 1 - j : j]; if (ch !== '.') put(x0 + j, y0 + k, INF_CR[ch], ch === 'x' ? 2 : 0); } });
+  // stred tela: medián x nepriehľadných bodov v hornej polovici trupu
+  const xsT = [];
+  for (let y = top + Math.round(bh * 0.3); y < top + bh * 0.55; y++) for (let x = 0; x < W; x++) if (op(y * W + x)) xsT.push(x);
+  xsT.sort((p, q) => p - q);
+  const cx = xsT.length ? xsT[xsT.length >> 1] : W >> 1;
+  // vrch hlavy: prvý rad s bodom blízko stredu (zbraň nad hlavou býva bokom)
+  let hTop = top;
+  for (let y = top; y < top + bh * 0.4; y++) { let hit = false; for (let x = cx - (hd ? 4 : 2); x <= cx + (hd ? 4 : 2); x++) if (x >= 0 && x < W && op(y * W + x) && !dark(y * W + x)) hit = true; if (hit) { hTop = y; break; } }
+  // 2) oči: v hlave štrbina priezoru (rad tmavých bodov medzi kovom) alebo žlté oči (orkovia)
+  const eyes = [];
+  for (let y = hTop + 1; y < hTop + (hd ? 12 : 6) && !eyes.length; y++) {
+    for (let x = Math.max(1, cx - (hd ? 9 : 5)); x < Math.min(W - 1, cx + (hd ? 9 : 5)); x++) {
+      const i = y * W + x;
+      if (!op(i)) continue;
+      const [h, s, v] = hsv(i);
+      if (!dark(i) && h >= 45 && h <= 70 && s >= 0.4 && v >= 0.85) eyes.push([x, y]); // žlté oko
+    }
+    if (eyes.length) break;
+    if (d >= 5 && d <= 7) continue; // zozadu priezor nevidno
+    for (let x = Math.max(1, cx - (hd ? 9 : 5)); x < cx + (hd ? 9 : 5) && x < W - 1; x++) {
+      if (!dark(y * W + x) || !metal(y * W + x - 1)) continue;
+      let e = x; while (e < W && dark(y * W + e)) e++;
+      const n = e - x;
+      if (n < (hd ? 4 : 2) || n > (hd ? 9 : 5) || e >= W || !metal(y * W + e)) continue;
+      const A = x, B = e - 1;
+      const xs = !hd ? [A, B] : d === 2 ? [A + 1, A + 2, B - 2, B - 1] : d === 0 ? [B - 2, B - 1] : d === 4 ? [A + 1, A + 2] : d === 1 ? [A + 1, B - 2, B - 1] : [A + 1, A + 2, B - 1];
+      for (const ex of xs) eyes.push([ex, y]);
+      break;
+    }
+  }
+  for (const [x, y] of eyes) put(x, y, INF_EYE, 1);
+  // súvislé oblasti farby rasy (pred kryštálmi): najväčšia pri strede = tabard, iná dosť veľká bokom = štít
+  const seen = new Uint8Array(W * H), comps = [];
+  for (let i = 0; i < W * H; i++) {
+    if (!fac[i] || seen[i]) continue;
+    const c = [], st = [i]; seen[i] = 1;
+    while (st.length) {
+      const j = st.pop(), x = j % W, y = (j / W) | 0; c.push([x, y]);
+      for (const k of [x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1, j - W, j + W]) if (k >= 0 && k < W * H && fac[k] && !seen[k]) { seen[k] = 1; st.push(k); }
+    }
+    comps.push(c);
+  }
+  const mean = (c, k) => c.reduce((s, p) => s + p[k], 0) / c.length;
+  const body = comps.filter(c => c.length >= (hd ? 10 : 4) && Math.abs(mean(c, 0) - cx) < (hd ? 5 : 3) && mean(c, 1) > hTop + bh * 0.25).sort((p, q) => q.length - p.length)[0];
+  const shield = comps.filter(c => c !== body && c.length >= (hd ? 10 : 5) && Math.abs(mean(c, 0) - cx) >= (hd ? 4 : 2) && mean(c, 1) > hTop + bh * 0.25).sort((p, q) => q.length - p.length)[0];
+  // chochol (farba rasy nad hlavou) určí stranu: kryštál na hlave ide na opačnú
+  const plume = comps.filter(c => mean(c, 1) < hTop + (hd ? 5 : 3));
+  const pm = plume.length ? plume.reduce((s, c) => s + mean(c, 0) * c.length, 0) / plume.reduce((s, c) => s + c.length, 0) : null;
+  // 3) kryštál na hlave: v rade kúsok pod vrchom hlavy, pri okraji súvislého kusu hlavy pri strede
+  const ry = hTop + (hd ? 3 : 1);
+  let L = cx, R = cx;
+  if (op(ry * W + cx)) { while (L > 0 && op(ry * W + L - 1) && !dark(ry * W + L - 1)) L--; while (R < W - 1 && op(ry * W + R + 1) && !dark(ry * W + R + 1)) R++; }
+  const left = pm != null ? pm > (L + R) / 2 : !(d >= 3 && d <= 5);
+  if (hd) stamp(INF_SHARD, (left ? L + 1 : R - 1) - 2, ry - INF_SHARD.length + 2, !left);
+  else stamp(INF_SHARD1, (left ? L : R) - 1, ry - INF_SHARD1.length + 1);
+  if (hd) {
+    // 4) úlomok na štíte (stred štítu) a na ramene (vrch tabardu, na strane bez štítu, pri okraji postavy)
+    if (shield) stamp(INF_CHIP, Math.round(mean(shield, 0)) - 1, Math.round(mean(shield, 1)) - 3);
+    if (body) {
+      const tTop = Math.min(...body.map(p => p[1])), side = shield ? (mean(shield, 0) > cx ? -1 : 1) : (left ? -1 : 1);
+      let sx = null;
+      for (let k = 2; k < 10; k++) { const x = cx + side * k; if (x < 0 || x >= W) break; const i = tTop * W + x; if (op(i) && !dark(i)) sx = x; else if (sx != null) break; }
+      if (sx != null) stamp(INF_CHIP, sx - 1 - side, tTop - 4);
+    }
+  }
+  // hotová snímka + plátno svitu
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(id, 0, 0);
+  const gc = document.createElement('canvas'); gc.width = W; gc.height = H;
+  const gx = gc.getContext('2d'), gd = gx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) if (glow[i]) { const col = glow[i] === 1 ? INF_EYE_GLOW : INF_CR_GLOW; gd.data.set([col[0], col[1], col[2], 255], i * 4); }
+  gx.putImageData(gd, 0, 0);
+  const out = {};
+  for (const k of Object.keys(fr)) if (k !== 'c' && k !== 'px' && k !== 'f' && k !== 'sil' && k !== 'hit') out[k] = fr[k];
+  return lazyVariants(Object.assign(out, { c, px: id, glow: gc }));
+}
+// ---- nakazené stavby (osady na mape, tábor v boji): farba rasy (vlajky, strechy) -> fialová roja ----
+// stavby a vlajky: sýtejšia fialová (tlmená fialová hmyzu pôsobí na vlajke a streche sivo)
+const INF_BLD_RAMP = ['#2a1036', '#4c1e62', '#72308e', '#9a50b8', '#c894de'].map(hexRGB);
+const INF_FLAG = hexRGB('#8a44a8'); // jednotná farba vlajok nakazených stavieb (ako FLAG_BLUE pri hráčovi)
+// farba rasy v pixeloch (ImageData) -> fialová podľa jasu
+function infRecolor(id, race, ramp) {
+  const isFac = INF_FACTION[race], a = id.data;
+  if (!isFac) return;
+  for (let i = 0; i < a.length; i += 4) {
+    if (!a[i + 3]) continue;
+    const r = a[i], g = a[i + 1], b = a[i + 2];
+    if ((r * 0.3 + g * 0.59 + b * 0.11) / 255 < 0.16) continue;
+    const [h, s, v] = rgbHSV(r, g, b);
+    if (!isFac(h, s, v)) continue;
+    const c = ramp[v >= 0.85 ? 3 : v >= 0.62 ? 2 : v >= 0.42 ? 1 : 0];
+    a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2];
+  }
+}
+const INF_BLD = new WeakMap();
+function infectCanvas(src, race) { // vráti prefarbené plátno (raz na plátno a rasu)
+  let m = INF_BLD.get(src); if (!m) INF_BLD.set(src, m = new Map());
+  if (m.has(race)) return m.get(race);
+  const W = src.width, H = src.height, id = src.getContext('2d').getImageData(0, 0, W, H);
+  infRecolor(id, race, INF_BLD_RAMP);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(id, 0, 0);
+  m.set(race, c);
+  return c;
+}
+
+// nakazená kópia 8-smerovej sady (vyrobí sa raz pri prvom použití a ostane v sade)
+function infectSet(set, race) {
+  if (!set || set.vox) return set;
+  const key = '_inf_' + race;
+  if (set[key]) return set[key];
+  const out = set.map((v, d) => {
+    const o = {};
+    for (const k of Object.keys(v)) {
+      const x = v[k];
+      o[k] = Array.isArray(x) ? x.map(f => f && f.c ? infectFrame(f, d, race) : f) : x && x.c ? infectFrame(x, d, race) : x;
+    }
+    return o;
+  });
+  for (const k of Object.keys(set)) if (isNaN(+k)) out[k] = set[k];
+  Object.defineProperty(set, key, { value: out, enumerable: false });
+  return out;
+}
+
 // veľké sady snímok (8 smerov) sa vyrobia až pri prvom použití alebo počas načítavania po kúskoch (SPR_TASKS),
 // aby sa štart nezasekol; build vráti hotovú sadu, ktorá sa potom uloží namiesto čakajúcej vlastnosti
 const SPR_TASKS = [];

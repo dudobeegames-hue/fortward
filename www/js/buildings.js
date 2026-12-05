@@ -26,21 +26,24 @@ function spriteFromCanvas(c, px) { return lazyVariants({ c, w: c.width, h: c.hei
 // budova z PixelLabu (tools/pixellab2obj.py): jemná kresba – plátno v plnom rozlíšení, w a h v bodoch hry (polovica)
 // anim: predvolene vejúce zástavy; 'fire' = plápolajúci plameň (ohnivá veža); 'ice' = ten istý plameň bledomodrý (ohnivá veža prepnutá na ľad);
 // false = nič (hradby: špičky kolov by sa pokladali za žrde)
-function artBuilding(art, i, anim) {
+// inf = rasa nakazenej stavby (v moci roja): farba rasy fialová a vlajky jednotne fialové namiesto modrej či vlastných farieb
+function artBuilding(art, i, anim, inf) {
   const rows = art.lv[i], c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
   const x = c.getContext('2d'), id = x.createImageData(c.width, c.height), cols = art.pal.map(hexRGB);
   rows.forEach((r, y) => { for (let k = 0; k < r.length; k++) { if (r[k] === '.') continue; const col = cols[art.chars.indexOf(r[k])], o = (y * c.width + k) * 4; id.data[o] = col[0]; id.data[o + 1] = col[1]; id.data[o + 2] = col[2]; id.data[o + 3] = 255; } });
+  if (inf) infRecolor(id, inf, INF_BLD_RAMP);
   if (anim === 'ice') recolorFlame(id, ICE_RAMP, i < 4); // úrovne 1–4: aj žiara pod strechou a okná; na 5. je tá istá farba v zlatých ozdobách
-  const frames = anim === 'fire' ? fireFrames(id) : anim === 'orcFire' ? fireFrames(id, ORC_FIRE_RAMP) : anim === 'ice' ? fireFrames(id, ICE_RAMP) : anim === false ? null : flagFrames(id, anim !== 'ownFlag'); // zástavy sa prefarbia v id, preto pred vykreslením
+  const frames = anim === 'fire' ? fireFrames(id) : anim === 'orcFire' ? fireFrames(id, ORC_FIRE_RAMP) : anim === 'ice' ? fireFrames(id, ICE_RAMP) : anim === false ? null : flagFrames(id, inf ? INF_FLAG : anim !== 'ownFlag'); // zástavy sa prefarbia v id, preto pred vykreslením
   x.putImageData(id, 0, 0);
-  return lazyVariants({ c, w: c.width / 2, h: c.height / 2, hd: true, frames, noShadow: frames && frames.noShadow, fps: anim === 'fire' || anim === 'ice' || anim === 'orcFire' ? 9 : 5, px: id }); // px: pixely na záblesk a siluetu bez čítania z plátna
+  return lazyVariants({ c, w: c.width / 2, h: c.height / 2, hd: true, frames, noShadow: frames && frames.noShadow, fps: anim === 'fire' || anim === 'ice' || anim === 'orcFire' ? 9 : 5, px: id, src: [art, i, anim] }); // px: pixely na záblesk a siluetu bez čítania z plátna
 }
 
 // Vejúce zástavy: v hornej tretine kresby nájde žrde (zvislý pás široký 1–3 px, nad ktorým je látka širšia ako žrď)
 // a látku pri nich; látku prefarbí na modrú zástavu hradu (FLAG_BLUE, tmavý obrys ostáva) a vráti 4 snímky,
 // v ktorých sa látka vlní (pri žrdi pevná, ku koncu o 1 px hore a dole), alebo null
 const FLAG_BLUE = [0x3c, 0x64, 0xc8]; // farba zástavy na hrade z PixelLabu
-function flagFrames(id, recolor = true) { // recolor = false: zástava si nechá farby z kresby (orkská oranžová s pruhmi)
+function flagFrames(id, recolor = true) { // recolor = true: modrá FLAG_BLUE, alebo vlastná farba [r, g, b] (nakazené stavby)
+  const flagCol = recolor === true ? FLAG_BLUE : recolor; // recolor = false: zástava si nechá farby z kresby (orkská oranžová s pruhmi)
   const w = id.width, h = id.height, d = id.data, A = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 0;
   const run = (x, y) => { let a = x, b = x; while (A(a - 1, y)) a--; while (A(b + 1, y)) b++; return [a, b]; };
   const narrow = (x, y) => { if (!A(x, y)) return false; const [a, b] = run(x, y); return b - a <= 2; }; // žrď široká najviac 3 px
@@ -89,7 +92,7 @@ function flagFrames(id, recolor = true) { // recolor = false: zástava si nechá
   for (const fl of flags) { for (const [cx, cy] of fl.px) noShadow.add(cy * w + cx); for (const k of fl.pole) noShadow.add(k); }
   for (const fl of flags) for (const [cx, cy] of fl.px) { // jednotná farba zástav: všetko okrem takmer čierneho obrysu
     const k = (cy * w + cx) * 4;
-    if (recolor && Math.max(d[k], d[k + 1], d[k + 2]) >= 0x48) d.set(FLAG_BLUE, k);
+    if (flagCol && Math.max(d[k], d[k + 1], d[k + 2]) >= 0x48) d.set(flagCol, k);
   }
   const frames = [0, 1, 2, 3].map(f => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -146,6 +149,12 @@ function fireFrames(id, ramp = FIRE_RAMP, full) { // full: oheň kdekoľvek v kr
   });
 }
 // plátno budovy v čase t (vejúce zástavy, plameň; seed rozhodí fázu medzi budovami)
+// nakazená kópia stavby z PixelLabu (z tej istej kresby, s fialovými vlajkami); iné stavby ostanú (prefarbí ich infectCanvas)
+function infectBldSpr(spr, race) {
+  if (!spr || !spr.src) return spr;
+  const m = spr._inf || (spr._inf = {});
+  return m[race] || (m[race] = Object.assign(artBuilding(spr.src[0], spr.src[1], spr.src[2], race), spr.fps ? { fps: spr.fps } : {}));
+}
 const bldCanvas = (spr, t, seed) => spr.frames ? spr.frames[Math.floor(t * spr.fps + (seed || 0)) & 3] : spr.c;
 
 // Maliar: vrstvy farieb do bufferu, na konci obrys K okolo siluety.

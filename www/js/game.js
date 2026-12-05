@@ -706,7 +706,7 @@
     }
     if (fixed) saveJSON(sk('stars'), meta.stars);
     st.mapSel = null; st.mapTierFor = null; st.mapAnim = null; st.provAnim = null; st.world = false; st.sail = null; st.sailTo = null; st.wwave = null;
-    { const seen = loadJSON(sk('lands'), ['home']), target = landOfMission(Math.min(st.unlocked, MAX_MISSION));
+    { const seen = loadJSON(sk('lands'), [LANDS[0].id]), target = landOfMission(Math.min(st.unlocked, MAX_MISSION));
       if (seen.includes(target.id)) setLand(target.id);
       else { setLand(LANDS[Math.max(0, LANDS.indexOf(target) - 1)].id); st.sailTo = target.id; } }
     mapStyle = 'live'; // pozícia sa otvára so živou mapou
@@ -743,32 +743,47 @@
   // mapa je preto viditeľná až po túto hranu – podľa nej sa ráta výška máp aj posun
   const mapBarH = () => Math.max(0, ($('mapBar').offsetHeight || 86) - 28);
   const mapViewBottom = () => mapCamMax() + H - mapBarH() * DPR / S; // najnižší viditeľný riadok mapy (pri posunutí nadol)
-  // hra za orkov: kampaň ide po mape opačne (orkská misia 1 = pevnosť orkov hore, uzol 10)
   const isOrc = () => st.race === 'Orkovia';
-  // územie, ktorého mapa je práve zobrazená (st.land); domovský ostrov má pri orkoch opačné poradie, ostatné územia nie
+  // územie, ktorého mapa je práve zobrazená (st.land); poradie území aj čísla misií závisia od rasy hráča (orderLands vo world.js)
   const curLand = () => landById(st.land) || LANDS[0];
-  const homeNode = m => isOrc() ? MISSIONS.length - m : m - 1;
-  const nodeOf = m => { const l = curLand(); return l.home ? homeNode(m) : m - l.first; };       // index uzla (provincie) mapy pre misiu m
-  const missionAt = i => { const l = curLand(); return l.home ? (isOrc() ? MISSIONS.length - i : i + 1) : l.first + i; }; // misia na uzle i
-  const missionDef = m => m > MISSIONS.length ? WORLD_MISSIONS[m - MISSIONS.length - 1] : (isOrc() ? ORC_MISSIONS : MISSIONS)[m - 1];
+  const nodeOf = m => m - curLand().first;    // index uzla (provincie) mapy pre misiu m
+  const missionAt = i => curLand().first + i; // misia na uzle i
+  // popis misie: územie inej rasy, než je hráč, má vlastný text z pohľadu útočníka (fdesc)
+  const missionDef = m => {
+    const l = landOfMission(m), d = l.home ? MISSIONS[m - l.first] : WORLD_MISSIONS[l.id][m - l.first];
+    return d.fdesc && l.race !== myRace() ? d._f || (d._f = Object.assign({}, d, { desc: d.fdesc })) : d;
+  };
   const missionWaves = m => missionDef(m).waves || MISSION_WAVES;
   const isAssaultM = m => !!missionDef(m).assault;
   const dispNum = m => m - landOfMission(m).first + 1; // číslo misie v rámci územia
   const landDone = id => { const l = landById(id); return !!l && st.unlocked > landLast(l); };
   // rozloženie tábora z editora hradov (misie mimo domovského ostrova si ho požičiavajú)
-  const castleLay = m => typeof CASTLES !== 'undefined' && CASTLES[foeRace()] && CASTLES[foeRace()][missionDef(m).castle || m];
+  // prvých 5 misií hry (vlastné územie rasy) je obrana bez tábora; domovský ostrov za cudziu rasu: tábory 6–9 dookola, hrad 10
+  const castleLay = m => {
+    if (m <= HOME_PROVINCES || typeof CASTLES === 'undefined') return null;
+    const l = landOfMission(m), k = m - l.first + 1, C = CASTLES[foeRace(m)];
+    return (C && C[missionDef(m).castle || (k > HOME_PROVINCES ? k : 6 + (k - 1) % 4)]) || null;
+  };
+  const hasCamp = m => !!castleLay(m);
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
   const raceSpr = k => (isOrc() && ORC_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
-  const FOE_SPR = { goblin: 'soldier', orc: 'spear', brute: 'hknight', warlord: 'captain', orcKing: 'captain', garcher: 'footArcher', bat: 'falcon',
+  // stará hrubá kresba (hknight, captain, warlord, orcKing, bear, sapper) sa už nepoužíva: bossov hrajú hrdinovia a zlatí vojaci v jemnej kresbe
+  const FOE_SPR = { goblin: 'soldier', orc: 'spear', brute: 'soldierG', warlord: 'paladin', orcKing: 'riderG', garcher: 'footArcher', bat: 'falcon',
     shaman: 'monk', wolf: 'rider', bear: 'rider', sapper: 'craft', ram: 'siegeRam', giantRam: 'siegeRam', mammoth: 'siegeTower' };
-  const HORDE_SPR = { goblin: 'gobknife' }; // za ľudí: goblin hordy = goblin s nožíkom z PixelLabu (gobknife-art.js)
-  const foeSpr = k => (isOrc() ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
-  const enemyIntro = m => (isOrc() ? ORC_ENEMY_INTRO : ENEMY_INTRO)[m];
-  const bossName = d => d.guardian || d.colossus ? d.title : isOrc() ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
+  const HORDE_SPR = { goblin: 'gobknife', warlord: 'chief', orcKing: 'bearlord' }; // za ľudí: goblin s nožíkom, vojvodca = náčelník, veľkráľ = medvedí vojvoda (jemná kresba z PixelLabu)
+  const foeSpr = k => (foeRace() === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
+  // nové druhy nepriateľov podľa čísla misie; veľkráľ (kľúč 10) prichádza v hlavnom meste vlastného územia (jeho posledná misia)
+  const enemyIntro = m => {
+    const D = foeRace(m) === 'human' ? (isOrc() ? ORC_ENEMY_INTRO : HUMAN_FOE_INTRO) : (isOrc() ? ORC_FOE_INTRO : ENEMY_INTRO), cap = landLast(LANDS[0]);
+    let v = m === 10 && cap !== 10 ? null : D[m];
+    if (m === cap && cap !== 10) v = [].concat(v || [], D[10]);
+    return v;
+  };
+  const bossName = d => d.guardian || d.colossus ? d.title : foeRace() === 'human' ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
     : d.king ? 'Veľkráľ' : d.title || 'Vojvodca';
 
   // ---------------- Mriežka ----------------
@@ -984,7 +999,7 @@
     screen.style.width = cw + 'px'; screen.style.height = ch + 'px';
     const game = $('game');
     game.style.width = cw + 'px'; game.style.height = ch + 'px';
-    setLand(st.land || 'home'); // ostrov má pevné rozmery – na každom zariadení rovnaký
+    setLand(st.land || LANDS[0].id); // ostrov má pevné rozmery – na každom zariadení rovnaký
     layoutField();
   }
   // mapy území sa vyrobia raz (domovský ostrov má pevné rozmery 190 × 400, ostrovčeky vlastnú výšku a tvar)
@@ -1013,7 +1028,7 @@
   const sceneCache = new Map();
   const HD_GROUND = () => true; // terén všetkých misií v jemnej kresbe (2 pixely na bod)
   function fieldGeom(m, endless) {
-    const fh = H + TOP_PAD + (m > HOME_PROVINCES && !endless ? Math.round(H * CAMP_EXTRA) : 0), g2 = Object.assign({}, G);
+    const fh = H + TOP_PAD + (hasCamp(m) && !endless ? Math.round(H * CAMP_EXTRA) : 0), g2 = Object.assign({}, G);
     g2.cols = Math.min(GRID_COLS, Math.floor(W / T)); g2.gx0 = Math.floor((W - g2.cols * T) / 2);
     g2.rows = Math.floor((fh - GROUND_PAD - TOP_PAD) / T); g2.gy0 = fh - GROUND_PAD - g2.rows * T;
     g2.hc0 = Math.floor(g2.cols / 2) - 1; g2.hr0 = g2.rows - HALL_ROWS;
@@ -1030,7 +1045,7 @@
       if (sceneCache.size > 3) sceneCache.delete(sceneCache.keys().next().value);
       return sc;
     }
-    const lay = castleLay(m), ti = m > MISSIONS.length ? missionDef(m).theme : HOME_THEMES[homeNode(m)], sd = m > MISSIONS.length ? m : homeNode(m) + 1;
+    const ml = landOfMission(m), lay = castleLay(m), ti = ml.home ? HOME_THEMES[m - ml.first] : missionDef(m).theme, sd = ml.home ? m - ml.first + 1 : m;
     const sc = buildScene(W, fh, g2, 7 + sd * 13, ti, campClearRects(lay, g2), 'none', landOfMission(m).terrain, HD_GROUND(m)); // bez nádvoria: dlažbu (orkovia dosky) si hráč postaví sám
     sceneCache.set(key, sc);
     if (sceneCache.size > 3) sceneCache.delete(sceneCache.keys().next().value);
@@ -1042,7 +1057,7 @@
     prepT = setTimeout(() => { if (st.phase === 'map' && st.mapSel === m) sceneFor(m); }, 250);
   }
   function layoutField() {
-    FH = H + TOP_PAD + (st.mission > HOME_PROVINCES && !st.endless ? Math.round(H * CAMP_EXTRA) : 0); // misie s táborom: dlhšie bojisko, posúva sa prstom; navrchu pás krajiny pod horný panel
+    FH = H + TOP_PAD + (hasCamp(st.mission) && !st.endless ? Math.round(H * CAMP_EXTRA) : 0); // misie s táborom: dlhšie bojisko, posúva sa prstom; navrchu pás krajiny pod horný panel
     sizeBuf(W, FH);
     const oldHc = G.hc0, oldHr = G.hr0, had = !!scene;
     // pevný počet stĺpcov na každom zariadení (zmestí sa aj do najužšej plochy 180 px) – zmena okna tak mriežku neposúva
@@ -1149,12 +1164,13 @@
   }
   // ---- nekonečná obrana: odomkne sa po dobytí hradu ostrova; vlny silnejú bez konca, rekord = najvyššia prežitá vlna ----
   const ENDLESS_THEME = 19; // len hnedá hlina ako v Oblasti orkov (THEMES v scene.js)
-  const endlessOpen = () => st.unlocked > MISSIONS.length;
+  const endlessOpen = () => st.unlocked > landLast(LANDS[0]);
   const endlessBest = () => loadJSON(sk('endlessBest'), 0);
-  const startEndless = () => startMission(MISSIONS.length, 0, true);
+  const startEndless = () => startMission(landLast(LANDS[0]), 0, true);
 
   // ---- tábor hordy (od misie 6): stavby protivníka hore na bojisku, mimo dostrelu veží (CAMP_ROLES a CAMP_PIECES sú v js/camp.js) ----
-  function foeRace() { return isOrc() ? 'human' : 'orc'; } // za orkov stavajú tábory ľudia (zatiaľ bez rozloženia v editore)
+  // rasa protivníka v misii m: ľudia či orkovia podľa územia (na vlastnom ostrove nakazená vlastná rasa); ostatné územia zatiaľ opačná rasa hráča
+  function foeRace(m = st.mission) { const r = m ? landOfMission(m).race : null; return r === 'human' || r === 'orc' ? r : isOrc() ? 'human' : 'orc'; }
   const CAMP_DRUM = 1.2, CAMP_TOTEM = 0.015; // bubon: horda o 20 % rýchlejšia; totem: lieči 1,5 % zdravia za sekundu
   const campLive = () => st.camp ? st.camp.parts.filter(o => o.hp > 0 && o.role !== 'trap') : []; // pasce nie sú cieľ
   const campHas = role => !!st.camp && st.camp.parts.some(o => o.role === role && o.hp > 0);
@@ -1492,10 +1508,10 @@
       let type = r < pBrute ? 'brute' : r < pBrute + pOrc ? 'orc' : 'goblin';
       // noví nepriatelia od misie, v ktorej sa predstavia
       const r2 = Math.random();
-      const pSap = m >= 8 && w >= 2 && !isOrc() ? DIFF.pSapper : 0; // za orkov bez podkopníkov (remeselníci s prachom zrušení)
+      const pSap = 0; // podkopník zrušený (stará hrubá kresba); za orkov boli remeselníci s prachom zrušení už skôr
       if (r2 >= 1 - pSap) type = 'sapper';
       const pSh = m >= 6 && w >= 2 ? DIFF.pShaman : 0, pRam = m >= 5 && w >= 3 ? DIFF.pRam : 0, pBat = m >= 4 ? DIFF.pBat : 0, pArc = m >= 3 ? DIFF.pArcher : 0;
-      const pBear = m >= 7 && w >= 3 ? DIFF.pBear : 0, pWolf = m >= 9 && w >= 2 ? DIFF.pWolf : 0;
+      const pBear = m >= 7 && w >= 3 && foeRace(m) === 'human' ? DIFF.pBear : 0, pWolf = m >= 9 && w >= 2 ? DIFF.pWolf : 0;
       if (r2 >= 1 - pSap - pBear && r2 < 1 - pSap) type = 'bear';
       else if (r2 >= 1 - pSap - pBear - pWolf && r2 < 1 - pSap - pBear) type = 'wolf';
       else if (r2 < pSh) type = 'shaman';
@@ -1517,7 +1533,7 @@
       // vojvodca je pomalý – vyrazí už po prvej pätine hordy, aby dorazil spolu s ňou (nie dlho po nej); v 5. vlne s obrom nejde
       if (!(giants.length && !tenth)) q.splice(Math.floor(q.length * 0.2), 0, { type: 'warlord', gap: 1.2, hpMul: bossMul });
       if (tenth && m >= 8) q.splice(Math.floor(q.length * 0.45), 0, { type: 'warlord', gap: 1.2, hpMul: bossMul });
-      if (tenth && m === MISSIONS.length) q.splice(Math.floor(q.length * 0.6), 0, { type: 'orcKing', gap: 1.5, hpMul: tr.hp * 0.75 * eg, fromCamp: true }); // veľkráľ vyjde z tábora (popri dvoch vojvodcoch o štvrtinu slabší)
+      if (tenth && m === landLast(LANDS[0])) q.splice(Math.floor(q.length * 0.6), 0, { type: 'orcKing', gap: 1.5, hpMul: tr.hp * 0.75 * eg, fromCamp: true }); // veľkráľ vyjde z tábora (popri dvoch vojvodcoch o štvrtinu slabší)
     }
     return q;
   }
@@ -1681,7 +1697,7 @@
     const chestLine = '<span class="chestGain">+' + chestTxt(chestGain) + '</span><br><small class="dim">do truhlice</small>';
     const wl = landOfMission(m), wonLand = first && m === landLast(wl);
     const rewardLine = wonLand && wl.reward ? '<br><small class="dim">Odmena za ' + wl.name.toLowerCase() + ': ' + wl.reward.txt + '</small>' : '';
-    later(() => showOver(wonLand ? (wl.home ? 'Víťazstvo!' : wl.name + ' dobytý!') : 'Misia splnená!', starLine + '<br>' + chestLine + rewardLine, true), 1200);
+    later(() => showOver(wonLand ? (wl === LANDS[0] ? 'Víťazstvo!' : wl.name + ' dobytý!') : 'Misia splnená!', starLine + '<br>' + chestLine + rewardLine, true), 1200);
     saveStats(); later(checkAch, 2200);
     updateHud();
   }
@@ -1739,7 +1755,7 @@
   // siege = zásah obliehacím strojom (obrom ublíži naplno, ostatné ich len škrabne)
   // krv nepriateľa: za orkov sú nepriateľmi ľudia, namiesto zelenej orkskej krvi strieka modrá (drevo a perie ostanú)
   const ORC_BLOOD = { '#62a03a': 1, '#a8482c': 1 };
-  const blood = e => isOrc() && ORC_BLOOD[e.d.blood] ? (e.d.boss ? '#22337a' : '#3c64c8') : e.d.blood;
+  const blood = e => foeRace() === 'human' && ORC_BLOOD[e.d.blood] ? (e.d.boss ? '#22337a' : '#3c64c8') : e.d.blood;
   // štít štítonoša roja: strela, ktorá ho trafí spredu (proti smeru, kam hľadí), ho zraní len na SHIELD_MUL;
   // trubce a pľuvači tesne za ním (v tieni štítu) dostanú pri zásahu spredu SHIELD_COVER
   const SHIELD_MUL = 0.33, SHIELD_COVER = 0.6;
@@ -1792,7 +1808,7 @@
       st.gold += gain; st.chestRun += gain; // chestRun = zlato zarobené v misii (po prehre ide 10 % do truhlice)
       st.texts.push({ x: e.x, y: e.y - e.h, s: '+' + gain, life: 0.9, max: 0.9 });
     }
-    const cols = [blood(e), isOrc() ? '#22337a' : '#305c22', '#6e4422', '#1c140e'];
+    const cols = [blood(e), foeRace() === 'human' ? '#22337a' : '#305c22', '#6e4422', '#1c140e'];
     const n = quiet ? 0 : e.d.boss ? 50 : 12;
     for (let k = 0; k < n; k++) {
       part(e.x + (Math.random() - 0.5) * e.w * 0.6, e.y - Math.random() * e.h,
@@ -2180,7 +2196,7 @@
     }
     // šaman lieči okolie; ľudský mních (hráč za orkov) lieči ako mních hráča za ľudí: jedného zraneného (najviac poškodeného),
     // drží sa ho, kým ho nevylieči; z dosahu HEAL_RANGE zastane, natočí sa k nemu a čaruje (svetelný stĺp na liečenom)
-    if (e.d.heals && isOrc()) {
+    if (e.d.heals && foeRace() === 'human') {
       const ok = o => !!o && !o.dead && o !== e && !o.d.heals && healable(o) && o.hp < o.max && st.enemies.includes(o);
       if (!ok(e.healTgt) || Math.hypot(e.healTgt.x - e.x, e.healTgt.y - e.y) > HEAL_RANGE + 6) {
         let tg = null, worst = 1;
@@ -4163,8 +4179,19 @@
     return moving ? v.walk[Math.floor((e._wd || 0) / (set.stride || 3.2)) % v.walk.length] : v.idle; // sady hrdinov (kráľ, paladin ako nepriatelia) nemajú vlastný krok
   }
   let enemyN = 0; // poradové číslo nepriateľa (stále poradie pri rovnakej hĺbke)
+  // nepriatelia z rás sú ovládnutí rojom: nakazená sada (fialová, oči, kryštály); hmyz roja je roj sám
+  const SWARM_KIN = { guardian: 1, acidbomb: 1, colossus: 1, brood: 1, egg: 1, burrow: 1, fly: 1, shieldb: 1, spitter: 1, drone: 1 }; // sprity hmyzu (d.spr)
+  const foeSet8 = e => { const s = SPR[foeSpr(e.d.spr) + '8']; return s && !SWARM_KIN[e.d.spr] ? infectSet(s, foeRace()) : s; };
+  // svit očí a kryštálov nakazenej snímky: pomalý pulz, raz za čas záblesk
+  function drawInfGlow(fr, x, y, time, ph) {
+    if (!fr.glow) return;
+    const p = 0.35 + 0.35 * Math.sin(time * 5 + (ph || 0)) + ((time + (ph || 0)) % 2.6 < 0.12 ? 0.5 : 0);
+    g.globalAlpha = Math.max(0, Math.min(1, p));
+    g.drawImage(fr.glow, x, y, fr.w, fr.h);
+    g.globalAlpha = 1;
+  }
   function drawEnemy(e, time) {
-    const set8 = SPR[foeSpr(e.d.spr) + '8'];
+    const set8 = foeSet8(e);
     if (set8 && !e.d.fly) {
       let fr, x, y;
       if (set8.vox) { // baran, obrí baran, mamut: 3D model, akcia = úder kmeňom či dupnutie
@@ -4190,6 +4217,7 @@
         g.globalCompositeOperation = 'source-over';
       }
       g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, x, y, fr.w, fr.h);
+      if (!(e.flash > 0)) drawInfGlow(fr, x, y, time, e.ph);
       if (e.stunT > 0) drawEnemyStun(e, Math.round(e.y - e.h), time);
       return;
     }
@@ -5624,11 +5652,11 @@
     }
   }
 
-  // hlavné mestá rás: územie a číslo misie na ňom (ľudia: 4 na domovskom ostrove, orkovia: 2 v Oblasti orkov); ostatné uzly sú osady
-  const CAPITALS = { human: ['home', 4], orc: ['isles', 2], desert: ['dune', 3], elf: ['long', 2], undead: ['ash', 9], nordic: ['north', 4], swarm: ['swarm', 3] };
+  // hlavné mestá rás: územie a číslo misie na ňom (ľudia a orkovia: posledná misia vlastného územia); ostatné uzly sú osady
+  const CAPITALS = { human: ['home', 10], orc: ['isles', 8], desert: ['dune', 3], elf: ['long', 2], undead: ['ash', 9], nordic: ['north', 4], swarm: ['swarm', 3] };
   // rasa, ktorej osada na uzle stojí (pôvodní obyvatelia; dobytú osadu drawMapNode kreslí v rase hráča)
   const nodeRace = i => {
-    if (curLand().home) return i < HOME_PROVINCES ? 'human' : 'orc';
+    if (curLand().home) return 'human';
     const G0 = island.geom, p = G0 && island.order && G0.provs[island.order[i]];
     const r = p ? p.race : 'human';
     return r === 'polar' ? 'nordic' : r;
@@ -5636,16 +5664,16 @@
   const isCapital = (i, race) => {
     const c = CAPITALS[race], l = curLand();
     if (!c || c[0] !== l.id) return false;
-    if (l.home) return (race === 'orc' ? MISSIONS.length - i : i + 1) === c[1]; // číslo misie z pohľadu tej rasy
     return i + 1 === c[1];
   };
   // zástava hráča nad dobytou osadou v jemnej kresbe (pol bodu na pixel): stožiar so svetlou hranou a zlatou hlavicou,
   // látka s obrysom, ktorá sa plynulo vlní (svetlejšia, kde stúpa), vykrojený koniec; ľudia modrá, orkovia oranžová
-  const MAP_FLAG_COL = { human: ['#162050', '#2e4a9a', '#3c64c8', '#6a8ee0', '#a8c4f8'], orc: ['#5a2408', '#a84a10', '#e87818', '#f8b048', '#ffd890'] };
-  function drawMapFlag(x, top, time, ph) {
+  const MAP_FLAG_COL = { human: ['#162050', '#2e4a9a', '#3c64c8', '#6a8ee0', '#a8c4f8'], orc: ['#5a2408', '#a84a10', '#e87818', '#f8b048', '#ffd890'],
+    swarm: ['#2a1036', '#4c1e62', '#72308e', '#9a50b8', '#c894de'] }; // fialová zástava osád v moci roja
+  function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
     const dot = (fx, fy, col) => { g.fillStyle = col; g.fillRect(fx * u, fy * u, u, u); };
-    const C = MAP_FLAG_COL[isOrc() ? 'orc' : 'human'], CW = 11, CH = 6;
+    const C = cols || MAP_FLAG_COL[isOrc() ? 'orc' : 'human'], CW = 11, CH = 6;
     for (let k = 2; k < 16; k++) { dot(X - 1, Y + k, PAL.K); dot(X, Y + k, '#9a9eac'); dot(X + 1, Y + k, '#4a4e60'); dot(X + 2, Y + k, PAL.K); } // stožiar
     dot(X, Y, '#fff070'); dot(X + 1, Y, '#f8d048'); dot(X, Y + 1, '#f8d048'); dot(X + 1, Y + 1, '#b88420'); // hlavica
     const off = c => Math.round(Math.sin(time * 6 + ph - c * 0.55) * 1.3 * Math.min(1, c / 4)); // pri stožiari sa látka nehýbe
@@ -5662,16 +5690,37 @@
     }
     for (const r of [0, 1, 4, 5]) dot(X + 3 + CW, Y + 2 + off(CW - 1) + r, PAL.K); // obrys na konci (okrem výrezu)
   }
+  // miesto pre žrď zástavy na osade (body hry od ľavého horného rohu kresby): najvyšší nepriehľadný bod v strednej polovici,
+  // bližší stred má prednosť; žrď je o bod zapustená do strechy
+  function flagSpot(v) {
+    if (v._flag) return v._flag;
+    const W = v.c.width, H = v.c.height, k = W / v.w, d = (v.px || v.c.getContext('2d').getImageData(0, 0, W, H)).data;
+    let best = null;
+    for (let x = Math.round(W * 0.25); x < W * 0.75; x++) {
+      let y = 0; while (y < H && !d[(y * W + x) * 4 + 3]) y++;
+      if (y >= H) continue;
+      const score = y + Math.abs(x - W / 2) * 0.35;
+      if (!best || score < best.s) best = { s: score, x, y };
+    }
+    return (v._flag = best ? { x: Math.round(best.x / k), y: Math.floor(best.y / k) + 1 } : { x: Math.floor(v.w / 2), y: 0 });
+  }
   function drawMapNode(i, n, time) {
     const num = missionAt(i), done = num < st.unlocked, open = num === st.unlocked;
     const anim = st.mapAnim && st.mapAnim.seg === num - 2; // hrad práve odomykaný
     const status = anim ? 'locked' : done ? 'done' : open ? 'open' : 'locked';
-    const race = nodeRace(i), v = mapVillage(done ? myRace() : race, isCapital(i, race)); // osada alebo hlavné mesto rasy; dobyté patrí hráčovi (jeho rasa)
-    g.drawImage(v.c, n.x - Math.floor(v.w / 2), n.y - v.h + 2, v.w, v.h);
-    const top = n.y - v.h + 2;
-    if (status === 'done') drawMapFlag(n.x, top, time, i); // zástava hráča = dobyté
-    else if (status === 'open') { // skákajúca šípka
-      const ay = top - 8 + Math.round(Math.abs(Math.sin(time * 4)) * -3);
+    const race = nodeRace(i), cap = isCapital(i, race), v = mapVillage(done ? myRace() : race, cap); // osada alebo hlavné mesto rasy; dobyté patrí hráčovi (jeho rasa)
+    let top;
+    if (done) { g.drawImage(v.c, n.x - Math.floor(v.w / 2), n.y - v.h + 2, v.w, v.h); top = n.y - v.h + 2; }
+    else { // ešte neoslobodená osada je v moci roja: farba rasy fialová a nad ňou fialová zástava roja
+      const iv = v.src ? infectBldSpr(v, race) : { c: infectCanvas(v.c, race) };
+      top = n.y - v.h + 2;
+      g.drawImage(iv.c, n.x - Math.floor(v.w / 2), top, v.w, v.h);
+    }
+    const fp = flagSpot(v); // žrď stojí na najvyššej streche pri strede osady (nie nad prázdnym miestom kresby)
+    drawMapFlag(n.x - Math.floor(v.w / 2) + fp.x, top + fp.y, time, i, done ? null : MAP_FLAG_COL.swarm); // zástava hráča = dobyté, fialová zástava = v moci roja
+    top += fp.y;
+    if (status === 'open') { // skákajúca šípka nad zástavou
+      const ay = top - 17 + Math.round(Math.abs(Math.sin(time * 4)) * -3);
       for (let k = 0; k < 4; k++) { g.fillStyle = PAL.K; g.fillRect(n.x - k - 1, ay + k - 1, k * 2 + 3, 1); }
       for (let k = 0; k < 3; k++) { g.fillStyle = k === 0 ? '#fff070' : '#f8d048'; g.fillRect(n.x - (2 - k), ay + k, (2 - k) * 2 + 1, 1); }
     }
@@ -5693,10 +5742,10 @@
   }
 
   // ---- provincie: juh (1–5) ľudia, sever (6–10) horda; neobránené južné sú napadnuté ----
-  const provState = i => { const num = missionAt(i), won = num < st.unlocked; return won ? 'ours' : curLand().home && num <= HOME_PROVINCES ? 'attacked' : 'horde'; };
+  const provState = i => { const num = missionAt(i), won = num < st.unlocked; return won ? 'ours' : curLand() === LANDS[0] && num <= HOME_PROVINCES ? 'attacked' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
-  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42] }, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [154, 80, 196] }, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
   // jemná mapa (island.provR): pásy po polovičných bodoch, plynulejší nábeh farby, každý pás orezaný na svoju provinciu
   const BAND_F = [0.92, 0.8, 0.62, 0.46, 0.32, 0.2, 0.1];
   function provLayersFine() {
@@ -5716,14 +5765,14 @@
         dist[ni] = dv; q.push(ni);
       }
     }
-    const L = { blue: [], red: [] };
+    const L = { blue: [], red: [], purple: [] };
     for (let i = 0; i < n; i++) {
       let x0 = FWd, y0 = FHd, x1 = -1, y1 = -1;
       for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_F.length) { const x = k % FWd, y = (k / FWd) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
       x0 -= x0 % R; y0 -= y0 % R; // začiatok na celom bode
       const w = x1 - x0 + 1 + R, h = y1 - y0 + 1 + R;
-      for (const key of ['blue', 'red']) {
+      for (const key of ['blue', 'red', 'purple']) {
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const x = c.getContext('2d'), id = x.createImageData(w, h), [r, gg, b] = PROV_COL[key];
         for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
@@ -5758,8 +5807,8 @@
         dist[ni] = dv; q.push(ni);
       }
     }
-    const L = { blue: [], red: [] };
-    for (let i = 0; i < n; i++) for (const key of ['blue', 'red']) {
+    const L = { blue: [], red: [], purple: [] };
+    for (let i = 0; i < n; i++) for (const key of ['blue', 'red', 'purple']) {
       const c = mk(), x = c.getContext('2d'), id = x.createImageData(MW, MH), [r, gg, b] = PROV_COL[key];
       for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_A.length) { id.data[k * 4] = r; id.data[k * 4 + 1] = gg; id.data[k * 4 + 2] = b; id.data[k * 4 + 3] = BAND_A[dist[k]] * 255; }
       x.putImageData(id, 0, 0); L[key][i] = c;
@@ -5803,7 +5852,8 @@
   }
   function drawProvince(i, state, time, ctx) {
     const L = provLayers(), c = ctx || g;
-    const own = isOrc() ? L.red : L.blue, foe = isOrc() ? L.blue : L.red; // za orkov je územie hráča oranžové a ľudí modré
+    // za orkov je územie hráča oranžové a ľudí modré; vlastná rasa v moci roja (domovský ostrov ľudí za ľudí) je fialová
+    const own = isOrc() ? L.red : L.blue, fr = curLand().race, foe = fr === myRace() ? L.purple : fr === 'orc' ? L.red : L.blue;
     const put = lay => { if (lay.c) c.drawImage(lay.c, lay.x, lay.y, lay.w, lay.h); else c.drawImage(lay, 0, 0); }; // jemné pásy sú orezané
     if (state === 'horde') { put(foe[i]); return; }
     put(own[i]);
@@ -6049,7 +6099,7 @@
   // (ľudia bledomodrí, orkovia oranžoví); nehýbe sa – bez vĺn, lodí a ohňov. Hráč ju prepína ikonkou vľavo dole ----
   let mapStyle = 'live'; // každá nová aj načítaná hra začína živou mapou; námornícka platí len do ďalšieho načítania
   // rasa, ktorá provinciu drží (nie strana hráča): za orkov je „horda“ protivník, teda ľudia
-  const provRace = i => { const foe = provOwner(i) === 1; return foe !== isOrc() ? 'orc' : 'human'; };
+  const provRace = i => provOwner(i) === 1 ? (curLand().race === 'orc' ? 'orc' : 'human') : myRace();
   // tóny papierovej mapy (od tieňa k svetlu) – všetko sa kreslí po bodoch a ditheruje (Bayer 4×4) do týchto rámp
   const PR = Object.fromEntries(Object.entries({
     paper:  ['#4a3420', '#664a2c', '#84653c', '#a2804e', '#bc9a62', '#d0b276', '#dfc68c', '#ead6a2', '#f3e4b8'],
@@ -6093,7 +6143,7 @@
   function paperBase(ovr) {
     const n = island.nodes.length, races = [], hit = [], slot = ovr == null ? 'paper' : 'paperNext';
     const pa = st.provAnim; // počas prefarbenia ukazuje starý obrázok dobytý región ešte v pôvodnom stave (napadnutý či hordy)
-    for (let i = 0; i < n; i++) { races[i] = i === ovr ? (isOrc() ? 'orc' : 'human') : provRace(i); hit[i] = i !== ovr && (pa && pa.i === i ? pa.from === 'attacked' : provState(i) === 'attacked'); }
+    for (let i = 0; i < n; i++) { races[i] = i === ovr ? myRace() : provRace(i); hit[i] = i !== ovr && (pa && pa.i === i ? pa.from === 'attacked' : provState(i) === 'attacked'); }
     const key = W + ':' + mapOX() + ':' + MW + 'x' + MH + ':' + st.unlocked + ':' + races.map((r, i) => r[0] + (hit[i] ? '!' : '')).join('');
     if (island[slot + 'Key'] === key && island[slot]) return island[slot];
     // jemná grafika: R pixelov na bod (provincie po polovičných bodoch z island.provR), PW × PH = rozmer obrázka
@@ -6333,7 +6383,7 @@
 
   // ---- mapa sveta: námornícka mapa so všetkými územiami (paper.js) – dobyté provincie vo farbe hráča, ostatné vo farbe rasy,
   // ktorá ich drží, plavebné trasy a kompas; po dobytí územia sa ukáže nové územie (st.sail). Je to režim mapy (st.world) ----
-  const landsSeen = () => loadJSON(sk('lands'), ['home']);
+  const landsSeen = () => loadJSON(sk('lands'), [LANDS[0].id]);
   const markLandSeen = id => { const a = landsSeen(); if (!a.includes(id)) { a.push(id); saveJSON(sk('lands'), a); } };
   const worldPct = () => Math.round(Math.min(st.unlocked - 1, MAX_MISSION) / MAX_MISSION * 100);
   const landReached = l => st.unlocked >= l.first && landsSeen().includes(l.id);
@@ -6351,7 +6401,7 @@
   function worldG() {
     if (worldGeom) return worldGeom;
     const spec = worldSpec(), L0 = spec.lands[0];
-    spec.lands[0] = Object.assign({}, L0, { shape: { mask: homeMask(L0) }, maskZone: v => v < HOME_PROVINCES ? 0 : 1 }); // uzly 0–4 = juh (ľudia)
+    spec.lands[0] = Object.assign({}, L0, { shape: { mask: homeMask(L0) }, maskZone: () => 0 }); // celý ostrov ľudí
     return (worldGeom = PAPER.build(Object.assign(spec, { W: WORLD_W + 2 * PPX, H: WORLD_H + 2 * PPY, view: { s: 1, cx: WORLD_W / 2, cy: WORLD_H / 2 } })));
   }
   // poradie misií: skupiny (súš, pásmo krajiny) za sebou, v každej od hradu najbližšieho predošlému (prvý celkovo najnižší)
@@ -6375,7 +6425,7 @@
     const G0 = worldG(), m = new Array(G0.provs.length).fill(0), idx = G0.provs.map((p, i) => Object.assign({ i }, p));
     for (const l of LANDS) {
       const groups = l.groups || [l.wl.map(li => [li, 0]).concat(l.wl.map(li => [li, 1]))];
-      if (l.home) { idx.filter(p => p.land === l.wl[0]).forEach(p => { m[p.i] = isOrc() ? MISSIONS.length - p.maskId : p.maskId + 1; }); continue; } // provincia = uzol mapy ostrova
+      if (l.home) { idx.filter(p => p.land === l.wl[0]).forEach(p => { m[p.i] = l.first + p.maskId; }); continue; } // provincia = uzol mapy ostrova
       snakeOrder(idx, groups, (p, li, zi) => p.land === li && p.zone === zi).forEach((p, k) => { m[p.i] = l.first + k; });
     }
     worldMis = { key, m };
@@ -6653,9 +6703,8 @@
   }
   // plavba k novému územiu: na chvíľu sa ukáže mapa sveta s krúžkom okolo nového územia, potom sa otvorí jeho mapa
   function startSail(to) {
-    const r = SEA_ROUTES.find(q => q[1] === to);
     st.world = true; st.wwave = null; mapCam = mapCamTarget = clampMap(9999);
-    st.sail = { from: r ? r[0] : 'home', to, t: 0 };
+    st.sail = { from: seaFrom(to), to, t: 0 };
     updateMapUi();
     banner('Na more!');
   }
@@ -6865,7 +6914,10 @@
       for (const o of st.camp.parts) if (o.hp > 0 && o.role !== 'trap') objs.push({ y: o.y, f: () => {
         const sp = o.skin.spr(o, time); // tieň je vo vrstve tieňov (drawShadows)
         campWallSlices(g, o, o.bld, o.x - T / 2, o.y, CAMP_PIECES[foeRace()].wall); // napojenie hradby na susednú vežu
-        g.drawImage(bldCanvas(sp, time, o.x * 0.07 + o.y * 0.03), Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h); // vlajky vejú, ohne horia (ako stavby hráča)
+        { // tábor je v moci roja: farba rasy a vlajky fialové; vlajky vejú, ohne horia (ako stavby hráča)
+          const isp = infectBldSpr(sp, foeRace()), cv = bldCanvas(isp, time, o.x * 0.07 + o.y * 0.03);
+          g.drawImage(isp === sp ? infectCanvas(cv, foeRace()) : cv, Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h);
+        }
         if (o.burnT > 0) drawBurning(o, sp, time); else o.fireSpots = null; // horiaca stavba (sud smoly z orkského vrhača)
         if (o.lvl > 1 && !o.skin.lvlArt) pxText(g, String(o.lvl), Math.round(o.x + sp.w / 2) - 4, o.y - 7, '#f8d048'); // úroveň stavby bez vlastného vzhľadu
       } });
@@ -7083,6 +7135,11 @@
   function applyRace() {
     BUILD_RACE = isOrc() ? 'orc' : 'human';
     UNLOCK_RACE = BUILD_RACE;
+    if (LANDS[0].race !== BUILD_RACE) { // vlastné územie rasy ide prvé; mapa sa otvorí na ňom (loadSlot potom vyberie územie podľa postupu)
+      orderLands(BUILD_RACE); worldMis = null; worldGeom = null;
+      for (const k in islandCache) delete islandCache[k];
+      if (island) setLand(LANDS[0].id);
+    }
     document.body.classList.toggle('orcs', isOrc()); // rozhranie v rase hráča (napr. oranžový neón noviniek)
     const U = isOrc() ? ORC_UNITS : HUMAN_UNITS;
     Object.assign(HEROES.king, U.king);
@@ -8079,7 +8136,7 @@
     if (keep && keep.hp > 0 && keep.hp < keep.max * 0.5 && !st.assaultKing) { // srdce pod polovicou: z hradu vyrazí veľkráľ
       st.assaultKing = true;
       const e = spawnEnemy({ type: 'orcKing', hpMul: TIERS[st.tier || 0].hp * 0.75 });
-      e.x = keep.x; e.y = keep.y + 4; e.guard = { x: keep.x, y: keep.y + 14 }; banner((isOrc() ? 'Veliteľ jazdy' : ENEMY.orcKing.name) + ' vyrazil z hradu!');
+      e.x = keep.x; e.y = keep.y + 4; e.guard = { x: keep.x, y: keep.y + 14 }; banner((foeRace() === 'human' ? 'Veliteľ jazdy' : ENEMY.orcKing.name) + ' vyrazil z hradu!');
     }
     if (!C.parts.some(o => o.role === 'keep' && o.hp > 0)) { missionWon(); return; }
     if (!st.soldiers.some(u => !u.dead && !u.helper)) gameOver(); // padol posledný vojak (hrdina sám hrad nedobyje)
@@ -8324,7 +8381,7 @@
     saveStats(); checkAch();
     if (st.unlocked === 1 && !loadJSON(sk('introSeen'), false)) { // úplne nová hra
       saveJSON(sk('introSeen'), true);
-      setTimeout(() => { if (st.phase === 'map') banner(isOrc() ? 'Ľudia napadli územie hordy!' : 'Horda napadla tvoje územie!'); }, 400);
+      setTimeout(() => { if (st.phase === 'map') banner(isOrc() ? 'Roj ovládol orkské kmene!' : 'Roj ovládol ľudí na ostrove!'); }, 400);
     }
   }
 
@@ -8857,7 +8914,7 @@
   // ---- kartičky s novinkami: po rozsvietení ďalšieho hradu, hráč ich odťuká jednu po druhej ----
   function unlockItems(m) {
     const items = []; // stavby a vylepšenia sa odomykajú výskumom – kartičky po misii oznamujú už len nových nepriateľov
-    for (const foe of [].concat(enemyIntro(m) || [])) items.push({ icon: ICONS['e_' + foe.id], name: foe.name, tag: ENEMY[foe.id].giant ? (isOrc() ? 'Pozor – obor ľudí' : 'Pozor – obor hordy') : 'Pozor – nový nepriateľ', desc: foe.desc.charAt(0).toUpperCase() + foe.desc.slice(1) + '.', foe: true });
+    for (const foe of [].concat(enemyIntro(m) || [])) items.push({ icon: ICONS['e_' + foe.id], name: foe.name, tag: ENEMY[foe.id].giant ? (foeRace(m) === 'human' ? 'Pozor – obor ľudí' : 'Pozor – obor hordy') : 'Pozor – nový nepriateľ', desc: foe.desc.charAt(0).toUpperCase() + foe.desc.slice(1) + '.', foe: true });
     return items;
   }
   function showUnlockDeck(m) {

@@ -23,11 +23,11 @@ const CAMP_PIECES = {
     // liahne vypúšťajú druhy hordy z vĺn (unit)
     barracks:  { role: 'spawn', unit: 'orc',               name: 'Orkský barak',        spr: () => OBSPR.barracks || BSPR.orcBarracks },
     range:     { role: 'spawn', unit: 'garcher',           name: 'Goblinská strelnica', spr: () => OBSPR.range || BSPR.goblinRange },
-    stables:   { role: 'spawn', unit: ['wolf', 'bear'], label: 'vlčí a medvedí jazdci', name: 'Vlčia ohrada', spr: () => OBSPR.stables || BSPR.wolfPen },
+    stables:   { role: 'spawn', unit: ['wolf'], label: 'vlčí jazdci', name: 'Vlčia ohrada', spr: () => OBSPR.stables || BSPR.wolfPen },
     armory:    { role: 'spawn', unit: 'brute',             name: 'Jama surovcov',       spr: () => OBSPR.armory || BSPR.brutePit },
     falconry:  { role: 'spawn', unit: 'bat',               name: 'Netopierí brloh',     spr: (o, t) => OBSPR.falconry || BSPR.batCave[Math.floor(t * 4) % 2] },
     chapel:    { role: 'spawn', unit: 'shaman',            name: 'Šamanský stan',       spr: (o, t) => OBSPR.chapel || BSPR.shamanHut[Math.floor(t * 3) % 2] },
-    workshop:  { role: 'spawn', unit: ['goblin', 'sapper'], label: 'gobliny a podkopníci', name: 'Goblinská chatrč', spr: () => OBSPR.workshop || BSPR.orcTent }, // opravárska chatrč z PixelLabu
+    workshop:  { role: 'spawn', unit: ['goblin'], label: 'gobliny', name: 'Goblinská chatrč', spr: () => OBSPR.workshop || BSPR.orcTent }, // opravárska chatrč z PixelLabu
     // veže a vrhač: tábor hordy ich má otočené k hráčovi (veža spredu, trebuchet strieľa nadol)
     tower:     { role: 'tower',   name: 'Orkská veža',     spr: o => (OBSPR.tower && OBSPR.tower[campLvl(o)]) || BSPR.orcTower[campLvl(o)], lvlArt: true },
     mage:      { role: 'tower',   name: 'Ohnivý totem',    spr: o => OBSPR.mage[campLvl(o)], lvlArt: true },

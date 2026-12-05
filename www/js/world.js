@@ -1,7 +1,7 @@
 'use strict';
 // Fortward – svet: domovský ostrov a ďalšie územia, všetko na jednej námorníckej (papierovej) mape sveta.
-// Misie majú jedno spoločné poradie: 1–10 domovský ostrov, 11–15 oblasť orkov (tri ostrovy, sídlo orkov s ich hlavným mestom), 16–23 piesočný ostrov, 24–33 pralesný ostrov
-// (aj s ostrovčekom), 34–41 severná krajina, 42–51 popolavý ostrov, 52–55 ostrov roja – postup (st.unlocked), hviezdy aj obtiažnosť pokračujú.
+// Misie idú v poradí území podľa rasy hráča (orderLands): najprv vlastné územie rasy, potom ostatné 1–7 (ostrov ľudí, oblasť orkov, piesočný,
+// pralesný, severná krajina, popolavý, ostrov roja) – postup (st.unlocked), hviezdy aj obtiažnosť idú v tomto poradí.
 
 const WORLD_W = 190, WORLD_H = 360, WORLD_SEED = 7; // výška mapy sveta (pod popolavým ostrovom a ostrovom roja len pás mora)
 // obrysy území z náčrtov hráča (prevedené do mapy sveta 190 × 400)
@@ -24,15 +24,16 @@ const WSK = (() => {
     long:  [[16.7, 86.3], [34.1, 83.9], [54, 80.3], [66.5, 83.9], [70.2, 95.8], [86.4, 100.6], [100, 106.1], [116.2, 111.3], [138.6, 120.4], [152.3, 125.7], [149.8, 138.8], [133.6, 142.4],
             [123.7, 149.5], [116.2, 161.5], [106.3, 168.6], [96.3, 167.4], [91.3, 156.7], [90.1, 147.1], [81.4, 142.4], [64, 141.2], [55.3, 135.2], [47.8, 119.7], [34.1, 116.1], [18, 112.5], [14.7, 101.8]],
     longS: [[72.7, 158.6, 6.8]],
+    // ostrovček Oblasti orkov nad tromi ostrovmi (misie 6–8, posledná = náčelníkov tábor)
+    isD:   [[89, 178], [100, 175], [110, 179], [113, 186], [107, 192], [95, 194], [87, 189]],
     north: s2([[172, 145], [200, 132], [240, 128], [285, 140], [292, 165], [275, 180], [245, 185], [215, 195], [185, 190], [168, 170]], -25),
     northS: [[276 / 1.826, 210 / 1.826 - 25, 17 / 1.826]],
   };
 })();
 // mapa sveta: súš, provincie a krajina každého územia (rampy farieb rás sú v paper.js)
 function worldSpec() {
-  const homeZones = (x, y, b) => (y - b.y0) / (b.y1 - b.y0) + (fbm(x * 0.05, y * 0.05, 503) - 0.5) * 0.1 > 0.5 ? 0 : 1;
   return { W: WORLD_W, H: WORLD_H, seed: WORLD_SEED, lands: [
-    { shape: { poly: WSK.home }, amp: 4, freq: 0.1, zones: [{ n: 5, race: 'human', biome: 'grass' }, { n: 5, race: 'orc', biome: 'grass' }], zoneAt: homeZones, jitter: 3 },
+    { shape: { poly: WSK.home }, amp: 4, freq: 0.1, zones: [{ n: 10, race: 'human', biome: 'grass' }], jitter: 3 }, // celý ostrov ľudí
     { shape: { poly: WSK.isA }, amp: 3, freq: 0.18, zones: [{ n: 1, race: 'orc', biome: 'dirt' }], jitter: 2 }, // celý ostrov = jedna provincia
     { shape: { poly: WSK.isB }, amp: 3, freq: 0.18, zones: [{ n: 1, race: 'orc', biome: 'dirt' }], jitter: 2 }, // celý ostrov = jedna provincia
     { shape: { poly: WSK.isC }, amp: 3, freq: 0.18, zones: [{ n: 3, race: 'orc', biome: 'dirt' }], jitter: 2 },
@@ -43,6 +44,7 @@ function worldSpec() {
     { shape: { circles: WSK.red }, amp: 2.5, freq: 0.15, zones: [{ n: 4, race: 'swarm', biome: 'hive' }], jitter: 2 },
     { shape: { poly: WSK.dune }, amp: 4, freq: 0.1, zones: [{ n: 8, race: 'desert', biome: 'desert' }], jitter: 3 },
     { shape: { circles: WSK.longS }, amp: 2.5, freq: 0.16, zones: [{ n: 1, race: 'elf', biome: 'jungle' }], jitter: 2 },
+    { shape: { poly: WSK.isD }, amp: 3, freq: 0.18, zones: [{ n: 3, race: 'orc', biome: 'dirt' }], jitter: 2 },
   ] };
 }
 
@@ -51,33 +53,51 @@ function worldSpec() {
 // hradu k najbližšiemu ďalšiemu), reward = trvalá odmena za dobytie celého územia,
 // terrain = zem, cesta, dekorácie a počasie bojísk územia (prebijú tému misie; more, rieky a mlyn témy ostanú; keep = témy, ktorým ostanú vlastné dekorácie)
 const LANDS = [
-  { id: 'home',  name: 'Domovský ostrov', first: 1, count: 10, home: true, wl: [0] },
-  { id: 'isles', name: 'Oblasť orkov', first: 11, count: 5, wl: [1, 2, 3], view: { s: 3.3 }, groups: [[[1, 0], [2, 0], [3, 0]]],
+  { id: 'home',  name: 'Ostrov ľudí', race: 'human', first: 1, count: 10, home: true, wl: [0] }, // home = vlastná ručne robená mapa ostrova (10 provincií ľudí)
+  { id: 'isles', name: 'Oblasť orkov', race: 'orc', first: 11, count: 8, wl: [1, 2, 3, 11], view: { s: 3.3 }, groups: [[[1, 0], [2, 0], [3, 0]], [[11, 0]]],
     terrain: { ground: 'darkLit', road: 'ashroad', deco: 'orc' } }, // hlina ako pri pevnosti orkov
-  { id: 'dune',  name: 'Piesočný ostrov', first: 16, count: 8, wl: [9], view: { s: 3.4 }, groups: [[[9, 0]]],
+  { id: 'dune',  name: 'Piesočný ostrov', race: 'desert', first: 16, count: 8, wl: [9], view: { s: 3.4 }, groups: [[[9, 0]]],
     terrain: { ground: 'desert', road: 'sandroad', deco: 'desert', keep: ['ruins'] } },
-  { id: 'long',  name: 'Pralesný ostrov', first: 24, count: 10, wl: [4, 10], view: { s: 2.5, w: 380 }, lblDx: -40, groups: [[[4, 0], [10, 0]]],
+  { id: 'long',  name: 'Pralesný ostrov', race: 'elf', first: 24, count: 10, wl: [4, 10], view: { s: 2.5, w: 380 }, lblDx: -40, groups: [[[4, 0], [10, 0]]],
     terrain: { ground: 'jungle', road: 'dirt', deco: 'jungle', keep: ['swamp', 'ruins'] },
     reward: { id: 'walls', txt: 'hradby o 10 % lacnejšie' } },
-  { id: 'north', name: 'Severná krajina', first: 34, count: 8, wl: [5, 6], view: { s: 4, w: 300 }, groups: [[[5, 0]], [[6, 0]]],
+  { id: 'north', name: 'Severná krajina', race: 'nordic', first: 34, count: 8, wl: [5, 6], view: { s: 4, w: 300 }, groups: [[[5, 0]], [[6, 0]]],
     terrain: { ground: 'snow', road: 'snowroad', deco: 'snowy', anim: 'snow' },
     reward: { id: 'point', txt: '+1 voľný bod každému hrdinovi' } },
-  { id: 'ash',   name: 'Popolavý ostrov', first: 42, count: 10, wl: [7], view: { s: 3, w: 380 }, groups: [[[7, 0]]],
+  { id: 'ash',   name: 'Popolavý ostrov', race: 'undead', first: 42, count: 10, wl: [7], view: { s: 3, w: 380 }, groups: [[[7, 0]]],
     terrain: { ground: 'ash', road: 'ashroad', deco: 'graves', anim: 'fog', keep: ['ash', 'swamp', 'ruins'] } },
   // ostrov roja má vlastnú (schválenú) mapu: väčšie kopce, než by dal výrez mapy sveta
-  { id: 'swarm', name: 'Ostrov roja', first: 52, count: 4, wl: [8], terrain: { ground: 'hive', road: 'hiveroad', deco: 'hive', anim: 'spores' }, own: { seed: 41, circles: WSK.redRaw.map(([x, y, r]) => [-886 + x * 3.6, -1342 + y * 3.6, r * 3.6]), amp: 6 } },
+  { id: 'swarm', name: 'Ostrov roja', race: 'swarm', first: 52, count: 4, wl: [8], terrain: { ground: 'hive', road: 'hiveroad', deco: 'hive', anim: 'spores' }, own: { seed: 41, circles: WSK.redRaw.map(([x, y, r]) => [-886 + x * 3.6, -1342 + y * 3.6, r * 3.6]), amp: 6 } },
 ];
-const MAX_MISSION = LANDS[LANDS.length - 1].first + LANDS[LANDS.length - 1].count - 1; // posledná misia sveta
-// plavebné trasy (poradie území)
-const SEA_ROUTES = [['home', 'isles'], ['isles', 'dune'], ['dune', 'long'], ['long', 'north'], ['north', 'ash'], ['ash', 'swarm']];
+const MAX_MISSION = LANDS.reduce((a, l) => a + l.count, 0); // posledná misia sveta (počet misií nezávisí od poradia)
+// poradie území podľa rasy hráča: najprv vlastné územie rasy, potom ostatné v základnom poradí (1 ľudia, 2 orkovia, 3 piesok,
+// 4 prales, 5 sever, 6 popol, 7 roj); čísla misií (first) sa prepočítajú – postup, hviezdy aj obtiažnosť idú v poradí hrania
+const LANDS_BASE = LANDS.slice();
+function orderLands(race) {
+  const own = LANDS_BASE.find(l => l.race === race);
+  LANDS.length = 0;
+  LANDS.push(...(own ? [own] : []), ...LANDS_BASE.filter(l => l !== own));
+  let f = 1;
+  for (const l of LANDS) { l.first = f; f += l.count; }
+}
+orderLands('human');
+// plavebná trasa: loď pláva z predchádzajúceho územia v poradí rasy
+const seaFrom = to => { const i = LANDS.findIndex(l => l.id === to); return i > 0 ? LANDS[i - 1].id : LANDS[0].id; };
 
 // misie mimo domovského ostrova: theme = krajina bojiska (index do THEMES v scene.js), castle = rozloženie tábora z editora hradov
 // (zatiaľ požičané z misií domovského ostrova), giants = obri v poslednej vlne, posledná misia územia = útok na hrad
-const WORLD_MISSIONS = (() => {
+const WORLD_MISSIONS = (() => { // misie území mimo ostrova ľudí podľa id územia (index = poradie misie v území)
   const L = [
-    // Oblasť orkov: misia 2 je hlavné mesto orkov (náčelníkov tábor)
-    { names: ['Kostený breh', 'Náčelníkov tábor', 'Bahenný brod', 'Vlčia skala', 'Krvavá aréna'], themes: [0, 4, 2, 6], last: 9,
-      desc: ['Orkovia sa vylodili na pobreží posiatom kosťami. Zhoď ich späť do mora.', 'Hlavné mesto orkov a sídlo ich náčelníka. Ubráň sa najväčšej horde súostrovia.', 'Cez bahnitý brod sa valia vlčí jazdci. Zastav ich skôr, než ich príde viac.', 'Strážne veže orkov na skalách vidia celé súostrovie. Musia padnúť.', 'Rozhodujúci útok na krvavú arénu. Postav vojsko zo zlatiek v truhlici.'] },
+    // Oblasť orkov: tri ostrovy a ostrovček, posledná misia = náčelníkov tábor (hlavné mesto orkov); desc = pohľad orkov, fdesc = pohľad útočníka
+    { names: ['Kostený breh', 'Bahenný brod', 'Vlčia skala', 'Bubnová skala', 'Krvavá aréna', 'Čierna zátoka', 'Hadí ostrovček', 'Náčelníkov tábor'], themes: [0, 4, 2, 6, 0, 2, 6], last: 9,
+      desc: ['Roj zotročil orkské kmene. Nakazení bojovníci sa valia na pobrežie posiate kosťami – ubráň sa.', 'Cez bahnitý brod sa valia nakazení vlčí jazdci. Zastav ich skôr, než ich príde viac.',
+        'Nakazení goblini lezú na Vlčiu skalu. Udrž ju.', 'Bubny nakazených kmeňov dunia celú noc. Postav palisádu včas.', 'V krvavej aréne sa zhromažďujú nakazení vojvodcovia. Neustúp.',
+        'V Čiernej zátoke stojí tábor nakazených orkov. Zrovnaj ho so zemou.', 'Na Hadom ostrovčeku sa opevnili šamani roja. Vypáľ ich tábor.',
+        'Kryštál roja zotročil náčelníka. Dobi jeho tábor a oslobodíš kmene. Postav vojsko zo zlatiek v truhlici.'],
+      fdesc: ['Orkovia v moci roja strážia pobrežie posiate kosťami. Zhoď ich do mora.', 'Cez bahnitý brod sa valia vlčí jazdci. Zastav ich skôr, než ich príde viac.',
+        'Strážne veže orkov na Vlčej skale vidia celé súostrovie. Musia padnúť.', 'Bubny orkov dunia z tábora na skale. Umlč ich.', 'V krvavej aréne sa zhromažďujú vojvodcovia orkov.',
+        'V Čiernej zátoke kotvia lode orkov. Vypáľ ich tábor.', 'Na Hadom ostrovčeku sa opevnili šamani roja. Zbúraj ich tábor.',
+        'Hlavné mesto orkov ovláda kryštál roja. Rozhodujúci útok – postav vojsko zo zlatiek v truhlici.'] },
     { names: ['Horúci breh', 'Zlatý piesok', 'Studňa nomádov', 'Kamenná oáza', 'Šakalí kaňon', 'Soľné jazero', 'Sultánova cesta', 'Palác v piesku'],
       themes: [12, 12, 4, 12, 7, 12, 12], last: 12,
       desc: ['Piesočný ostrov strážia púštni bojovníci. Ubráň sa v horúcich dunách.', 'Rozhodujúci útok na palác v piesku. Postav vojsko zo zlatiek v truhlici.'] },
@@ -92,19 +112,19 @@ const WORLD_MISSIONS = (() => {
     { names: ['Breh roja', 'Úľové pole', 'Hniezdisko', 'Srdce roja'], themes: [15, 15, 15], last: 15,
       desc: ['Roj sa valí z úľov v nekonečných vlnách. Posledný boj sveta.', 'Finále: útok na srdce roja. Postav vojsko zo zlatiek v truhlici.'] },
   ];
-  const out = [];
-  for (const d of L) d.names.forEach((name, i) => {
+  const out = {};
+  L.forEach((d, li) => { const arr = out[['isles', 'dune', 'long', 'north', 'ash', 'swarm'][li]] = []; d.names.forEach((name, i) => {
     const last = i === d.names.length - 1;
     const desc = d.desc.length === d.names.length ? d.desc[i] : last ? d.desc[d.desc.length - 1] : d.split && i >= d.split ? d.desc[1] : d.desc[0];
-    out.push(last ? { name, desc, theme: d.last, castle: 10, assault: true }
-      : Object.assign({ name, desc, theme: d.themes[i % d.themes.length], castle: 6 + (i % 4) }, i % 3 === 2 ? { giants: { 10: [i % 2 ? 'mammoth' : 'giantRam'] } } : {}));
-  });
+    const f = d.fdesc ? { fdesc: d.fdesc[i] } : {};
+    arr.push(last ? Object.assign({ name, desc, theme: d.last, castle: 10, assault: true }, f)
+      : Object.assign({ name, desc, theme: d.themes[i % d.themes.length], castle: 6 + (i % 4) }, f, i % 3 === 2 ? { giants: { 10: [i % 2 ? 'mammoth' : 'giantRam'] } } : {}));
+  }); });
   return out;
 })();
 
 // domovský ostrov: posledná misia je útok na hrad
 MISSIONS[MISSIONS.length - 1].assault = true;
-ORC_MISSIONS[ORC_MISSIONS.length - 1].assault = true;
 
 const landById = id => LANDS.find(l => l.id === id);
 const landOfMission = m => LANDS.find(l => m >= l.first && m < l.first + l.count) || LANDS[LANDS.length - 1];

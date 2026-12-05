@@ -3,32 +3,19 @@
 
 const MISSION_WAVES = 10;
 const HOME_PROVINCES = 5; // provincie 1–5 (juh) patria ľuďom, 6–10 (sever) horde
+// ostrov ľudí: misie 1–5 bránia južné provincie pred nakazenými ľuďmi, 6–10 dobývajú tábory roja, 10 = kráľovský hrad (útok);
+// desc = pohľad ľudí (vlastný ostrov), fdesc = pohľad cudzej rasy, ktorá ostrov dobýva (napr. orkovia)
 const MISSIONS = [
-  { name: 'Rybárska osada',  desc: 'Prvé hordy goblinov sa vylodili na pobreží. Ubráň osadu.' },
-  { name: 'Mlynský potok',   desc: 'Orkovia pália mlyny pri potoku. Nedovoľ im prejsť.' },
-  { name: 'Brezový háj',     desc: 'V lese sa skrývajú rýchli goblini. Postav hradby včas.' },
-  { name: 'Kamenný brod',    desc: 'Cez brod sa valia prví surovci. Budeš potrebovať silnú obranu.' },
-  { name: 'Strážny vrch',    desc: 'Udrž vrch, z ktorého vidno celý ostrov.' },
-  { name: 'Riečne lúky',     desc: 'Cez lúky pri rieke sa hordy valia vo veľkých skupinách.' },
-  { name: 'Vlčí priesmyk',   desc: 'Úzky priesmyk je ideálne miesto na hradby a pasce.' },
-  { name: 'Staré ruiny',     desc: 'V ruinách sa zhromažďujú vojvodcovia orkov.' },
-  { name: 'Skalnaté svahy',  desc: 'Posledná obrana pred pevnosťou orkov.' },
-  { name: 'Pevnosť orkov',   desc: 'Rozhodujúca bitka o ostrov. Porazíš vojvodcov?' },
-];
-
-// kampaň za orkov ide po mape opačne: orkská misia 1 je pevnosť orkov hore (uzol 10), misia 10 rybárska osada dole;
-// misie 1–5 bránia vlastné provincie, 6–10 útočia na tábory ľudí
-const ORC_MISSIONS = [
-  { name: 'Pevnosť orkov',   desc: 'Ľudia sa vylodili pod hradbami pevnosti. Ukáž im silu hordy.' },
-  { name: 'Skalnaté svahy',  desc: 'Rytieri šplhajú po skalách. Zhoď ich zo svahov.' },
-  { name: 'Staré ruiny',     desc: 'V ruinách sa skrývajú lukostrelci ľudí. Vyžeň ich.' },
-  { name: 'Vlčí priesmyk',   desc: 'Jazda ľudí chce prejsť priesmykom. Zavri ho.' },
-  { name: 'Riečne lúky',     desc: 'Posledná obrana orkského územia. Za riekou začína juh.' },
-  { name: 'Strážny vrch',    desc: 'Ľudia si na vrchu postavili tábor. Zrovnaj ho so zemou.' },
-  { name: 'Kamenný brod',    desc: 'Pri brode stojí ľudská strážnica. Prebrodí sa horda?' },
-  { name: 'Brezový háj',     desc: 'V háji sa opevnili kopijníci. Vypáľ ich tábor.' },
-  { name: 'Mlynský potok',   desc: 'Mlyny živia ľudské vojsko. Bez nich padnú.' },
-  { name: 'Rybárska osada',  desc: 'Posledné útočisko ľudí na ostrove. Dobi ho.' },
+  { name: 'Rybárska osada',  desc: 'Roj zotročil ľudí na severe ostrova. Nakazení vojaci sa valia na pobrežie – ubráň osadu.', fdesc: 'Nakazení vojaci ľudí strážia pobrežie. Prelom ich obranu.' },
+  { name: 'Mlynský potok',   desc: 'Nakazení vojaci pália mlyny pri potoku. Nedovoľ im prejsť.', fdesc: 'Mlyny živia nakazené vojsko ľudí. Bez nich padnú.' },
+  { name: 'Brezový háj',     desc: 'V háji sa skrývajú nakazení lukostrelci. Postav hradby včas.', fdesc: 'V brezovom háji sa opevnili nakazení lukostrelci. Vyžeň ich.' },
+  { name: 'Kamenný brod',    desc: 'Cez brod sa valí ťažká jazda v moci roja. Budeš potrebovať silnú obranu.', fdesc: 'Pri brode stojí strážnica nakazených ľudí. Prebrodí sa horda?' },
+  { name: 'Strážny vrch',    desc: 'Udrž vrch, z ktorého vidno celý ostrov.', fdesc: 'Nakazení ľudia si na vrchu postavili tábor. Zrovnaj ho so zemou.' },
+  { name: 'Riečne lúky',     desc: 'Za riekou začína územie v moci roja. Zbúraj tábor nakazených.', fdesc: 'Na lúkach pri rieke táboria nakazení kopijníci. Vypáľ ich tábor.' },
+  { name: 'Vlčí priesmyk',   desc: 'Nakazení strážia úzky priesmyk. Prerazíš ich tábor?' },
+  { name: 'Staré ruiny',     desc: 'V ruinách sa zhromažďujú nakazení velitelia.' },
+  { name: 'Skalnaté svahy',  desc: 'Posledná obrana pred kráľovským hradom.' },
+  { name: 'Kráľovský hrad',  desc: 'V hrade vládne kryštál roja. Dobi ho a oslobodíš ostrov ľudí.', fdesc: 'Hlavné mesto ľudí ovláda kryštál roja. Dobi kráľovský hrad.' },
 ];
 
 // rozloženie bodov (0..1), had zdola nahor
@@ -380,11 +367,33 @@ const ENEMY_INTRO = {
   4: { id: 'bat', name: 'Netopiere', desc: 'preletia ponad hradby priamo k radnici' },
   5: { id: 'ram', name: 'Beranidlo', desc: 'rozbíja hradby a rytierov ignoruje' },
   6: { id: 'shaman', name: 'Šaman', desc: 'lieči ostatných – zabi ho ako prvého' },
-  7: [{ id: 'bear', name: 'Medvedí jazdec', desc: 'nápor zrazí rytiera aj jazdca – zastavia ho len kopijníci' },
-      { id: 'giantRam', name: 'Obrí baran', desc: 'obor v hrubom pancieri ide rovno na hradby a radnicu – veže a jednotky ho len škrabnú, obliehacie stroje ho rozbijú' }],
-  8: [{ id: 'sapper', name: 'Podkopník', desc: 'beží k hradbám a vyhodí ich do vzduchu – zastreľ ho skôr' },
-      { id: 'mammoth', name: 'Vojnový mamut', desc: 'obor v hrubom pancieri – goblini z vežičky strieľajú za chôdze a mamut pošliape vojakov; proti nemu pošli obliehacie stroje' }],
+  // medvedí jazdec a podkopník zrušení (stará hrubá kresba)
+  7: { id: 'giantRam', name: 'Obrí baran', desc: 'obor v hrubom pancieri ide rovno na hradby a radnicu – veže a jednotky ho len škrabnú, obliehacie stroje ho rozbijú' },
+  8: [{ id: 'mammoth', name: 'Vojnový mamut', desc: 'obor v hrubom pancieri – goblini z vežičky strieľajú za chôdze a mamut pošliape vojakov; proti nemu pošli obliehacie stroje' }],
   9: { id: 'wolf', name: 'Vlčí jazdci', desc: 'prebehnú cez rytierov a idú po lukostrelcoch – zastavia ich kopijníci' },
+  10: { id: 'orcKing', name: 'Orkský veľkráľ', desc: 'vyjde z tábora v poslednej vlne – dupnutím omračuje a privoláva goblinov' },
+};
+// nakazení ľudia proti hráčovi za ľudí (ostrov ľudí): tie isté druhy nepriateľov vo vzhľade ľudských jednotiek
+const HUMAN_FOE_INTRO = {
+  3: { id: 'garcher', name: 'Lukostrelci', desc: 'strieľajú na budovy z diaľky' },
+  4: { id: 'bat', name: 'Sokoly', desc: 'preletia ponad hradby priamo k radnici' },
+  5: { id: 'ram', name: 'Baranidlo', desc: 'rozbíja hradby a rytierov ignoruje' },
+  6: { id: 'shaman', name: 'Mních', desc: 'lieči ostatných – zabi ho ako prvého' },
+  7: [{ id: 'bear', name: 'Ťažká jazda', desc: 'nápor zrazí rytiera aj jazdca – zastavia ju len kopijníci' },
+      { id: 'giantRam', name: 'Veľké baranidlo', desc: 'obor v hrubom pancieri ide rovno na hradby a radnicu – veže a jednotky ho len škrabnú, obliehacie stroje ho rozbijú' }],
+  8: { id: 'mammoth', name: 'Obliehacia veža', desc: 'obor v hrubom pancieri – lukostrelci z cimburia strieľajú za jazdy a veža prevalcuje vojakov; proti nej pošli obliehacie stroje' },
+  9: { id: 'wolf', name: 'Jazdci', desc: 'prebehnú cez rytierov a idú po lukostrelcoch – zastavia ich kopijníci' },
+  10: { id: 'orcKing', name: 'Veliteľ jazdy', desc: 'vyjde z tábora v poslednej vlne – dupnutím koňa omračuje a privoláva rytierov' },
+};
+// nakazení orkovia proti hráčovi za orkov (Oblasť orkov)
+const ORC_FOE_INTRO = {
+  3: { id: 'garcher', name: 'Goblin-lukostrelec', desc: 'strieľa na budovy z diaľky' },
+  4: { id: 'bat', name: 'Netopiere', desc: 'preletia ponad palisádu priamo k pevnosti' },
+  5: { id: 'ram', name: 'Beranidlo', desc: 'rozbíja palisádu a orkov ignoruje' },
+  6: { id: 'shaman', name: 'Šaman', desc: 'lieči ostatných – zabi ho ako prvého' },
+  7: { id: 'giantRam', name: 'Obrí baran', desc: 'obor v hrubom pancieri ide rovno na palisádu a pevnosť – veže a jednotky ho len škrabnú, obliehacie stroje ho rozbijú' },
+  8: [{ id: 'mammoth', name: 'Vojnový mamut', desc: 'obor v hrubom pancieri – goblini z vežičky strieľajú za chôdze a mamut pošliape vojakov; proti nemu pošli obliehacie stroje' }],
+  9: { id: 'wolf', name: 'Vlčí jazdci', desc: 'prebehnú cez orkov a idú po goblinoch s lukmi – zastavia ich surovci' },
   10: { id: 'orcKing', name: 'Orkský veľkráľ', desc: 'vyjde z tábora v poslednej vlne – dupnutím omračuje a privoláva goblinov' },
 };
 // za orkov útočia ľudia: tie isté druhy nepriateľov (rovnaká mechanika) vo vzhľade ľudských jednotiek
