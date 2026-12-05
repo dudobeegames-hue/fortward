@@ -775,12 +775,15 @@
   const FOE_SPR = { goblin: 'soldier', orc: 'spear', brute: 'soldierG', warlord: 'paladin', orcKing: 'riderG', garcher: 'footArcher', bat: 'falcon',
     shaman: 'monk', wolf: 'rider', bear: 'rider', sapper: 'craft', ram: 'siegeRam', giantRam: 'siegeRam', mammoth: 'siegeTower' };
   const HORDE_SPR = { goblin: 'gobknife', warlord: 'chief', orcKing: 'bearlord' }; // za ľudí: goblin s nožíkom, vojvodca = náčelník, veľkráľ = medvedí vojvoda (jemná kresba z PixelLabu)
-  const foeSpr = k => (foeRace() === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
+  // piesočný ostrov: vlastní nakazení piesoční ľudia (zatiaľ dve jednotky z PixelLabu), ostatné druhy ešte orkovia
+  const DESERT_SPR = { goblin: 'dualblade', orc: 'desertwar' }, DESERT_KIN = { dualblade: 1, desertwar: 1 };
+  const foeSpr = k => (st.mission && landOfMission(st.mission).race === 'desert' && DESERT_SPR[k]) || (foeRace() === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
   // nové druhy nepriateľov podľa čísla misie; veľkráľ (kľúč 10) prichádza v hlavnom meste vlastného územia (jeho posledná misia)
   const enemyIntro = m => {
     const D = foeRace(m) === 'human' ? (isOrc() ? ORC_ENEMY_INTRO : HUMAN_FOE_INTRO) : (isOrc() ? ORC_FOE_INTRO : ENEMY_INTRO), cap = landLast(LANDS[0]);
     let v = m === 10 && cap !== 10 ? null : D[m];
     if (m === cap && cap !== 10) v = [].concat(v || [], D[10]);
+    if (INSECT_INTRO[m]) v = [INSECT_INTRO[m]].concat(v || []); // hmyz roja na vlastnom ostrove od začiatku
     return v;
   };
   const bossName = d => d.guardian || d.colossus ? d.title : foeRace() === 'human' ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
@@ -1490,6 +1493,17 @@
   const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
 
   // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %), od 6. matka kukiel (od 12. dve), od 7. kyselinové bomby (do 12 %)
+  // podiel hmyzu v misiách: 15 % v 1. misii, každou misiou o 2 % viac (najviac 35 %), na ostrove roja takmer všetko
+  const insectShare = m => landOfMission(m).race === 'swarm' ? 0.8 : Math.min(0.35, 0.15 + 0.02 * (m - 1));
+  // predstavenie hmyzu v misii, v ktorej sa jeho druh objaví prvý raz (swarmType s úrovňou min(vlna, misia))
+  const INSECT_INTRO = {
+    1: { id: 'drone', name: 'Trubce roja', desc: 'rýchly hmyz v kŕdľoch – ide prednostne po tvojich vojakoch' },
+    2: { id: 'spitter', name: 'Pľuvače', desc: 'z diaľky pľujú kyselinu' },
+    3: { id: 'swarm', name: 'Roj múch', desc: 'kŕdeľ letí ponad hradby, jednotlivé strely sa často minú' },
+    4: { id: 'shieldb', name: 'Štítonoš roja', desc: 'štít spredu zachytí strely – udri z boku alebo zblízka' },
+    5: { id: 'burrow', name: 'Vrtáre', desc: 'pred hradbami sa zavŕtajú a vyhrabú sa pri veži či radnici' },
+    7: { id: 'acidbomb', name: 'Kyselinové bomby', desc: 'dobehnú k stavbe alebo vojakovi a prasknú' },
+  };
   function swarmType(w) {
     const r = Math.random(), pS = w >= 4 ? Math.min(0.2, 0.06 + (w - 4) * 0.015) : 0, pP = w >= 2 ? Math.min(0.35, 0.12 + w * 0.02) : 0, pF = w >= 3 ? Math.min(0.15, 0.06 + (w - 3) * 0.01) : 0, pB = w >= 5 ? Math.min(0.12, 0.05 + (w - 5) * 0.01) : 0, pA = w >= 7 ? Math.min(0.12, 0.05 + (w - 7) * 0.01) : 0;
     return r < pS ? 'shieldb' : r < pS + pP ? 'spitter' : r < pS + pP + pF ? 'swarm' : r < pS + pP + pF + pB ? 'burrow' : r < pS + pP + pF + pB + pA ? 'acidbomb' : 'drone';
@@ -1520,6 +1534,8 @@
       else if (r2 < pSh + pRam) type = 'ram';
       else if (r2 < pSh + pRam + pBat) type = 'bat';
       else if (r2 < pSh + pRam + pBat + pArc) type = 'garcher';
+      // roj ovládol ostrovy: popri nakazených prichádza aj hmyz (od 1. misie, s misiami ho pribúda; nové druhy hmyzu podľa misie a vlny)
+      if (!st.endless && Math.random() < insectShare(m)) type = swarmType(Math.min(w, m));
       q.push({ type: st.endless ? swarmType(w) : type, gap: gap * (0.6 + Math.random() * 0.8), hpMul }); // nekonečná obrana: len jednotky roja (hmyz)
     }
     if (st.endless && w >= 6) for (let k = 0; k < (w >= 12 ? 2 : 1); k++) q.splice(Math.floor(q.length * (0.25 + k * 0.3)), 0, { type: 'brood', gap: 1.5, hpMul }); // matka kukiel ide v prvej tretine hordy
@@ -4183,7 +4199,7 @@
   let enemyN = 0; // poradové číslo nepriateľa (stále poradie pri rovnakej hĺbke)
   // nepriatelia z rás sú ovládnutí rojom: nakazená sada (fialová, oči, kryštály); hmyz roja je roj sám
   const SWARM_KIN = { guardian: 1, acidbomb: 1, colossus: 1, brood: 1, egg: 1, burrow: 1, fly: 1, shieldb: 1, spitter: 1, drone: 1 }; // sprity hmyzu (d.spr)
-  const foeSet8 = e => { const s = SPR[foeSpr(e.d.spr) + '8']; return s && !SWARM_KIN[e.d.spr] ? infectSet(s, foeRace()) : s; };
+  const foeSet8 = e => { const k = foeSpr(e.d.spr), s = SPR[k + '8']; return s && !SWARM_KIN[e.d.spr] ? infectSet(s, DESERT_KIN[k] ? 'desert' : foeRace()) : s; };
   // svit očí a kryštálov nakazenej snímky: pomalý pulz, raz za čas záblesk
   function drawInfGlow(fr, x, y, time, ph) {
     if (!fr.glow) return;
@@ -7274,8 +7290,8 @@
     ICONS.paving = spriteURL({ c: paveAt(0, 0), w: T, h: T }, 3); // kamenná dlažba či orkské dosky
     ICONS.hedge = sprIcon(BSPR.hedge); ICONS.mud = spriteURL(BSPR.mud, 3);
     // ikony nepriateľov (novinky na mape, úspechy): za orkov ľudské jednotky
-    for (const k of ['orc', 'garcher', 'bat', 'ram', 'shaman', 'sapper', 'orcKing', 'bear', 'wolf', 'giantRam', 'mammoth']) {
-      const f = foeSpr(k), big = k === 'orcKing' || ENEMY[k].giant;
+    for (const k of ['orc', 'garcher', 'bat', 'ram', 'shaman', 'sapper', 'orcKing', 'bear', 'wolf', 'giantRam', 'mammoth', 'drone', 'spitter', 'swarm', 'shieldb', 'burrow', 'acidbomb']) {
+      const f = ENEMY[k].swarm || ['drone', 'spitter', 'shieldb', 'burrow', 'acidbomb'].includes(k) ? ENEMY[k].spr : foeSpr(k), big = k === 'orcKing' || ENEMY[k].giant;
       // tá istá kresba ako na bojisku: sada v 8 smeroch (pohľad zo juhovýchodu), stará kresba len ak sada nie je
       const s8 = SPR[f + '8'], fr = s8 && s8[ENEMY[k].fly ? 2 : 1] && s8[ENEMY[k].fly ? 2 : 1].idle; // letec (sokol) spredu, inak je z boku len čiarka
       ICONS['e_' + k] = f === 'bat' && SPR.bat8 ? unitIcon('bat')
