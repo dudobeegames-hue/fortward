@@ -8652,7 +8652,7 @@
     $('perks').hidden = t !== 'hall'; $('heroes').hidden = t !== 'heroes'; $('trophies').hidden = t !== 'trophies'; $('shop').hidden = t !== 'shop';
     if (t === 'shop') renderShop();
     if (t === 'hall') renderPerks();
-    if (t === 'heroes') renderHeroes();
+    if (t === 'heroes') { renderHeroes(); const cur = document.querySelector('#heroList .hero.cur'); if (cur) { const hd = document.querySelector('#heroes .perkHead'); $('heroes').scrollTop = Math.max(0, cur.offsetTop - (hd ? hd.offsetHeight : 54) - 30); } } // otvorí sa pri nasadenom hrdinovi
     if (t === 'trophies') {
       checkAch(); renderTrophies();
       achSeen = Math.max(achSeen, ...ACH.map(a => ach[a.id] || 0)); saveJSON(sk('achSeen'), achSeen); // po prezretí odznak zmizne
