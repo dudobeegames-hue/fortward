@@ -914,9 +914,9 @@
   .hItem .pic img { max-width: 34px; max-height: 34px; }
   .hItem .hv { font-size: 11px; font-weight: 700; color: #ccd8e7; text-shadow: 1px 1px 0 var(--ink); text-align: center; line-height: 1.15; }
   .hItem .hv em { font-style: normal; color: var(--gold); }
-  .hItem .apips { display: flex; gap: 2px; margin-top: auto; }
-  .hItem .apips i { width: 7px; height: 5px; border-radius: 1px; background: #1a2230; border: 1px solid var(--ink); }
-  .hItem .apips i.on { background: #7ee05e; }
+  .hItem .apips { display: flex; gap: 2px; margin-top: auto; width: 100%; padding: 0 6px; box-sizing: border-box; }
+  .hItem .apips i { flex: 1 1 0; min-width: 0; max-width: 10px; height: 6px; border-radius: 1px; background: #52647c; border: 1px solid #0a0e14; box-shadow: inset 0 1px 0 #7088a4; } /* prázdne dieliky zreteľné aj na tmavom okne */
+  .hItem .apips i.on { background: #7ee05e; box-shadow: inset 0 1px 0 #c4f8a8; }
   .hItem .buyBtn { height: 28px; font-size: 13px; }
   .hItem .buyBtn.why { font-size: 11px; letter-spacing: -.2px; padding: 0 4px; } /* dôvod namiesto ceny */
   .hItem .buyBtn.off { background: linear-gradient(#56606e, #3e4652); box-shadow: inset 0 -3px 0 #262c34, 0 3px 6px rgba(0,0,0,.45); color: #c8d0da; text-shadow: 1px 1px 0 #1a1e24; }
@@ -962,7 +962,7 @@
   .attrCard .upA { position: absolute; top: 4px; right: 4px; width: 33px; height: 33px; image-rendering: pixelated; animation: upBob 1s ease-in-out infinite; }
   @keyframes upBob { 50% { transform: translateY(-2px); } }
   .attrCard .apips { display: flex; gap: 2px; margin-top: 2px; }
-  .attrCard .apips i { width: 9px; height: 5px; border-radius: 1px; background: #293544; border: 1px solid var(--ink); }
+  .attrCard .apips i { width: 9px; height: 6px; border-radius: 1px; background: #52647c; border: 1px solid #0a0e14; box-shadow: inset 0 1px 0 #7088a4; }
   .attrCard .apips i.on { background: #7ee05e; }
   .hSkills { display: flex; flex-direction: column; gap: 6px; }
   .hSkill { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 10px; border: 2px solid var(--ink); background: rgba(0,0,0,.28); text-align: left; }

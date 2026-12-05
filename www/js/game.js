@@ -816,9 +816,11 @@
       for (let y = tileY(r) - 3; y < tileY(r) + T + 3; y++) for (let x = tileX(c) - 3; x < tileX(c) + T + 3; x++) if (x >= 0 && y >= 0 && x < W && y < FH && w[y * W + x]) return true;
       return false;
     };
+    // more na okraji: ruda len poriadne na pevnine (aspoň 14 bodov za pieskom pobrežia)
+    const sea = (c, r) => { const sx = scene && scene.seaX; if (!sx) return false; for (let y = tileY(r) - 4; y <= tileY(r) + T + 4; y += 2) if (tileX(c) < sx(y) + 14) return true; return false; };
     const road = (c, r) => scene && scene.roadD && [[4, 4], [12, 4], [8, 8], [4, 12], [12, 12]].some(([dx, dy]) => scene.roadD(tileX(c) + dx, tileY(r) + dy) < 3);
     const cand = [];
-    for (let r = Math.max(0, G.rows - ORE_ROWS); r < G.rows; r++) for (let c = 0; c < G.cols; c++) if (!inMaxZone(c, r) && !hallTile(c, r) && !wet(c, r) && !road(c, r)) cand.push(c + ',' + r);
+    for (let r = Math.max(0, G.rows - ORE_ROWS); r < G.rows; r++) for (let c = 0; c < G.cols; c++) if (!inMaxZone(c, r) && !hallTile(c, r) && !wet(c, r) && !sea(c, r) && !road(c, r)) cand.push(c + ',' + r);
     st.ore = new Set();
     while (st.ore.size < ORE_N && cand.length) st.ore.add(cand.splice(Math.floor(rnd() * cand.length), 1)[0]);
   }
@@ -1681,7 +1683,7 @@
     $('hud-boss').hidden = true; $('bottom').hidden = true;
     const first = t === 0 && m >= st.unlocked;
     if (first) {
-      st.provAnim = { i: nodeOf(m), t: 0, from: m <= HOME_PROVINCES ? 'attacked' : 'horde' }; // provincia sa na mape prefarbí na modro
+      st.provAnim = { i: nodeOf(m), t: 0, from: provState(nodeOf(m)) }; // provincia sa na mape prefarbí na modro
       st.unlocked = Math.min(MAX_MISSION + 1, m + 1); saveProgress();
       const land = landOfMission(m);
       if (m < landLast(land)) st.mapAnim = { seg: m - 1, t: 0 };       // chodník k ďalšiemu hradu na tom istom území
@@ -5708,16 +5710,17 @@
     const num = missionAt(i), done = num < st.unlocked, open = num === st.unlocked;
     const anim = st.mapAnim && st.mapAnim.seg === num - 2; // hrad práve odomykaný
     const status = anim ? 'locked' : done ? 'done' : open ? 'open' : 'locked';
-    const race = nodeRace(i), cap = isCapital(i, race), v = mapVillage(done ? myRace() : race, cap); // osada alebo hlavné mesto rasy; dobyté patrí hráčovi (jeho rasa)
+    const free = done || provState(i) === 'ours'; // osada misie 1 na vlastnom území patrí hráčovi od začiatku
+    const race = nodeRace(i), cap = isCapital(i, race), v = mapVillage(free ? myRace() : race, cap); // osada alebo hlavné mesto rasy; dobyté patrí hráčovi (jeho rasa)
     let top;
-    if (done) { g.drawImage(v.c, n.x - Math.floor(v.w / 2), n.y - v.h + 2, v.w, v.h); top = n.y - v.h + 2; }
+    if (free) { g.drawImage(v.c, n.x - Math.floor(v.w / 2), n.y - v.h + 2, v.w, v.h); top = n.y - v.h + 2; }
     else { // ešte neoslobodená osada je v moci roja: farba rasy fialová a nad ňou fialová zástava roja
       const iv = v.src ? infectBldSpr(v, race) : { c: infectCanvas(v.c, race) };
       top = n.y - v.h + 2;
       g.drawImage(iv.c, n.x - Math.floor(v.w / 2), top, v.w, v.h);
     }
     const fp = flagSpot(v); // žrď stojí na najvyššej streche pri strede osady (nie nad prázdnym miestom kresby)
-    drawMapFlag(n.x - Math.floor(v.w / 2) + fp.x, top + fp.y, time, i, done ? null : MAP_FLAG_COL.swarm); // zástava hráča = dobyté, fialová zástava = v moci roja
+    drawMapFlag(n.x - Math.floor(v.w / 2) + fp.x, top + fp.y, time, i, free ? null : MAP_FLAG_COL.swarm); // zástava hráča = dobyté, fialová zástava = v moci roja
     top += fp.y;
     if (status === 'open') { // skákajúca šípka nad zástavou
       const ay = top - 17 + Math.round(Math.abs(Math.sin(time * 4)) * -3);
@@ -5742,7 +5745,8 @@
   }
 
   // ---- provincie: juh (1–5) ľudia, sever (6–10) horda; neobránené južné sú napadnuté ----
-  const provState = i => { const num = missionAt(i), won = num < st.unlocked; return won ? 'ours' : curLand() === LANDS[0] && num <= HOME_PROVINCES ? 'attacked' : 'horde'; };
+  // vlastné územie rasy: na začiatku hráčovi patrí len provincia misie 1 (bráni ju), ostatné sú v moci roja
+  const provState = i => { const num = missionAt(i); return num < st.unlocked || (num === 1 && curLand() === LANDS[0]) ? 'ours' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
   const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [154, 80, 196] }, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
@@ -5930,7 +5934,7 @@
     const pa = st.provAnim;
     if (pa || st.mapAnim) return; // nový región začne pulzovať až po prefarbení dobytého a vyšliapaní chodníka
     for (let i = 0; i < island.nodes.length; i++) {
-      if (missionAt(i) !== st.unlocked || provState(i) === 'ours' || (pa && pa.i === i)) continue;
+      if (missionAt(i) !== st.unlocked || (pa && pa.i === i)) continue; // pulzuje aj misia 1, hoci jej provincia už je hráča
       const D = blinkData(i), d = D.id.data, [r, gg, b] = PROV_COL[isOrc() ? 'red' : 'blue'];
       const br = 0.5 - 0.5 * Math.cos(time * 1.7), breath = br * br * (3 - 2 * br); // plynulé dýchanie (ease in-out), celý okraj naraz
       d.fill(0);

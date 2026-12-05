@@ -268,26 +268,6 @@ function buildScene(W, H, G, seed, themeIdx, clear, yard, terr, hd) {
         } else setH(px, py, pickRamp(TR.sand, 0.55 + (x - e + 5) * 0.06 + (hash2(px, py, 6) - 0.5) * 0.2, px, py));
       }
     }
-    // mólo
-    const py = Math.round(H * 0.42), pe = Math.round(edge(py)) + 4;
-    if (R === 1) {
-      for (let y = py; y < py + 5; y++) for (let x = 0; x < pe; x++) set(x, y, pickRamp(WOOD, y === py ? 0.7 : y === py + 4 ? 0.15 : (x % 4 === 0 ? 0.3 : 0.5), x, y));
-      for (let x = 2; x < pe; x += 5) { set(x, py + 5, WOOD[1]); set(x, py + 6, WOOD[1]); }
-    } else { // dosky so škárami a letokruhmi, svetlá horná a tmavá spodná hrana, stĺpy s osvetlenou stranou
-      for (let j = 0; j < 5 * R; j++) for (let i = 0; i < pe * R; i++) {
-        const plank = Math.floor(i / 8);
-        let v = 0.5 + (hash2(plank, 3, seed) - 0.5) * 0.16 + (hash2(i, py * R + j, seed + 4) - 0.5) * 0.08 + (j % 3 === 1 ? 0.04 : 0);
-        if (i % 8 === 0) v = 0.24; else if (i % 8 === 1) v += 0.08;
-        if (j === 0) v = 0.78; else if (j === 5 * R - 1) v = 0.12; else if (j === 5 * R - 2) v -= 0.14;
-        setH(i, py * R + j, pickRamp(WOOD, v, i, py * R + j));
-      }
-      for (let x = 2; x < pe; x += 5) for (let j = 5 * R; j < 7 * R; j++) { setH(x * R, py * R + j, WOOD[2]); setH(x * R + 1, py * R + j, WOOD[1]); }
-    }
-    // pena pod mólom by cez dosky preblikávala
-    for (let i = foam.length - 1; i >= 0; i--) {
-      const f = foam[i], fx = Math.floor(f.x);
-      if (f.x < pe && (f.y >= py && f.y < py + 5 || f.y >= py + 5 && f.y < py + 7 && fx >= 2 && (fx - 2) % 5 === 0)) foam.splice(i, 1);
-    }
     // loďka
     const by = Math.round(H * 0.2), bx0 = 2;
     if (R === 1) {
