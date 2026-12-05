@@ -16,7 +16,7 @@ const PAPER = (() => {
     elf:    R(['#2e4a22', '#3e6030', '#527a3e', '#6a9450', '#84ac64', '#9ec07c', '#b4d096', '#c8deae', '#dae8c4']),
     desert: R(['#6a4a1e', '#86602a', '#a27a38', '#bc944a', '#d0aa60', '#dcbe7a', '#e6ce96', '#eedcb0', '#f4e6c6']),
     undead: R(['#3a3446', '#4e465c', '#645a72', '#7c7088', '#94889e', '#aca0b4', '#c0b6c6', '#d0c8d4', '#ded8e0']),
-    swarm:  R(['#5a1a1a', '#7a2622', '#9a362c', '#b44c3a', '#c8664e', '#d68268', '#e2a088', '#eabca8', '#f0d2c4']),
+    swarm:  R(['#2a1036', '#3c1a4c', '#52245e', '#6a3076', '#84408e', '#9c58a6', '#b476bc', '#ca98d0', '#dcbade']), // roj a územia v jeho moci: fialová
   };
   const INK = hexRGB('#2a1c10'), INK2 = hexRGB('#5a4028'), INKR = hexRGB('#8a2614'), INKR2 = hexRGB('#b44a2a'), SNOWP = hexRGB('#fbf4dc');
   const OLIVE = hexRGB('#5c6438'), JUNG = hexRGB('#3c5a2a'), PINE = hexRGB('#3e5446'), DUNE = hexRGB('#c8a464');
@@ -340,7 +340,7 @@ const PAPER = (() => {
   // ---- živá (kreslená) mapa územia v štýle mapy domovského ostrova: more s plytčinami a príbojom, pláže, tráva, lesy zo
   // stromčekov s obrysom, štíty hôr, krajina podľa územia (hlina, ľad, púšť, prales, popol, úľ); hranice provincií ako pás
   // vo farbe toho, kto provinciu drží. Vracia aj miesta príboja a hrebeňov vĺn (hra ich kreslí pohyblivo) ----
-  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [70, 214, 200], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [196, 136, 255], swarm: [255, 80, 70] };
+  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [70, 214, 200], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [196, 136, 255], swarm: [168, 70, 210] };
   const LR = {
     ice:    R(['#5a7a9a', '#7a9ab8', '#9ab8d0', '#c0d8e8', '#e0eef6', '#f8fcff']),
     hive:   R(['#200c26', '#34143e', '#4c1e5a', '#682a78', '#8a3c98', '#ae5ab8']),

@@ -5857,7 +5857,7 @@
   function drawProvince(i, state, time, ctx) {
     const L = provLayers(), c = ctx || g;
     // za orkov je územie hráča oranžové a ľudí modré; vlastná rasa v moci roja (domovský ostrov ľudí za ľudí) je fialová
-    const own = isOrc() ? L.red : L.blue, fr = curLand().race, foe = fr === myRace() ? L.purple : fr === 'orc' ? L.red : L.blue;
+    const own = isOrc() ? L.red : L.blue, foe = L.purple; // neoslobodené provincie drží roj
     const put = lay => { if (lay.c) c.drawImage(lay.c, lay.x, lay.y, lay.w, lay.h); else c.drawImage(lay, 0, 0); }; // jemné pásy sú orezané
     if (state === 'horde') { put(foe[i]); return; }
     put(own[i]);
@@ -5981,12 +5981,52 @@
     drawConquerWave();
     drawMissionBlink(time);
   }
-  // ohne, dym a šípky útoku v napadnutých provinciách
+  // kryštály roja roztrúsené po provinciách v jeho moci (namiesto starých ohňov); pri dobytí provincie zhasnú
+  // kresba v jemných pixeloch (pol bodu): obrys, tmavá, sýta a svetlá ružová ako kryštály na nakazených jednotkách
+  const CRYS_ART = [
+    ['.....K.....', '....KxK....', '....KxK....', '...KxXYK...', '.K.KxXYK...', 'KxKKxXYK.K.', 'KxXKxXYKKxK', 'KXYKxXYKKXK', 'KXYKXXYKKYK', '.KKKKKKKKK.'],
+    ['..K..', '.KxK.', '.KxK.', 'KxXYK', 'KxXYK', 'KXYYK', '.KKK.'],
+  ];
+  const CRYS_COL = { K: '#1c140e', x: '#ffd0f4', X: '#f050c8', Y: '#8a1a78' };
+  const crysCv = (() => { const m = {}; return (k, flip) => m[k + flip] || (m[k + flip] = (() => {
+    const rows = CRYS_ART[k], w = rows[0].length, c = document.createElement('canvas'); c.width = w; c.height = rows.length;
+    const x = c.getContext('2d');
+    rows.forEach((r, y) => [...r].forEach((ch, i) => { if (CRYS_COL[ch]) { x.fillStyle = CRYS_COL[ch]; x.fillRect(flip ? w - 1 - i : i, y, 1, 1); } }));
+    return c;
+  })()); })();
+  // miesta kryštálov provincie (pár bodov okolo osady na súši, nie cez osadu a jej číslo), počítajú sa raz pre mapu
+  function crysSpots(i) {
+    const S0 = island.crys || (island.crys = []);
+    if (S0[i]) return S0[i];
+    const P = island.prov, pw = island.seaMap ? island.w : MW, ph = P.length / pw, n = island.nodes[i], pts = [];
+    for (let k = 0; k < 80 && pts.length < 4; k++) {
+      const a = hash2(i, k, 913) * 6.283, r = 11 + hash2(k, i, 917) * 20;
+      const x = Math.round(n.x + Math.cos(a) * r), y = Math.round(n.y + Math.sin(a) * r * 0.8);
+      if (x < 3 || y < 6 || x >= pw - 3 || y >= ph - 2 || P[y * pw + x] !== i || P[(y - 4) * pw + x] !== i) continue;
+      if (Math.abs(x - n.x) < 12 && y > n.y - 22 && y < n.y + 12) continue; // nie cez osadu a číslo
+      if (pts.some(p => Math.hypot(p.x - x, p.y - y) < 9)) continue;
+      pts.push({ x, y, k: pts.length % 2, flip: hash2(k, 3, 919) < 0.5 ? 1 : 0, ph: hash2(k, i, 921) * 6.28 });
+    }
+    return (S0[i] = pts);
+  }
   function drawWarFx(time) {
+    const pa = st.provAnim;
     island.nodes.forEach((nd, i) => {
-      if (provState(i) !== 'attacked' || (st.provAnim && st.provAnim.i === i)) return;
-      for (const f of island.fires[i]) drawFlame(f.x, f.y, f.ph, time);
+      const anim = pa && pa.i === i;
+      if (!anim && provState(i) !== 'horde') return;
+      const fade = anim ? (pa.from === 'horde' ? 1 - provEase(pa.t) : 0) : 1;
+      if (fade <= 0) return;
+      for (const p of crysSpots(i)) {
+        const c = crysCv(p.k, p.flip), w = c.width / BR, h = c.height / BR, x = p.x - w / 2, y = p.y - h;
+        const pulse = 0.5 + 0.5 * Math.sin(time * 1.6 + p.ph);
+        g.globalAlpha = fade * 0.35; g.fillStyle = '#1c140e'; g.fillRect(x + 0.5, p.y - 0.5, w - 1, 1); // tieň na zemi
+        g.globalAlpha = fade * (0.12 + 0.16 * pulse); g.fillStyle = '#f050c8'; // ružová žiara okolo
+        g.fillRect(x - 1, y + 1, w + 2, h - 1); g.fillRect(x, y - 0.5, w, h + 1);
+        g.globalAlpha = fade; g.drawImage(c, x, y, w, h);
+        if (pulse > 0.93) { g.globalAlpha = fade * (pulse - 0.93) * 12; g.fillStyle = '#fff4fc'; g.fillRect(p.x - 0.5, y + 1, 0.5, 0.5); } // záblesk na hrane
+      }
     });
+    g.globalAlpha = 1;
   }
   // plameň po bodoch: zúžený nahor, jazyky sa vlnia, horúce biele jadro dole, tmavočervené okraje a špička
   const FLAME = ['#6a1408', '#b02810', '#d83818', '#f89838', '#f8d048', '#fff7c8'];
@@ -6103,13 +6143,14 @@
   // (ľudia bledomodrí, orkovia oranžoví); nehýbe sa – bez vĺn, lodí a ohňov. Hráč ju prepína ikonkou vľavo dole ----
   let mapStyle = 'live'; // každá nová aj načítaná hra začína živou mapou; námornícka platí len do ďalšieho načítania
   // rasa, ktorá provinciu drží (nie strana hráča): za orkov je „horda“ protivník, teda ľudia
-  const provRace = i => provOwner(i) === 1 ? (curLand().race === 'orc' ? 'orc' : 'human') : myRace();
+  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : 'human') : myRace();
   // tóny papierovej mapy (od tieňa k svetlu) – všetko sa kreslí po bodoch a ditheruje (Bayer 4×4) do týchto rámp
   const PR = Object.fromEntries(Object.entries({
     paper:  ['#4a3420', '#664a2c', '#84653c', '#a2804e', '#bc9a62', '#d0b276', '#dfc68c', '#ead6a2', '#f3e4b8'],
     sea:    ['#463a28', '#5e4e36', '#7a6646', '#947e58', '#aa946a', '#bea87c', '#ccb88c', '#d8c69c', '#e2d2aa'],
     human:  ['#1c2850', '#26366c', '#30448a', '#3c56a6', '#4c6abc', '#6282cc', '#7e9cda', '#9ab4e4', '#b4c8ec'],
     orc:    ['#5e3618', '#7e4a22', '#9c622e', '#b87a3c', '#cc9250', '#daa868', '#e6be86', '#eecea2', '#f4dcb8'],
+    swarm:  ['#2a1036', '#3c1a4c', '#52245e', '#6a3076', '#84408e', '#9c58a6', '#b476bc', '#ca98d0', '#dcbade'], // provincie v moci roja (ako v paper.js)
     seaT:   ['#2e3e3a', '#3e5450', '#526c66', '#68847a', '#7e988c', '#94aa9c', '#a8baa8', '#bac8b2', '#cad4bc'], // modrozelený pás pri brehu
   }).map(([k, v]) => [k, v.map(hexRGB)]));
   const INK = hexRGB('#2a1c10'), INK2 = hexRGB('#5a4028'), INKR = hexRGB('#8a2614'), INKR2 = hexRGB('#b44a2a'), SNOWP = hexRGB('#fbf4dc'), OLIVE = hexRGB('#5c6438');
@@ -6435,8 +6476,46 @@
     worldMis = { key, m };
     return m;
   }
-  // kto provinciu drží: dobytá = hráč, inak rasa územia (na domovskom ostrove ľudia na juhu, orkovia na severe)
-  const provRaceW = (p, num, skip) => num < st.unlocked && num !== skip ? myRace() : p.race;
+  // šírenie roja po svete: na každom území (okrem vlastného) poradie provincií, v ktorom ich roj obsadzuje – od hlavného mesta
+  // cez susedné provincie (ďalší ostrovček územia až keď nie je sused), vždy najbližšia k hlavnému mestu; čísla misií
+  let swarmOrd = null;
+  function swarmOrder() {
+    if (swarmOrd && swarmOrd.key === st.race) return swarmOrd.m;
+    const G0 = worldG(), mis = worldMissions(), P = G0.prov, WG = G0.W, n = G0.provs.length, adj = Array.from({ length: n }, () => new Set());
+    for (let y = 0; y < G0.H - 1; y++) for (let x = 0; x < WG - 1; x++) {
+      const a = P[y * WG + x]; if (a < 0) continue;
+      for (const b of [P[y * WG + x + 1], P[(y + 1) * WG + x]]) if (b >= 0 && b !== a) { adj[a].add(b); adj[b].add(a); }
+    }
+    const m = {};
+    for (const l of LANDS) {
+      const ids = G0.provs.map((p, i) => i).filter(i => mis[i] >= l.first && mis[i] <= landLast(l));
+      if (!ids.length) { m[l.id] = []; continue; }
+      const c = CAPITALS[l.race], capNum = c && c[0] === l.id ? l.first + c[1] - 1 : landLast(l);
+      const s0 = ids.find(i => mis[i] === capNum) ?? ids[0], P0 = G0.provs[s0], out = [s0], got = new Set(out);
+      const dist = i => Math.hypot(G0.provs[i].x - P0.x, G0.provs[i].y - P0.y);
+      while (out.length < ids.length) {
+        let cand = ids.filter(i => !got.has(i) && out.some(j => adj[j].has(i)));
+        if (!cand.length) cand = ids.filter(i => !got.has(i));
+        const nx = cand.reduce((a, b) => dist(b) < dist(a) ? b : a);
+        out.push(nx); got.add(nx);
+      }
+      m[l.id] = out.map(i => mis[i]);
+    }
+    swarmOrd = { key: st.race, m };
+    return m;
+  }
+  // drží misiu num roj? vlastné územie: všetko okrem štartovej provincie; ostatné: hlavné mesto a jeden sused, s každou vyhratou
+  // misiou na vlastnom území o provinciu viac – po dobytí vlastného územia je v moci roja celý zvyšok sveta; ostrov roja vždy
+  function swarmHeld(num) {
+    const l = landOfMission(num);
+    if (l.race === 'swarm') return true;
+    if (l === LANDS[0]) return num !== l.first;
+    const N0 = LANDS[0].count, k = Math.max(0, Math.min(st.unlocked - 1, N0)), cnt = k >= N0 ? l.count : Math.min(l.count, 2 + k);
+    const o = swarmOrder()[l.id], at = o.indexOf(num);
+    return at >= 0 && at < cnt;
+  }
+  // kto provinciu drží: dobytá = hráč, v moci roja = fialová, inak rasa územia
+  const provRaceW = (p, num, skip) => num < st.unlocked && num !== skip ? myRace() : swarmHeld(num) ? 'swarm' : p.race;
   // súš územia na mape sveta (súradnice mapy sveta)
   function landBox(l) {
     if (l.box) return l.box;
@@ -6449,19 +6528,7 @@
     if (worldImg && worldImgKey === key) return worldImg;
     const G0 = worldG(), mis = worldMissions(), li = id => LANDS.findIndex(l => l.id === id), raceOf = i => provRaceW(G0.provs[i], mis[i]);
     worldImg = PAPER.paintFine(G0, { raceOf, rose: [PPX + 51, PPY + 38], roseImg: true, noEdge: true }, BR); // papierová mapa sveta v jemnej grafike
-    // územia, ktoré sú ešte zamknuté, sú vyšedené (súš aj pobrežie); jemná mapa má f-násobné rozlíšenie
-    const locked = new Set(LANDS.filter(l => !landReached(l)).flatMap(l => l.wl));
-    if (locked.size) {
-      const f = worldImg.fine || 1, cv = worldImg.canvas, cx = cv.getContext('2d'), id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data, { W, H, land } = G0, CW = cv.width, CH = cv.height;
-      const lk = (x, y) => x >= 0 && y >= 0 && x < W && y < H && locked.has(land[y * W + x]);
-      for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
-        const lx = (x / f) | 0, ly = (y / f) | 0;
-        if (!lk(lx, ly) && !lk(lx - 1, ly) && !lk(lx + 1, ly) && !lk(lx, ly - 1) && !lk(lx, ly + 1)) continue;
-        const q = (y * CW + x) * 4, v = Math.round((d[q] * 0.3 + d[q + 1] * 0.59 + d[q + 2] * 0.11) * 0.85 + 30);
-        d[q] = d[q + 1] = d[q + 2] = v;
-      }
-      cx.putImageData(id, 0, 0);
-    }
+    // všetky územia sú vo farbách (aj ešte nenavštívené): hráč vidí, ako sa roj šíri po svete
     worldImgKey = key;
     return worldImg;
   }
@@ -6522,7 +6589,7 @@
     I.pimg = I.pimg || {};
     if (I.pimg[key]) return I.pimg[key];
     const G0 = I.geom;
-    const raceOf = j => { const k = I.node[j], num = l.first + k; return num < st.unlocked && k !== skip ? myRace() : G0.provs[j].race; }, keep = I.nodes.map(n => [n.x + PPX, n.y + PPY - 4]);
+    const raceOf = j => { const k = I.node[j], num = l.first + k; return num < st.unlocked && k !== skip ? myRace() : swarmHeld(num) ? 'swarm' : G0.provs[j].race; }, keep = I.nodes.map(n => [n.x + PPX, n.y + PPY - 4]);
     I.pimg[key] = live ? PAPER.paintLiveFine(G0, { raceOf, keep }, BR) // kreslená mapa v jemnej grafike (ako domovský ostrov)
       : PAPER.paintFine(G0, { raceOf, keep, rose: [PPX + 22, PPY + 72], roseImg: true, noEdge: true, noRhumb: I.w > W }, BR); // papierová v jemnej grafike; kompas hore vľavo (pod okienkom hrdinu); široká mapa bez kurzových čiar
     for (const k in I.pimg) if (k !== key && !k.startsWith(st.unlocked + ':' + st.race + ':')) delete I.pimg[k]; // staré stavy preč
@@ -6584,6 +6651,7 @@
     g.save(); g.translate(ox, 0);
     if (live) drawConquerWave();
     drawMissionBlink(time);
+    drawWarFx(time); // kryštály roja aj na námorníckych mapách území
     island.nodes.forEach((n, i) => drawMapNode(i, n, time));
     for (const q of st.parts) { g.globalAlpha = Math.min(1, q.life / q.max * 2); g.fillStyle = q.col; g.fillRect(Math.round(q.x), Math.round(q.y), 1, 1); }
     g.globalAlpha = 1;
@@ -7140,7 +7208,7 @@
     BUILD_RACE = isOrc() ? 'orc' : 'human';
     UNLOCK_RACE = BUILD_RACE;
     if (LANDS[0].race !== BUILD_RACE) { // vlastné územie rasy ide prvé; mapa sa otvorí na ňom (loadSlot potom vyberie územie podľa postupu)
-      orderLands(BUILD_RACE); worldMis = null; worldGeom = null;
+      orderLands(BUILD_RACE); worldMis = null; worldGeom = null; swarmOrd = null;
       for (const k in islandCache) delete islandCache[k];
       if (island) setLand(LANDS[0].id);
     }
