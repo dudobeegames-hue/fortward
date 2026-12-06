@@ -126,7 +126,7 @@
   const MILITARY = { barracks: 1, range: 1, stables: 1, armory: 1, falconry: 1 };
   const MILITARY_MAX = [0, 4, 5, 6, 7, 8]; // index = úroveň radnice
   const HELPER_MAX = 3;
-  const bldLimit = kind => MILITARY[kind] ? MILITARY_MAX[Math.min(st.hallLvl, MILITARY_MAX.length - 1)] : kind === 'mine' ? st.hallLvl : HELPERS[kind] ? HELPER_MAX : Infinity;
+  const bldLimit = kind => kind === 'ballista' && PLAY_RACE === 'undead' ? 1 : MILITARY[kind] ? MILITARY_MAX[Math.min(st.hallLvl, MILITARY_MAX.length - 1)] : kind === 'mine' ? st.hallLvl : HELPERS[kind] ? HELPER_MAX : Infinity;
   const bldCount = kind => st.blds.filter(b => MILITARY[kind] ? MILITARY[b.kind] : b.kind === kind).length;
   const bldFull = kind => bldCount(kind) >= bldLimit(kind);
   function limitMsg(kind) {
@@ -190,8 +190,9 @@
   const BELL_DEF = { range: 60, dmg: 4, cd: 5, fear: 0.7, hold: 1.1 }; // fear = cúvanie (s), hold = státie (s); bossovia a obri kratšie
   // kostnica nemŕtvych (na mieste balisty, len TH5, nevylepšuje sa): nestrieľa – okolo hradu premení zem na mŕtvu a kto na nej padne, vstane ako kostlivec
   const isOssuary = b => b.kind === 'ballista' && PLAY_RACE === 'undead';
-  const OSSUARY = { pad: 3, max: 14, hp: 28, dmg: 3, spd: 20, rise: 0.9 }; // pad = o koľko polí presahuje mŕtva zem stavebnú zónu hradu lvl5; max = najviac kostlivcov naraz
-  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
+  const OSSUARY = { max: 14, hp: 28, dmg: 3, spd: 20, rise: 0.9 }; // max = najviac kostlivcov naraz
+  const OSSUARY_DEF = { range: 10 * T, dmg: 0, cd: 1 }; // dosah = polomer zamorenej pôdy okolo kostnice (hrad lvl5 má zónu 7 radov – kruh siaha aspoň 3 polia za ňu)
+  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : isOssuary(b) ? OSSUARY_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
   const bDmg = b => (isTreb(b) ? TREB.dmg : 1) * bDef(b).dmg * lvlMul(b, 0.4) * (SHOOTERS[b.kind] ? 1 + 0.04 * perk('fletching') : 1) * (TRAPS[b.kind] ? 1 + 0.06 * perk('traps') : 1) * (b.spec ? SPECS[b.spec].dmg : 1);
   // trebuchet (balista za orkov): 1,5× dosah, 1,6× sila, ~2,2× pomalší, nevylepšuje sa
   const TREB = { range: 1.5, dmg: 1.6, cd: 2.2, splash: 22 };
@@ -2905,14 +2906,74 @@
     }
     st.bells = st.bells.filter(w => !w.done);
   }
-  // mŕtva zem: stavebná zóna hradu lvl5 zväčšená o OSSUARY.pad polí (zaoblené rohy); platí, kým stojí kostnica
-  const ossuaryOn = () => PLAY_RACE === 'undead' && !isAssault() && st.blds.some(b => b.kind === 'ballista' && b.hp > 0);
-  function deadDist(cx, cy) { // vzdialenosť bodu (v poliach, spojito) od stavebnej zóny hradu lvl5
-    const [zw, zh] = ZONE_SIZE[ZONE_SIZE.length - 1], c0 = Math.max(0, G.hc0 + 1 - Math.floor((zw - 1) / 2)), c1 = Math.min(G.cols, c0 + zw), r0 = G.rows - zh;
-    const dx = Math.max(c0 - cx, 0, cx - c1), dy = Math.max(r0 - cy, 0);
-    return Math.hypot(dx, dy);
+  // zamorená pôda: kruh v dosahu kostnice (polomer = dosah veže), kreslí sa vlastná pôda nemŕtvych; voda sa nezamorí a tvorí hranicu
+  const ossuaryB = () => PLAY_RACE === 'undead' && !isAssault() ? st.blds.find(b => b.kind === 'ballista' && b.hp > 0) : null;
+  const ossuaryOn = () => !!ossuaryB();
+  let soilSc = null, soilKey = '', deadM = null;
+  function soilScene() { // terén tejto misie (rovnaké semienko, rieka aj cesta) s popolavou zemou Popolavého ostrova, bez ozdôb
+    const m = st.mission, key = W + 'x' + FH + ':' + m + (st.endless ? ':e' : '');
+    if (soilSc && soilKey === key) return soilSc;
+    const { fh, g2 } = fieldGeom(m, st.endless), terr = { ground: 'ash', road: 'none', deco: 'none' };
+    if (st.endless) soilSc = buildScene(W, fh, g2, 977, ENDLESS_THEME, [], 'none', terr, true);
+    else { const ml = landOfMission(m), ti = ml.home ? HOME_THEMES[m - ml.first] : missionDef(m).theme, sd = ml.home ? m - ml.first + 1 : m; soilSc = buildScene(W, fh, g2, 7 + sd * 13, ti, campClearRects(castleLay(m), g2), 'none', terr, true); }
+    soilKey = key; return soilSc;
   }
-  const onDeadGround = (x, y) => deadDist((x - G.gx0) / T, (y - G.gy0) / T) <= OSSUARY.pad;
+  function deadMask() { // maska v jemnej mriežke (2 px na bod): 1 = zamorené, 2 = okraj; obnoví sa len pri zmene kostnice či dosahu
+    const b = ossuaryB(); if (!b) return null;
+    const c = bCenter(b), R = bRange(b), key = [st.mission, b.c, b.r, Math.round(R), W, FH].join();
+    if (deadM && deadM.key === key) return deadM;
+    const RR = 2, MW = W * RR, MH = FH * RR, m = new Uint8Array(MW * MH), wat = scene && scene.water;
+    const blk = new Uint8Array(W * FH); // voda a to, čo ju premosťuje (most, brod): v tom istom riadku je voda vľavo aj vpravo do 24 bodov (most má ~15)
+    if (wat) for (let y = 0; y < FH; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; if (wat[i]) { blk[i] = 1; continue; }
+      let l = false, r = false;
+      for (let k = 1; k <= 24 && !(l && r); k++) { if (!l && x - k >= 0 && wat[i - k]) l = true; if (!r && x + k < W && wat[i + k]) r = true; }
+      if (l && r) blk[i] = 1;
+    }
+    const isW = (px, py) => !!blk[(py >> 1) * W + (px >> 1)];
+    const inR = (px, py) => { const x = px / RR, y = py / RR; return Math.hypot(x - c.x, y - c.y) <= R + (vnoise(x * 0.09, y * 0.09, 41) - 0.5) * 7; }; // zvlnený okraj kruhu
+    const st0 = [Math.round(c.x * RR), Math.round((c.y + 4) * RR)];
+    const q = [st0[1] * MW + st0[0]]; if (!isW(st0[0], st0[1])) m[q[0]] = 1; else q.length = 0;
+    while (q.length) { // vyplnenie od kostnice: cez vodu sa nedostane (druhý breh rieky ostane čistý)
+      const i = q.pop(), px = i % MW, py = (i / MW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = px + dx, ny = py + dy; if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+        const j = ny * MW + nx; if (m[j] || isW(nx, ny) || !inR(nx, ny)) continue;
+        m[j] = 1; q.push(j);
+      }
+    }
+    for (let py = 0; py < MH; py++) for (let px = 0; px < MW; px++) { const i = py * MW + px; if (m[i] !== 1) continue; // okraj: pri zdravej zemi (nie pri vode)
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = px + dx, ny = py + dy; if (nx >= 0 && ny >= 0 && nx < MW && ny < MH && !m[ny * MW + nx] && !isW(nx, ny)) { m[i] = 2; break; } } }
+    // obraz: pôda nemŕtvych všade v maske okrem cesty (tá ostane), na okraji tmavý lem, vnútri zriedka tyrkysovo presvitajúce pukliny
+    const sc = soilScene(), sR = sc.R || 1, sd = sc.bg.getContext('2d').getImageData(0, 0, sc.bg.width, sc.bg.height).data, sw = sc.bg.width;
+    const cv = document.createElement('canvas'); cv.width = MW; cv.height = MH;
+    const x2 = cv.getContext('2d'), id = x2.createImageData(MW, MH), d = id.data, rd = scene.roadD;
+    for (let py = 0; py < MH; py++) for (let px = 0; px < MW; px++) {
+      const i = py * MW + px, v = m[i]; if (!v) continue;
+      const gx = px / RR, gy = py / RR;
+      if (rd && rd(gx, gy) < 0.5 && v === 1) continue; // cesta ostáva
+      const o = i * 4;
+      if (v === 2) { d[o] = 0x16; d[o + 1] = 0x14; d[o + 2] = 0x14; d[o + 3] = 255; continue; }
+      const si = ((Math.floor(gy * sR)) * sw + Math.floor(gx * sR)) * 4;
+      d[o] = sd[si]; d[o + 1] = sd[si + 1]; d[o + 2] = sd[si + 2]; d[o + 3] = 255;
+    }
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < Math.round(R * R / 60); k++) { // pukliny
+      let px = Math.floor(c.x * RR + (rnd() - 0.5) * R * 2 * RR), py = Math.floor(c.y * RR + (rnd() - 0.5) * R * 2 * RR), dir = Math.floor(rnd() * 4);
+      const len = 6 + Math.floor(rnd() * 12), glow = rnd() < 0.45;
+      for (let s2 = 0; s2 < len; s2++) {
+        if (px < 0 || py < 0 || px >= MW || py >= MH || m[py * MW + px] !== 1 || (rd && rd(px / RR, py / RR) < 1)) break;
+        const o = (py * MW + px) * 4, mid = glow && s2 > 1 && s2 < len - 2, cc = mid ? (s2 % 3 ? [0x1e, 0x8a, 0x88] : [0x35, 0xdd, 0xda]) : [0x0e, 0x0e, 0x14];
+        d[o] = cc[0]; d[o + 1] = cc[1]; d[o + 2] = cc[2];
+        if (rnd() < 0.35) dir = (dir + (rnd() < 0.5 ? 1 : 3)) % 4;
+        px += [1, 0, -1, 0][dir]; py += [0, 1, 0, -1][dir];
+      }
+    }
+    x2.putImageData(id, 0, 0);
+    deadM = { key, m, MW, MH, cv };
+    return deadM;
+  }
+  const onDeadGround = (x, y) => { const dm = deadMask(); if (!dm) return false; const px = Math.round(x * 2), py = Math.round(y * 2); return px >= 0 && py >= 0 && px < dm.MW && py < dm.MH && !!dm.m[py * dm.MW + px]; };
   function raiseSkeleton(e) {
     if (e.d.fly || e.d.egg || e.d.bomb || e.d.ram || !ossuaryOn() || !onDeadGround(e.x, e.y)) return;
     if (st.soldiers.filter(s => s.skel && !s.dead).length >= OSSUARY.max) return;
@@ -2920,46 +2981,9 @@
     st.soldiers.push({ skel: true, riseT: OSSUARY.rise, x: e.x, y: e.y, hp, max: hp, dmg: OSSUARY.dmg, spd: OSSUARY.spd, cd: 0.6, tgt: null, anim: 0, flash: 0, swing: 0, dead: false, slot: st.soldierN++ });
     for (let k = 0; k < 10; k++) part(e.x + (Math.random() - 0.5) * 8, e.y - Math.random() * 2, (Math.random() - 0.5) * 10, -6 - Math.random() * 14, 0.6, k % 2 ? '#35ddda' : '#aaffff', -8);
   }
-  // mŕtva zem v jemnej grafike (2 px na bod): stmavená, vyblednutá zem s tyrkysovo presvitajúcimi puklinami, okraj sa rozpadá ditheringom
-  let deadCv = null, deadKey = '';
-  function deadGroundCanvas() {
-    const key = G.cols + 'x' + G.rows + ':' + G.hc0;
-    if (deadCv && deadKey === key) return deadCv;
-    const S = 2, top = Math.max(0, G.rows - ZONE_SIZE[ZONE_SIZE.length - 1][1] - OSSUARY.pad - 1), W2 = G.cols * T * S, H2 = (G.rows - top) * T * S;
-    const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
-    const x = cv.getContext('2d'), id = x.createImageData(W2, H2), d = id.data;
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-    const inside = new Uint8Array(W2 * H2);
-    for (let py = 0; py < H2; py++) for (let px = 0; px < W2; px++) {
-      const dd = deadDist(px / (T * S), top + py / (T * S)), edge = OSSUARY.pad - dd; // > 0 vnútri
-      if (edge < 0) continue;
-      const fade = Math.min(1, edge / 0.7); // pri okraji redšie (dithering, nie polopriesvitný prechod)
-      if (fade < 1 && (BAYER[(py & 3) * 4 + (px & 3)] + 0.5) / 16 > fade) continue;
-      const i = (py * W2 + px) * 4, n = rnd();
-      const c = n < 0.55 ? [0x24, 0x20, 0x1e] : n < 0.9 ? [0x36, 0x32, 0x2e] : [0x4a, 0x46, 0x40];
-      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 120; inside[py * W2 + px] = 1;
-    }
-    for (let k = 0; k < Math.round(W2 * H2 / 2600); k++) { // pukliny: krátke kľukaté čiary po jemnom pixeli, v strede slabo tyrkysové
-      let px = Math.floor(rnd() * W2), py = Math.floor(rnd() * H2), dir = Math.floor(rnd() * 4);
-      const len = 6 + Math.floor(rnd() * 14), glow = rnd() < 0.4;
-      for (let s2 = 0; s2 < len; s2++) {
-        if (px < 0 || py < 0 || px >= W2 || py >= H2 || !inside[py * W2 + px]) break;
-        const i = (py * W2 + px) * 4, mid = glow && s2 > 1 && s2 < len - 2;
-        const c = mid ? (s2 % 3 ? [0x1e, 0x8a, 0x88] : [0x35, 0xdd, 0xda]) : [0x0e, 0x0e, 0x14];
-        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = mid ? 190 : 150;
-        if (rnd() < 0.35) dir = (dir + (rnd() < 0.5 ? 1 : 3)) % 4;
-        px += [1, 0, -1, 0][dir]; py += [0, 1, 0, -1][dir];
-      }
-    }
-    x.putImageData(id, 0, 0);
-    deadCv = { c: cv, top }; deadKey = key;
-    return deadCv;
-  }
   function drawDeadGround() {
-    if (!ossuaryOn()) return;
-    const dc = deadGroundCanvas();
-    g.drawImage(dc.c, G.gx0, tileY(dc.top), G.cols * T, dc.c.height / 2);
+    const dm = deadMask(); if (!dm) return;
+    g.drawImage(dm.cv, 0, 0, W, FH); // jemná kresba: 2 px na bod
   }
   // kostlivec z PixelLabu (SPR.skel8); pri vstávaní sa vynára zo zeme (spodok orezaný, postava posunutá nadol), okolo nôh tyrkysové iskry
   function drawSkelUnit(s, time) {
@@ -7825,7 +7849,7 @@
       else if (b.kind === 'pitch') stats = 'smola ' + Math.round(bDmg(b)) + ' každému pri veži a pri hradbách v okolí · zlepí na ' + (1.5 + 0.2 * (b.lvl - 1)).toFixed(1) + ' s';
       else if (b.kind === 'icetower' || iceMage(b)) stats = 'spomalí na ' + (BUILD.icetower.chill + 0.3 * (b.lvl - 1)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (isTreb(b)) stats = 'balvan ' + Math.round(bDmg(b)) + ' celej skupine · dosah ' + Math.round(bRange(b)) + ' · výstrel každých ' + bCd(b).toFixed(1) + ' s';
-      else if (isOssuary(b)) stats = 'mŕtva zem ' + OSSUARY.pad + ' polia za hranicou hradu · kto na nej padne, vstane ako kostlivec (najviac ' + OSSUARY.max + ')';
+      else if (isOssuary(b)) stats = 'zamorí pôdu v dosahu ' + Math.round(bRange(b)) + ' · kto na nej padne, vstane ako kostlivec (najviac ' + OSSUARY.max + ')';
       else if (b.kind === 'ballista') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' každému v rade · dosah ' + bRange(b);
       else if (d.range) stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (UNIT_HOME[b.kind]) { const kt = KTYPES[unitOf(b)]; stats = UNIT_PLURAL[unitOf(b)].toLowerCase() + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : ''); }
