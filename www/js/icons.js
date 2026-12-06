@@ -370,6 +370,52 @@ const UI_ICONS = (() => {
     put(7, 5, '#e84838'); put(9, 5, '#e84838'); put(8, 7, '#eee6cc'); // červené oči a zúbky
     put(13, 0, '#9cf060'); put(15, 2, '#d8ffa0'); put(2, 0, '#9cf060'); put(4, 11, '#9cf060'); // zelené iskry zakliatia
   });
+  // schopnosti hrobového kráľa (jemná mriežka 28 × 28): kliatba hrobu (tyrkysová runa v kruhu na kamennej doske),
+  // hrobová stráž (lebka s tyrkysovými očami vyliezajúca z hlinenej mohyly), kráľovský des (meč zapichnutý v zemi, okolo vlny strachu)
+  const spellCurse = fine(28, 28, put => {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+      const dx = x + 0.5 - 14, dy = (y + 0.5 - 15) / 0.72, r = Math.hypot(dx, dy);
+      if (r > 12.5) continue;
+      const lit = (-dx - dy) / 12; // svetlo zľava zhora
+      put(x, y, r > 11.4 ? '#24201e' : lit > 0.45 ? '#6a645c' : lit > -0.3 ? '#4a4640' : '#36322e'); // kamenná doska
+    }
+    for (let k = 0; k < 120; k++) { const t = k / 120 * Math.PI * 2; put(Math.floor(14 + Math.cos(t) * 9.6), Math.floor(15 + Math.sin(t) * 9.6 * 0.72), '#35ddda'); } // svietiaci kruh
+    for (let k = 0; k < 8; k++) { const t = k / 8 * Math.PI * 2; put(Math.floor(14 + Math.cos(t) * 9.6), Math.floor(15 + Math.sin(t) * 9.6 * 0.72), '#aaffff'); } // runové body
+    for (let y = 9; y <= 21; y++) put(13, y, '#aaffff'), put(14, y, y < 15 ? '#aaffff' : '#35ddda'); // runa: stĺp
+    for (let i = 0; i <= 4; i++) { put(15 + i, 10 + i, '#35ddda'); put(12 - i, 10 + i, '#aaffff'); } // šikmé ramená hore
+    for (let i = 0; i <= 3; i++) { put(15 + i, 17 + i, '#1e8a88'); put(12 - i, 17 + i, '#35ddda'); } // a dole
+    put(13, 8, '#ffffff'); put(4, 3, '#aaffff'); put(22, 2, '#35ddda'); put(24, 5, '#aaffff'); // iskry
+  });
+  const spellGuard = fine(28, 28, put => {
+    for (let y = 19; y < 28; y++) for (let x = 1; x < 27; x++) { // hlinená mohyla
+      const dx = (x + 0.5 - 14) / 12.5, dy = (y + 0.5 - 27) / 8; if (dx * dx + dy * dy > 1) continue;
+      put(x, y, y < 21 && x < 14 ? '#6a4a30' : (x + y) % 5 === 0 ? '#1a1614' : x < 12 ? '#4a3220' : '#36241a');
+    }
+    for (let y = 3; y < 22; y++) for (let x = 6; x < 22; x++) { // lebka
+      const dx = (x + 0.5 - 14) / 7.5, dy = (y + 0.5 - 11) / 8; if (dx * dx + dy * dy > 1 || y > 20) continue;
+      const lit = -dx * 0.7 - dy * 0.7;
+      put(x, y, lit > 0.35 ? '#d8ccb0' : lit > -0.35 ? '#a8a08c' : '#6a645c');
+    }
+    for (let y = 16; y < 22; y++) for (let x = 10; x < 18; x++) put(x, y, x === 10 || y === 21 ? '#6a645c' : '#a8a08c'); // čeľusť
+    for (const x of [11, 13, 15]) put(x, 19, '#24201e'), put(x, 20, '#24201e'); // zuby
+    for (const ex of [9, 15]) for (let y = 10; y <= 13; y++) for (let x = ex; x <= ex + 3; x++) put(x, y, '#0e0e14'); // očnice
+    for (const ex of [10, 16]) { put(ex, 11, '#aaffff'); put(ex + 1, 11, '#35ddda'); put(ex, 12, '#35ddda'); put(ex + 1, 12, '#1e8a88'); } // tyrkysové oči
+    put(13, 15, '#24201e'); put(14, 15, '#24201e'); put(13, 16, '#36322e'); // nos
+    put(9, 6, '#eee6cc'); put(10, 5, '#eee6cc'); // lesk
+    for (const [x, y] of [[3, 17], [4, 16], [24, 16], [23, 15], [2, 21]]) put(x, y, '#35ddda'); // iskry zo zeme
+  });
+  const spellDread = fine(28, 28, put => {
+    for (const [r, col] of [[12.5, '#1e8a88'], [10, '#35ddda'], [7.5, '#aaffff']]) for (let k = 0; k < 90; k++) { // vlny strachu po zemi
+      const t = Math.PI + k / 90 * Math.PI; put(Math.floor(14 + Math.cos(t) * r), Math.floor(23 + Math.sin(t) * r * 0.42), col);
+    }
+    for (let x = 4; x < 24; x++) put(x, 24, x < 14 ? '#6a4a30' : '#4a3220'), put(x, 25, '#36241a'); // zem
+    for (let y = 8; y <= 24; y++) { put(13, y, '#d8ccb0'); put(14, y, '#8a8478'); put(15, y, '#6a645c'); } // čepeľ (svetlo zľava)
+    put(14, 23, '#6a645c'); for (let y = 10; y <= 22; y += 4) put(15, y, '#36322e'); // zárezy
+    for (let x = 9; x <= 19; x++) put(x, 7, x < 14 ? '#d8a050' : '#a87a3a'), put(x, 8, '#6a4a20'); // bronzová záštita
+    for (let y = 2; y <= 6; y++) { put(13, y, '#4a4e60'); put(14, y, '#3a3e4a'); } // rukoväť
+    for (let y = 0; y <= 1; y++) for (let x = 12; x <= 15; x++) put(x, y, x < 14 ? '#d8a050' : '#a87a3a'); // hlavica
+    for (const [x, y] of [[9, 25], [18, 25], [11, 26], [17, 26]]) put(x, y, '#8a6440'); // hlina spod čepele
+  });
   // schopnosti medvedieho vojvodu: nápor (medvedia hlava s prachovými čiarami), medvedia koža (kožušina so zlatou sponou), krvavá hostina (krvavá sekera)
   const spellCharge = outlined(17, 13, put => {
     for (let y = 2; y <= 11; y++) for (let x = 6; x <= 15; x++) if (Math.hypot(x - 10.5, (y - 7) * 1.1) <= 4.8) put(x, y, x < 10 ? '#a86c38' : '#6e4422'); // hlava
@@ -736,6 +782,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();

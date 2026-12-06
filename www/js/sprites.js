@@ -2081,6 +2081,7 @@ const buildUndeadKing8 = () => {
   const set = buildArt8(UKING_ART, null, 3.2);
   set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: vrchol, zásah, dokončenie; napriahnutie = 1. snímka
   for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze (rotácie z PixelLabu môžu mať iné farby)
+  if (typeof UKING_FALL !== 'undefined') set.fall = UKING_FALL.map(rows => { const s = buildSprite(rows, UKING_ART.pal); s.w /= 2; s.h /= 2; s.hd = true; return s; }); // pád (len smer dole)
   return set;
 };
 const buildChief8 = () => {
