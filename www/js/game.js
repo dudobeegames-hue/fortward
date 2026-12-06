@@ -776,7 +776,16 @@
     shaman: 'monk', wolf: 'rider', bear: 'rider', sapper: 'craft', ram: 'siegeRam', giantRam: 'siegeRam', mammoth: 'siegeTower' };
   const HORDE_SPR = { goblin: 'gobknife', warlord: 'chief', orcKing: 'bearlord' }; // za ľudí: goblin s nožíkom, vojvodca = náčelník, veľkráľ = medvedí vojvoda (jemná kresba z PixelLabu)
   // piesočný ostrov: vlastní nakazení piesoční ľudia (zatiaľ dve jednotky z PixelLabu), ostatné druhy ešte orkovia
-  const DESERT_SPR = { goblin: 'dualblade', orc: 'desertwar' }, DESERT_KIN = { dualblade: 1, desertwar: 1 };
+  const DESERT_SPR = { goblin: 'dualblade', orc: 'desertwar', garcher: 'rifleman' }, DESERT_KIN = { dualblade: 1, desertwar: 1, rifleman: 1 };
+  const isGun = e => foeSpr(e.d.spr) === 'rifleman'; // púštny strelec strieľa z pušky: zásah hneď pri výstrele, bez strely
+  function gunShot(e, tgt, tx) {
+    e._shotAt = performance.now(); // snímky výstrelu (záblesk, spätný ráz) podľa času výstrelu
+    const mo = acidMouth(e);
+    for (let k = 0; k < 5; k++) part(e.x + mo.dx, e.y + mo.dy, (Math.random() - 0.5) * 10, -4 - Math.random() * 8, 0.5 + Math.random() * 0.3, ['#d8d0c0', '#a8a090', '#f8d860'][k % 3], -4); // dym z hlavne
+    if (tgt === HALL) hitHall(e.d.atk, tx);
+    else if (tgt.kind) { if (st.blds.includes(tgt)) hitBuilding(tgt, e.d.atk); }
+    else if (!tgt.dead) hitUnit(tgt, e.d.atk);
+  }
   const foeSpr = k => (st.mission && landOfMission(st.mission).race === 'desert' && DESERT_SPR[k]) || (foeRace() === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
   // nové druhy nepriateľov podľa čísla misie; veľkráľ (kľúč 10) prichádza v hlavnom meste vlastného územia (jeho posledná misia)
   const enemyIntro = m => {
@@ -2344,6 +2353,7 @@
           if (tgt === HALL) { tx = Math.max(hrr.x0 + 2, Math.min(hrr.x1 - 2, e.x)); ty = hrr.y0 + 4; }
           else if (tgt.kind) { tx = bCenter(tgt).x; ty = tileY(tgt.r) + 4; }
           else { tx = tgt.x; ty = tgt.y - (tgt.fly ? 16 : 6); }
+          if (isGun(e)) { gunShot(e, tgt, tx); return; }
           const mo = acidMouth(e); st.eproj.push({ x: e.x + mo.dx, y: e.y + mo.dy, tx, ty, tgt, dmg: e.d.atk, acid: !!e.d.acid });
         });
         return;
@@ -4185,6 +4195,10 @@
     if (e.healTgt && !e.healTgt.dead && e.d.heals && set[e.healTgt.y < e.y - 2 ? 6 : 2].atk) { e.face8 = e.healTgt.y < e.y - 2 ? 6 : 2; const c = set[e.face8].atk; return c[Math.floor(performance.now() / 120) % c.length]; } // mních lieči: kúzlo len smerom hore a dole, snímky útoku dokola (ako liečiteľ hráča)
     const v = set[e.face8];
     if (e.d.bomb && e.fuse > 0) return v.atk[Math.min(v.atk.length - 1, Math.floor((1 - e.fuse / BOMB_FUSE) * v.atk.length))]; // kyselinová bomba sa nafukuje
+    if (set.gun) { // puška (snímky PixelLabu: 0 dvíha, 1–2 mieri, 3 výstrel so zábleskom): po výstrele záblesk, potom spätný ráz, pri čakaní na ďalší výstrel mieri
+      const t = (performance.now() - (e._shotAt || -1e9)) / 1000;
+      if (t < 0.2) return v.atk[3]; if (t < 0.34) return v.atk[1]; if (t < 0.46) return v.atk[0]; if (busy) return v.atk[2];
+    }
     if (set.bow) { if (e.lunge > 0) return v.atk[1]; if (busy) return v.atk[0]; }
     if (set.slashT) { // dlhší sek s efektom (trubec roja: ružový šľah kosákov) – úder trvá len 0,15 s, šľah ostane vidieť dlhšie
       const now = performance.now();
@@ -8243,7 +8257,7 @@
     }
     if (!tg) { e.foe = null; if (e.d.fly) moveTo(e, e.guard.x, e.guard.y, sp, dt); else campStep(e, e.guard.x, e.guard.y, sp, dt); return; }
     e.aimP = { x: tg.x, y: tg.y };
-    if (e.d.ranged && td <= e.d.ranged) { attack(() => st.eproj.push({ x: e.x + acidMouth(e).dx, y: e.y + acidMouth(e).dy, tx: tg.x, ty: tg.y - (tg.fly ? 16 : 6), tgt: tg, dmg: e.d.atk, acid: !!e.d.acid })); return; }
+    if (e.d.ranged && td <= e.d.ranged) { attack(() => isGun(e) ? gunShot(e, tg, tg.x) : st.eproj.push({ x: e.x + acidMouth(e).dx, y: e.y + acidMouth(e).dy, tx: tg.x, ty: tg.y - (tg.fly ? 16 : 6), tgt: tg, dmg: e.d.atk, acid: !!e.d.acid })); return; }
     if (td < (tg.siege ? 17 : 12)) { e.foe = tg; attack(() => hitUnit(tg, e.d.atk * 0.7)); return; }
     if (e.d.fly || tg.fly) { e.anim += dt * 8; moveTo(e, tg.x, tg.y, sp, dt); return; }
     campStep(e, tg.x, tg.y, sp, dt);
@@ -8668,10 +8682,12 @@
     // okno ako vo výskume: obrázok na podstavci, názov, hodnota teraz → potom, dieliky a pod ním zelené tlačidlo s cenou
     // krátky dôvod priamo na sivom tlačidle (celé vysvetlenie povie ťuk)
     const shortWhy = w => /nasadený/.test(w) ? 'nenasadený' : /^Bod/.test(w) ? 'chýba bod' : /na úrovni (\d+)/.test(w) ? 'od úr. ' + w.match(/na úrovni (\d+)/)[1] : 'ďalšia úroveň';
+    let scope = ''; // okná schopností majú rovnaké názvy (Obnova, Sila) – efekt kúpy patrí len oknu tej schopnosti, ktorú hráč vylepšil
     const shop = (cls, pic, name, sub, pips, cost, ok, why, buy, badge) => { // badge = štítok nad oknom (napr. od úrovne 10)
+      const key = scope + ':' + name;
       if (!active) { ok = false; why = 'Vylepšovať sa dá len nasadený hrdina – ťukni na jeho meno a nasaď ho'; } // nenasadený hrdina: len na pozretie
       const b = document.createElement('div'), rich = (st.chest || 0) >= cost;
-      const just = heroJust && heroJust.hero === id && heroJust.key === name && performance.now() - heroJust.t < 1500;
+      const just = heroJust && heroJust.hero === id && heroJust.key === key && performance.now() - heroJust.t < 1500;
       b.className = 'resItem hItem ' + cls + (cost == null ? ' rDone' : ok && rich ? ' rBuy' : ok ? ' rPoor' : ' rLock') + (just ? ' rJust' : '');
       b.innerHTML = (badge ? '<em class="opt lvlReq">' + badge + '</em>' : '') + '<div class="win"><div class="side front"><span class="pic"><img src="' + pic + '" alt=""></span><b>' + name + '</b>' + (sub ? '<span class="hv">' + sub + '</span>' : '') + (pips || '') + '</div></div>' +
         (cost == null ? '' : ok ? '<button class="buyBtn' + (rich ? '' : ' off') + '"><img src="' + UI_ICONS.coinsFine + '" alt="">' + cost + '</button>' // chýbajú len peniaze: sivá cena
@@ -8683,7 +8699,7 @@
         if (!ok) { no(why); return; }
         if (!rich) { no('Chýba ' + (cost - (st.chest || 0)) + ' zlatiek – zlatky získaš v misiách'); return; }
         st.chest -= cost; saveJSON(sk('chest'), st.chest); updateChest();
-        heroJust = { hero: id, key: name, pop: cls === 'spc' ? 'Špeciál!' : heroDelta(sub), t: performance.now() };
+        heroJust = { hero: id, key, pop: cls === 'spc' ? 'Špeciál!' : heroDelta(sub), t: performance.now() };
         withHero(id, buy); AUDIO.play('upgrade'); heroViews(); // vylepšenie patrí hrdinovi tejto karty
       });
       return b;
@@ -8718,6 +8734,7 @@
         (pend ? ' · <span class="pendTxt">' + pend + '× vylepšenie</span>' : '') + '</small></span>';
       sl.appendChild(r);
       // pod schopnosťou tri bublinky vylepšení: rýchlosť obnovy, sila (či trvanie), špeciál (sprístupní sa na úrovni 10, 20, 30)
+      scope = sid;
       const x = abx(sid, m), fxk = ABIL_FX[sid] || 'pow', ug = document.createElement('div'); ug.className = 'resGrid hGrid abxGrid';
       const add = kind => () => { m.abx[sid] = Object.assign({ cd: 0, pow: 0, sp: 0 }, m.abx[sid]); m.abx[sid][kind]++; saveKing(); };
       const noPend = 'Vylepšenie schopnosti sa sprístupní s jej ďalšou úrovňou – schopnosť rastie používaním v boji';

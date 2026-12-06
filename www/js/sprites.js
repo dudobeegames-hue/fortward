@@ -1348,7 +1348,7 @@ function infectFrame(fr, d, race) {
   const bh = bot - top + 1;
   // 1) farba rasy -> fialová podľa jasu
   for (let i = 0; i < W * H; i++) {
-    if (!op(i) || dark(i)) continue;
+    if (!op(i) || dark(i) || (fr.keepMask && fr.keepMask[i])) continue; // keepMask: body bez nakazenia (záblesk výstrelu)
     const [h, s, v] = hsv(i);
     if (!isFac(h, s, v)) continue;
     fac[i] = 1;

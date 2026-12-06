@@ -499,6 +499,18 @@ function initOrcSprites() {
   // piesoční ľudia z PixelLabu, jemná kresba: dunový šabliar so štítom (desertwar-art.js) a bojovník s dvoma čepeľami (dualblade-art.js)
   lazySpr('desertwar8', () => buildArt8(DESERTWAR_ART, null, 3));
   lazySpr('dualblade8', () => buildArt8(DUALBLADE_ART, null, 3));
+  // púštny strelec s puškou s rozšírenou hlavňou (rifleman-art.js): atk = mierenie, výstrel so zábleskom, spätný ráz, sklopenie
+  lazySpr('rifleman8', () => { // snímka výstrelu (atk[3]): body, ktoré pribudli oproti mieriacej snímke, sú záblesk – nakazenie ho neprefarbí na fialovo
+  const s = buildArt8(RIFLEMAN_ART, null, 3);
+  for (const v of s) {
+    const f = v.atk[3], g = v.atk[2], a = f.px && f.px.data, b = g.px && g.px.data;
+    if (!a || !b || a.length !== b.length) continue;
+    const m = new Uint8Array(a.length / 4);
+    for (let i = 0; i < m.length; i++) if (a[i * 4 + 3] && (a[i * 4] !== b[i * 4] || a[i * 4 + 1] !== b[i * 4 + 1] || a[i * 4 + 2] !== b[i * 4 + 2] || !b[i * 4 + 3])) m[i] = 1;
+    f.keepMask = m;
+  }
+  return Object.assign(s, { gun: true });
+});
   // trubec roja z PixelLabu, jemná kresba (drone-art.js): prvá hmyzia jednotka (zatiaľ len v nekonečnej obrane), atk = vzpätie a sek oboma kosákmi
   lazySpr('drone8', () => { const set = buildArt8(DRONE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; }); // státie zo snímky behu (rotácie z PixelLabu môžu mať iné farby)
   lazySpr('drone', () => SPR.drone8[2].walk);
