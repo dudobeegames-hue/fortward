@@ -1331,6 +1331,7 @@ const INF_FACTION = {
   human: (h, s, v) => h >= 200 && h <= 255 && s >= 0.35 && v >= 0.25,
   orc: (h, s, v) => h >= 15 && h <= 42 && v >= 0.45 && (s >= 0.8 || (v >= 0.9 && s >= 0.6)),
   desert: (h, s, v) => h >= 36 && h <= 56 && s >= 0.58 && v >= 0.45, // zlatý turban, šerpa a výšivky (koža a koža remeňov ostanú)
+  undead: (h, s, v) => h >= 168 && h <= 192 && s >= 0.5 && v >= 0.4, // tyrkysová žiara #35ddda (okná, runy, kryštál, pás zástavy)
 };
 function infectFrame(fr, d, race) {
   const W = fr.c.width, H = fr.c.height, hd = W > fr.w + 0.5, src = fr.px || fr.c.getContext('2d').getImageData(0, 0, W, H);

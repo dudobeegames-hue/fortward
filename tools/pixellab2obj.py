@@ -1,12 +1,15 @@
 """Prevod budovy (objektu) z PixelLabu do JS súboru pre hru – jemná kresba (dvojnásobná mriežka, hra ju kreslí v polovičnej veľkosti).
 
-Použitie: python tools/pixellab2obj.py <výstup.js> <MENO_KONŠTANTY> <obrázok úrovne 1> [<obrázok úrovne 2> …]
+Použitie: python tools/pixellab2obj.py [--snap16] <výstup.js> <MENO_KONŠTANTY> <obrázok úrovne 1> [<obrázok úrovne 2> …]
+--snap16: farby sa vopred zaokrúhlia na 16 úrovní na kanál (ako hra, PX_LEVELS) tak, aby si zachovali odtieň –
+  hra by inak tmavé sivé zaokrúhlila po kanáloch a dostali by nádych (napr. modrošedá #3a3e4a -> zelenkastá #334444).
 Cesty k obrázkom sú od koreňa projektu, napr. Grafika/Ludia/budovy/veze/1_AT/1/rotations/*.png (hviezdička = jediný súbor v priečinku).
 Každá úroveň sa oreže na kresbu (bez prázdneho okraja; pri rovnakom plátne všetky spoločným rámom) a doplní na párny rozmer, aby jej polovica bola v celých bodoch hry;
 spodok kresby je päta budovy (hra ju postaví na spodok políčka). Farby sa neobmedzujú na PAL – budovy majú vlastné odtiene,
 uloží sa spoločná paleta všetkých úrovní a riadky znakov (každý znak = index farby, '.' = priehľadné).
 """
 import glob
+import itertools
 import json
 import os
 import sys
@@ -16,8 +19,24 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 CHARS = [chr(c) for c in range(33, 127) if chr(c) not in '."\'\\`']
 
 
+LV16 = [round(i * 255 / 15) for i in range(16)]
+
+
+def snap16(h):
+    """najbližšia farba so 16 úrovňami na kanál, ktorá drží jas aj odtieň (YCbCr, chróma vážená viac)"""
+    c = tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+    ycc = lambda q: (0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2], q[2] - (0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2]), q[0] - (0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2]))
+    y0, b0, r0 = ycc(c)
+    cands = itertools.product(*[[q for q in LV16 if abs(q - v) < 17] for v in c])
+    best = min(cands, key=lambda q: (ycc(q)[0] - y0) ** 2 + 2.5 * ((ycc(q)[1] - b0) ** 2 + (ycc(q)[2] - r0) ** 2))
+    return '#%02x%02x%02x' % best
+
+
 def main():
-    out, name, paths = sys.argv[1], sys.argv[2], sys.argv[3:]
+    args = sys.argv[1:]
+    snap = '--snap16' in args
+    args = [a for a in args if a != '--snap16']
+    out, name, paths = args[0], args[1], args[2:]
     pal, levels = [], []
     files = [sorted(glob.glob(os.path.join(ROOT, p)))[0] for p in paths]
     ims = [Image.open(f).convert('RGBA') for f in files]
@@ -46,6 +65,7 @@ def main():
         levels.append(rows)
         print('%s: %dx%d px (v hre %gx%g bodov)' % (os.path.relpath(f, ROOT), pw, ph, pw / 2, ph / 2))
     assert len(pal) <= len(CHARS), 'priveľa farieb: %d' % len(pal)
+    if snap: pal = [snap16(c) for c in pal]  # znaky ostanú, len farby sa zaokrúhlia (duplicitné odtiene nevadia)
     js = ["'use strict';",
           '// %s: budova z PixelLabu, jemná kresba (hra ju kreslí v polovičnej veľkosti). Vygenerované: tools/pixellab2obj.py – ručne neupravovať.' % name,
           '// pal = farby, lv = úrovne (riadky znakov: znak = index v pal, \'.\' = priehľadné)',

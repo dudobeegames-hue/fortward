@@ -744,6 +744,8 @@
   const mapBarH = () => Math.max(0, ($('mapBar').offsetHeight || 86) - 28);
   const mapViewBottom = () => mapCamMax() + H - mapBarH() * DPR / S; // najnižší viditeľný riadok mapy (pri posunutí nadol)
   const isOrc = () => st.race === 'Orkovia';
+  const isUndead = () => st.race === 'Nemŕtvi'; // nemŕtvi: zatiaľ stavajú a bojujú ako ľudia, vlastná je citadela a duchová veža
+  const landRace = () => isOrc() ? 'orc' : isUndead() ? 'undead' : 'human'; // rasa vlastného územia (začína sa na ňom)
   // územie, ktorého mapa je práve zobrazená (st.land); poradie území aj čísla misií závisia od rasy hráča (orderLands vo world.js)
   const curLand = () => landById(st.land) || LANDS[0];
   const nodeOf = m => m - curLand().first;    // index uzla (provincie) mapy pre misiu m
@@ -2850,7 +2852,58 @@
     for (let k = 0; k < 4; k++) part(c.x, tileY(b.r) + T, (Math.random() - 0.5) * 20, -Math.random() * 10, 0.3, '#c6a272', 40);
   }
 
+  // duchová veža nemŕtvych: nestrieľa – okná zablysnú a o DRAIN_DELAY s sa pod cieľom rozsvieti rovnaká žiara a ubudne mu život
+  const DRAIN_DELAY = 1, DRAIN_GLOW = 0.75;
+  function soulDrain(b) {
+    const c = bCenter(b), rng = bRange(b);
+    let best = null, bd = 1e9;
+    for (const e of st.enemies) {
+      if (e.dead || e.y < G.gy0 + 4 || Math.hypot(e.x - c.x, e.y - c.y) > rng) continue;
+      const t = tileAt(e.x, e.y), v = st.dist[t.r * G.cols + t.c] || 0;
+      if (v < bd) { bd = v; best = e; }
+    }
+    if (!best) return false;
+    b.litAt = performance.now();
+    (st.drains || (st.drains = [])).push({ tgt: best, t: DRAIN_DELAY, dmg: bDmg(b) });
+    return true;
+  }
+  function updateDrains(dt) {
+    const now = performance.now();
+    if (st.drainFx) st.drainFx = st.drainFx.filter(f => now - f.at < DRAIN_GLOW * 1000);
+    if (!st.drains || !st.drains.length) return;
+    for (const d of st.drains) {
+      if ((d.t -= dt) > 0) continue;
+      d.done = true;
+      const e = d.tgt;
+      if (e.dead || !st.enemies.includes(e)) continue;
+      damage(e, d.dmg);
+      const h = e.h || 8, sparks = Array.from({ length: 9 }, (_, k) => ({ dx: (Math.random() - 0.5) * 9, dy: -Math.random() * h, vy: -(10 + Math.random() * 14), sway: Math.random() * 6.28, hot: k % 3 === 0 }));
+      (st.drainFx || (st.drainFx = [])).push({ e, x: e.x, y: e.y, at: now, sparks }); // život stúpa z nepriateľa (iskry v jemnej grafike)
+    }
+    st.drains = st.drains.filter(d => !d.done);
+  }
+  // žiara pod vysatým nepriateľom v jemnej grafike (pol bodu hry): elipsa s jasným okrajom sa rozšíri a vybledne, z nepriateľa stúpajú iskry
+  const fineRect = (x, y, w, h) => g.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h);
+  function drawDrainGlow(fx, now) {
+    const p = (now - fx.at) / 1000; if (p > DRAIN_GLOW) return;
+    const e = fx.e, x = e.dead ? fx.x : e.x, y = e.dead ? fx.y : e.y, a = 1 - p / DRAIN_GLOW;
+    const rx = 4 + p * 9, ry = Math.max(1.5, rx * 0.42), op = g.globalCompositeOperation;
+    g.globalCompositeOperation = 'lighter';
+    for (let j = -ry * 2; j <= ry * 2; j++) { // riadky po pol bode
+      const dy = j / 2, w = Math.round(rx * 2 * Math.sqrt(Math.max(0, 1 - (dy / ry) * (dy / ry)))) / 2;
+      g.globalAlpha = 0.55 * a; g.fillStyle = '#33dddd'; fineRect(x - w, y + dy, 2 * w + 0.5, 0.5);
+      g.globalAlpha = 0.35 * a * (1 - Math.abs(dy) / ry); g.fillStyle = '#eeffff'; fineRect(x - w * 0.5, y + dy, w + 0.5, 0.5); // jasnejší stred
+      g.globalAlpha = a; g.fillStyle = '#aaffff'; fineRect(x - w, y + dy, 0.5, 0.5); fineRect(x + w, y + dy, 0.5, 0.5); // okraj
+    }
+    for (const s of fx.sparks) { // iskry duše stúpajú a kolíšu sa
+      const sx = x + s.dx + Math.sin(s.sway + p * 9) * 1.2, sy = y + s.dy + s.vy * p;
+      g.globalAlpha = a; g.fillStyle = s.hot ? '#eeffff' : '#33dddd'; fineRect(sx, sy, 0.5, 0.5);
+      g.globalAlpha = a * 0.45; g.fillStyle = '#33dddd'; fineRect(sx, sy + 0.5, 0.5, 0.5); // chvostík
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = op;
+  }
   function fireFrom(b) {
+    if (b.kind === 'tower' && PLAY_RACE === 'undead') return soulDrain(b);
     const def = BUILD[b.kind], c = bCenter(b);
     return shoot(c.x, c.y, c.x, tileY(b.r) + T - (b.kind === 'mage' ? 39 : 28), bRange(b), b.spec === 'fire' ? 'farrow' : def.proj, def.speed * (b.spec === 'sniper' ? 1.4 : 1), bDmg(b), def.splash || 0);
   }
@@ -4032,6 +4085,7 @@
       else { p.x += p.vx * step; p.y += p.vy * step; }
     }
     st.proj = st.proj.filter(p => !p.done);
+    updateDrains(dt); // duchová veža: vysatie života po zablysnutí
     // šípy goblinov
     for (const p of st.eproj) {
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), stp = (p.acid ? 95 : 130) * dt; // kyselina letí pomalšie ako šíp
@@ -5075,6 +5129,13 @@
       hallLink(b, x0, y0); // veža hneď vedľa hradu: kúsok hradby od jej stredu pod okraj hradu (ako pri hradbe vedľa hradu)
       const bx = x0 + bW(b) * T / 2 - Math.floor(spr.w / 2) + artDX(b.kind); // stred stavby (aj širšej na viacerých políčkach)
       g.drawImage(bldCanvas(spr, time, b.c * 0.7 + b.r * 0.3), bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h); // w, h v bodoch hry (jemná kresba má plátno 2×); zástavy vejú
+      const litP = b.litAt ? (performance.now() - b.litAt) / 1000 : 9;
+      if (litP < 0.8 && b.kind === 'tower' && PLAY_RACE === 'undead' && USPR.towerLit) { // duchová veža: okná a kryštál sa rozžiaria len pri vysatí, žiara dozneje
+        const op = g.globalCompositeOperation;
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = litP < 0.15 ? 1 : 1 - (litP - 0.15) / 0.65;
+        g.drawImage(USPR.towerLit[Math.max(1, Math.min(5, b.lvl)) - 1].c, bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h);
+        g.globalAlpha = 1; g.globalCompositeOperation = op;
+      }
       if (b.holyT > 0) holyGlow(spr, bx, y0 + T + 1 - spr.h, b.holyT, time);
       if (b.kind === 'ballista' && hasTurret(b)) { // otočná balista na plošine (v pokoji mieri na sever k horde)
         const f = b.face == null ? 6 : b.face, tu = BSPR.ballistaTurret[f], p = turretAt(b), a = f * Math.PI / 4, rec = b.fired > 0.13 ? 1 : 0;
@@ -6174,7 +6235,7 @@
   // (ľudia bledomodrí, orkovia oranžoví); nehýbe sa – bez vĺn, lodí a ohňov. Hráč ju prepína ikonkou vľavo dole ----
   let mapStyle = 'live'; // každá nová aj načítaná hra začína živou mapou; námornícka platí len do ďalšieho načítania
   // rasa, ktorá provinciu drží (nie strana hráča): za orkov je „horda“ protivník, teda ľudia
-  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : 'human') : myRace();
+  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : curLand().race === 'undead' ? 'undead' : 'human') : myRace();
   // tóny papierovej mapy (od tieňa k svetlu) – všetko sa kreslí po bodoch a ditheruje (Bayer 4×4) do týchto rámp
   const PR = Object.fromEntries(Object.entries({
     paper:  ['#4a3420', '#664a2c', '#84653c', '#a2804e', '#bc9a62', '#d0b276', '#dfc68c', '#ead6a2', '#f3e4b8'],
@@ -6463,7 +6524,7 @@
   const markLandSeen = id => { const a = landsSeen(); if (!a.includes(id)) { a.push(id); saveJSON(sk('lands'), a); } };
   const worldPct = () => Math.round(Math.min(st.unlocked - 1, MAX_MISSION) / MAX_MISSION * 100);
   const landReached = l => st.unlocked >= l.first && landsSeen().includes(l.id);
-  const myRace = () => isOrc() ? 'orc' : 'human';
+  const myRace = landRace;
   // papier okolo mapy: mapy sa kreslia s pásom mora navyše, aby papier pokračoval aj na širšom displeji a pri posune
   const PPX = 48, PPY = 40;
   let worldGeom = null;
@@ -7006,6 +7067,7 @@
       if (st.king && !st.king.dead) objs.push({ y: st.king.y, f: () => sunk(st.king, () => drawFighter(st.king, heroDef().spr)) });
       else if (st.king && kingLying(st.king)) objs.push({ y: st.king.y, f: () => drawDeadKing(st.king, time) });
     }
+    for (const fx of st.drainFx || []) objs.push({ y: (fx.e.dead ? fx.y : fx.e.y) - 0.6, f: () => drawDrainGlow(fx, performance.now()) }); // žiara vysatia pod nepriateľom
     for (const e of st.enemies) {
       objs.push({ y: e.d.fly ? 9990 : dpt(e), id: 1e5 + (e._id || (e._id = ++enemyN)), f: () => { sunk(e, () => drawEnemy(e, time)); if (e.healTgt && !e.healTgt.dead && foeSpr(e.d.spr) === 'monk' && !SPR.monk8) drawStaffGlow(e, time); } }); // letci (netopiere) sa kreslia ponad hradby a stavby
     for (const e of st.burrows || []) objs.push({ y: e.y - 0.5, f: () => drawBurrow(e, time) }); // vrtáre pod zemou
@@ -7018,7 +7080,7 @@
         const sp = o.skin.spr(o, time); // tieň je vo vrstve tieňov (drawShadows)
         campWallSlices(g, o, o.bld, o.x - T / 2, o.y, CAMP_PIECES[foeRace()].wall); // napojenie hradby na susednú vežu
         { // tábor je v moci roja: farba rasy a vlajky fialové; vlajky vejú, ohne horia (ako stavby hráča)
-          const ir = campDesert() && o.role === 'keep' ? 'desert' : foeRace(); // púštny hrad: zlato rasy -> fialová
+          const LH = o.role === 'keep' && campLandHall(), ir = LH ? LH.race : foeRace(); // hrad rasy územia: jej farba -> fialová
           const isp = infectBldSpr(sp, ir), cv = bldCanvas(isp, time, o.x * 0.07 + o.y * 0.03);
           g.drawImage(isp === sp ? infectCanvas(cv, ir) : cv, Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h);
         }
@@ -7214,6 +7276,9 @@
   // ---- rasa hráča: podoba a názvy jeho stavieb (logika ostáva rovnaká, menia sa len obrázky a mená) ----
   const HUMAN_NAMES = {};
   for (const k in BUILD) HUMAN_NAMES[k] = { name: BUILD[k].name, short: BUILD[k].short, desc: BUILD[k].desc };
+  const UNDEAD_NAMES = { // nemŕtvi: vlastné mená len pre vlastné stavby (ostatné zatiaľ ľudské)
+    tower: { name: 'Duchová veža', short: 'Veža', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
+  };
   const ORC_NAMES = {
     wall:     { name: 'Drevená hradba',    short: 'Hradba',    desc: 'Zatarasí cestu – ľudia ju musia rozbiť alebo obísť. Vylepšením pribudnú kostené hroty a železné pláty' },
     paving:   { name: 'Doskový chodník',   short: 'Dosky',     desc: 'Hrubé dosky pribité železnými klincami – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
@@ -7238,9 +7303,10 @@
   const unlockName = u => (BUILD[u.id] && BUILD_RACE === 'orc') ? BUILD[u.id].name : u.name;
   function applyRace() {
     BUILD_RACE = isOrc() ? 'orc' : 'human';
+    PLAY_RACE = isUndead() ? 'undead' : BUILD_RACE;
     UNLOCK_RACE = BUILD_RACE;
-    if (LANDS[0].race !== BUILD_RACE) { // vlastné územie rasy ide prvé; mapa sa otvorí na ňom (loadSlot potom vyberie územie podľa postupu)
-      orderLands(BUILD_RACE); worldMis = null; worldGeom = null; swarmOrd = null;
+    if (LANDS[0].race !== landRace()) { // vlastné územie rasy ide prvé; mapa sa otvorí na ňom (loadSlot potom vyberie územie podľa postupu)
+      orderLands(landRace()); worldMis = null; worldGeom = null; swarmOrd = null;
       for (const k in islandCache) delete islandCache[k];
       if (island) setLand(LANDS[0].id);
     }
@@ -7250,8 +7316,8 @@
     for (const k in KTYPES) KTYPES[k].name = U.kt[k];
     Object.assign(UNIT_PLURAL, U.plural);
     if (st.hero && !ownsHero(st.hero)) setActiveHero('king');
-    for (const k in BUILD) Object.assign(BUILD[k], HUMAN_NAMES[k], BUILD_RACE === 'orc' ? ORC_NAMES[k] : null);
-    if (previewRace !== BUILD_RACE) { for (const k in previewCache) delete previewCache[k]; previewRace = BUILD_RACE; }
+    for (const k in BUILD) Object.assign(BUILD[k], HUMAN_NAMES[k], BUILD_RACE === 'orc' ? ORC_NAMES[k] : null, isUndead() ? UNDEAD_NAMES[k] : null);
+    if (previewRace !== PLAY_RACE) { for (const k in previewCache) delete previewCache[k]; previewRace = PLAY_RACE; }
     if (ICONS.tower) { buildingIcons(); unitIcons(); syncHeroIcons(); }
   }
   // sprite orezaný na obrys (ikony obliehacích strojov: šikmý pohľad spredu z 3D modelu)
@@ -9164,7 +9230,7 @@
   const RACES = [
     { name: 'Ľudia',      key: 'ludia',     state: 'open',            desc: 'Rytieri, kamenné hradby a odvážni hrdinovia.',  perks: ['hradby', 'rytieri', 'hrdinovia'] },
     { name: 'Orkovia',    key: 'orkovia',   state: 'open',            desc: 'Surová sila a nekonečné hordy.',                 perks: ['sila', 'hordy', 'besnenie'] },
-    { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'soon',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
+    { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'open',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
     { name: 'Elfovia',    key: 'elfovia',   state: 'gem', price: 500, desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
     { name: 'Púštny ľud', key: 'pustny',    state: 'gem', price: 500, desc: 'Jazdci púšte, šable a spaľujúce slnko.',         perks: ['jazda', 'šable', 'oázy'] },
     { name: 'Severania',  key: 'severania', state: 'gem', price: 500, desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },

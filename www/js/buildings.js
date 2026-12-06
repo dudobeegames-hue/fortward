@@ -38,6 +38,42 @@ function artBuilding(art, i, anim, inf) {
   return lazyVariants({ c, w: c.width / 2, h: c.height / 2, hd: true, frames, noShadow: frames && frames.noShadow, fps: anim === 'fire' || anim === 'ice' || anim === 'orcFire' ? 9 : 5, px: id, src: [art, i, anim] }); // px: pixely na záblesk a siluetu bez čítania z plátna
 }
 
+// rozsvietenie tyrkysovej žiary stavby (okná, runy, kryštál nemŕtvych) v jemnej mriežke kresby (pol bodu hry): svietiace body
+// zjasnené do bielo-tyrkysovej a okolo nich žiara do vzdialenosti 3 jemných bodov, ktorá slabne; kreslí sa cez stavbu spôsobom 'lighter'
+function litOverlay(spr) {
+  const id = spr.px, W = id.width, H = id.height, a = id.data, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), o = x.createImageData(W, H), d = o.data, lit = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) { if (!a[i * 4 + 3]) continue; const [h, s, v] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (h >= 165 && h <= 195 && s >= 0.35 && v >= 0.45) lit[i] = 1; }
+  const dist = new Float32Array(W * H).fill(99), R = 3;
+  for (let i = 0; i < W * H; i++) if (lit[i]) {
+    const px = i % W, py = (i / W) | 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const qx = px + dx, qy = py + dy; if (qx < 0 || qy < 0 || qx >= W || qy >= H) continue; const k = qy * W + qx, dd = Math.max(Math.abs(dx), Math.abs(dy)) + (dx && dy ? 0.4 : 0); if (dd < dist[k]) dist[k] = dd; }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const dd = lit[i] ? 0 : dist[i]; if (dd > R + 0.5) continue;
+    const al = dd === 0 ? 255 : dd <= 1 ? 190 : dd <= 2 ? 110 : 50; // jadro, vnútorná a vonkajšia žiara (v jemných bodoch)
+    const col = dd === 0 ? [0xee, 0xff, 0xff] : dd <= 1 ? [0x77, 0xff, 0xff] : [0x33, 0xdd, 0xdd];
+    d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = al;
+  }
+  x.putImageData(o, 0, 0);
+  return { c, w: spr.w, h: spr.h };
+}
+
+// zhasnutá žiara: tyrkysové body (okná, runy, kryštál) stlmí do tmavej modrozelenej podľa jasu – stavba v pokoji nesvieti
+// (rozsvietenie kreslí litOverlay, ktorý sa robí z pôvodných farieb ešte pred stlmením)
+function dimGlow(spr) {
+  const id = spr.px, a = id.data, ramp = ['#1e2a2c', '#26393b', '#30494b', '#3c5a5c'].map(hexRGB);
+  for (let i = 0; i < a.length; i += 4) {
+    if (!a[i + 3]) continue;
+    const [h, s, v] = rgbHSV(a[i], a[i + 1], a[i + 2]);
+    if (h < 165 || h > 195 || s < 0.35 || v < 0.45) continue;
+    const c = ramp[v >= 0.9 ? 3 : v >= 0.75 ? 2 : v >= 0.6 ? 1 : 0];
+    a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2];
+  }
+  spr.c.getContext('2d').putImageData(id, 0, 0);
+  return spr;
+}
+
 // Vejúce zástavy: v hornej tretine kresby nájde žrde (zvislý pás široký 1–3 px, nad ktorým je látka širšia ako žrď)
 // a látku pri nich; látku prefarbí na modrú zástavu hradu (FLAG_BLUE, tmavý obrys ostáva) a vráti 4 snímky,
 // v ktorých sa látka vlní (pri žrdi pevná, ku koncu o 1 px hore a dole), alebo null
@@ -1686,6 +1722,10 @@ function initBuildingSprites() {
   });
   // púštny hrad z PixelLabu (desert-castle-art.js, 5 úrovní: hlinená pevnosť → sultánov palác), zlatá trojuholníková zástava veje
   if (typeof DESERT_CASTLE_ART !== 'undefined') DSPR.hall = DESERT_CASTLE_ART.lv.map((_, i) => artBuilding(DESERT_CASTLE_ART, i, 'ownFlag'));
+  // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
+  if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
+  // duchová veža nemŕtvych z PixelLabu (undead-tower-art.js, 5 úrovní, bez zástavy); lit = rozsvietené okná a kryštál pri vysatí života
+  if (typeof UNDEAD_TOWER_ART !== 'undefined') { USPR.tower = UNDEAD_TOWER_ART.lv.map((_, i) => artBuilding(UNDEAD_TOWER_ART, i, false)); USPR.towerLit = USPR.tower.map(litOverlay); USPR.tower.forEach(dimGlow); } // v pokoji tmavé okná, rozžiaria sa len pri vysatí
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);
   if (typeof ORC_CHAPEL_ART !== 'undefined') OBSPR.chapel = artBuilding(ORC_CHAPEL_ART, 0, false);
@@ -1731,10 +1771,13 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
 const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
+const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove) a duchová veža
+// rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
+let PLAY_RACE = 'human';
 const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : BSPR.wall;
 const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : BSPR.gatehouse;
 const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : BSPR.gateArt && BSPR.gateArt[wl]; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
 function bsprOf(kind, lvl) {
-  const v = (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
+  const v = (PLAY_RACE === 'undead' && USPR[kind]) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
   return Array.isArray(v) ? v[Math.max(1, Math.min(5, lvl || 1)) - 1] : v;
 }
