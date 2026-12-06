@@ -66,6 +66,10 @@ const CAMP_PIECES = {
   },
 };
 const campSize = pc => pc.size || [1, 1];
+// rasa územia misie (hra ju nastaví; editor hradov nie): na Piesočnom ostrove je srdcom tábora púštny hrad
+let campLand = () => null;
+const campDesert = () => campLand() === 'desert' && typeof DSPR !== 'undefined' && !!DSPR.hall;
+for (const r of ['orc', 'human']) { const h = CAMP_PIECES[r].hall, spr = h.spr, name = h.name; Object.assign(h, { spr: (o, t) => campDesert() ? DSPR.hall[campLvl(o)] : spr(o, t) }); Object.defineProperty(h, 'name', { get: () => campDesert() ? 'Púštny palác' : name }); }
 // úroveň stavby hradu (1–5, v uložení q.l): ako budovy hráča – viac zdravia a sily; lvlArt = mení aj vzhľad, ostatné majú číslo
 const CAMP_MAX_LVL = 5;
 const campLvl = o => Math.max(1, Math.min(CAMP_MAX_LVL, (o && o.lvl) || 1)) - 1; // index 0–4 (fixed stavby majú vždy úroveň 1)

@@ -1184,6 +1184,7 @@
 
   // ---- tábor hordy (od misie 6): stavby protivníka hore na bojisku, mimo dostrelu veží (CAMP_ROLES a CAMP_PIECES sú v js/camp.js) ----
   // rasa protivníka v misii m: ľudia či orkovia podľa územia (na vlastnom ostrove nakazená vlastná rasa); ostatné územia zatiaľ opačná rasa hráča
+  campLand = () => st.mission ? landOfMission(st.mission).race : null; // rasa územia pre stavby tábora (camp.js)
   function foeRace(m = st.mission) { const r = m ? landOfMission(m).race : null; return r === 'human' || r === 'orc' ? r : isOrc() ? 'human' : 'orc'; }
   const CAMP_DRUM = 1.2, CAMP_TOTEM = 0.015; // bubon: horda o 20 % rýchlejšia; totem: lieči 1,5 % zdravia za sekundu
   const campLive = () => st.camp ? st.camp.parts.filter(o => o.hp > 0 && o.role !== 'trap') : []; // pasce nie sú cieľ
@@ -7017,8 +7018,9 @@
         const sp = o.skin.spr(o, time); // tieň je vo vrstve tieňov (drawShadows)
         campWallSlices(g, o, o.bld, o.x - T / 2, o.y, CAMP_PIECES[foeRace()].wall); // napojenie hradby na susednú vežu
         { // tábor je v moci roja: farba rasy a vlajky fialové; vlajky vejú, ohne horia (ako stavby hráča)
-          const isp = infectBldSpr(sp, foeRace()), cv = bldCanvas(isp, time, o.x * 0.07 + o.y * 0.03);
-          g.drawImage(isp === sp ? infectCanvas(cv, foeRace()) : cv, Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h);
+          const ir = campDesert() && o.role === 'keep' ? 'desert' : foeRace(); // púštny hrad: zlato rasy -> fialová
+          const isp = infectBldSpr(sp, ir), cv = bldCanvas(isp, time, o.x * 0.07 + o.y * 0.03);
+          g.drawImage(isp === sp ? infectCanvas(cv, ir) : cv, Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h);
         }
         if (o.burnT > 0) drawBurning(o, sp, time); else o.fireSpots = null; // horiaca stavba (sud smoly z orkského vrhača)
         if (o.lvl > 1 && !o.skin.lvlArt) pxText(g, String(o.lvl), Math.round(o.x + sp.w / 2) - 4, o.y - 7, '#f8d048'); // úroveň stavby bez vlastného vzhľadu

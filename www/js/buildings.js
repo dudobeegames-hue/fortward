@@ -1684,6 +1684,8 @@ function initBuildingSprites() {
     barracks: BSPR.orcBarracks, range: BSPR.goblinRange, stables: BSPR.wolfPen, armory: BSPR.brutePit, falconry: BSPR.batCave[0],
     chapel: BSPR.shamanHut[0], workshop: BSPR.orcTent,
   });
+  // púštny hrad z PixelLabu (desert-castle-art.js, 5 úrovní: hlinená pevnosť → sultánov palác), zlatá trojuholníková zástava veje
+  if (typeof DESERT_CASTLE_ART !== 'undefined') DSPR.hall = DESERT_CASTLE_ART.lv.map((_, i) => artBuilding(DESERT_CASTLE_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);
   if (typeof ORC_CHAPEL_ART !== 'undefined') OBSPR.chapel = artBuilding(ORC_CHAPEL_ART, 0, false);
@@ -1728,6 +1730,7 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 // rasa hráča: jeho stavby sa kreslia v jej podobe (orkovia = budovy hordy z tábora); tábor protivníka berie BSPR priamo
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
+const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
 const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : BSPR.wall;
 const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : BSPR.gatehouse;
 const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : BSPR.gateArt && BSPR.gateArt[wl]; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
