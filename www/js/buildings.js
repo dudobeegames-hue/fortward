@@ -1696,6 +1696,14 @@ function initBuildingSprites() {
   if (ga1 && !tall) ix.drawImage(ga1.c, 0, -5, 16, 32);
   else { ix.drawImage(BSPR.wall[1][10].c, 0, 9); ix.drawImage(BSPR.gatehouse[1].c, 0, 0); }
   BSPR.gateIcon = tall ? ga1 : spriteFromCanvas(ic);
+  // hradby nemŕtvych: úroveň 1 = ľudská drevená hradba v palete palisády okolo citadely UTH1 (tmavé spráchnivené drevo), strechy brány tmavý kameň citadely, zástavky tyrkysové; vyššie úrovne zatiaľ ľudské
+  const UNDEAD_WALL_PAL = { '#2a0e0c': '#1a1614', '#1c140e': '#1a1614', '#1e120a': '#1a1614', '#160e0e': '#1a1614', '#190f0c': '#1a1614', '#1f120d': '#1a1614', '#26150e': '#1a1614', '#3e2614': '#1a1614', '#3c2618': '#1a1614', '#321e14': '#1a1614',
+    '#5a3a1e': '#4a3220', '#4f331f': '#4a3220', '#593922': '#4a3220', '#6e4422': '#4a3220', '#8a5a2e': '#4a3220', '#a86c38': '#6a4a30', '#c48a50': '#8a6440',
+    '#4a1612': '#1a1614', '#6c2018': '#2e2e34', '#8c2c1c': '#44444a', '#b03c24': '#5a5a60', '#3e3b44': '#2e2e34', '#636167': '#5a5a60', '#3c64c8': '#35ddda', '#22337a': '#1e8a88' };
+  const uwPal = WALL_ART.pal.map(c => UNDEAD_WALL_PAL[c] || c);
+  USPR.wall = BSPR.wall.slice(); if (WALL_ART.lv[0]) USPR.wall[0] = WALL_ART.lv[0].map((_, m) => artBuilding({ chars: WALL_ART.chars, pal: uwPal, lv: WALL_ART.lv[0] }, m, false));
+  const ug = WALL_ART.gate && WALL_ART.gate[0], ugSpr = rows => artBuilding({ chars: WALL_ART.chars, pal: uwPal, lv: [rows] }, 0);
+  USPR.gateArt = BSPR.gateArt.slice(); if (ug) USPR.gateArt[0] = Object.assign(ugSpr(ug.rows), { flags: ug.flags, v: ug.v ? ugSpr(ug.v) : null });
   // orkské podoby stavieb hráča: budovy hordy, ktoré už poznáme z tábora, plus palisáda, brána a jedový kotol
   Object.assign(OBSPR, {
     hall: [1, 2, 3, 4, 5].map(l => typeof ORC_CASTLE_ART !== 'undefined' && ORC_CASTLE_ART.lv[l - 1] ? artBuilding(ORC_CASTLE_ART, l - 1, 'ownFlag') : makeOrcKeep(l)), // pevnosť z PixelLabu (orc-castle-art.js), chýbajúce úrovne stará kresba
@@ -1763,9 +1771,9 @@ const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesoč
 const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove), strážna veža (tower) a duchová veža (na mieste smolnej, pitch)
 // rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
 let PLAY_RACE = 'human';
-const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : BSPR.wall;
+const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : PLAY_RACE === 'undead' && USPR.wall ? USPR.wall : BSPR.wall;
 const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : BSPR.gatehouse;
-const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : BSPR.gateArt && BSPR.gateArt[wl]; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
+const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : ((PLAY_RACE === 'undead' && USPR.gateArt) || BSPR.gateArt || [])[wl] || null; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
 function bsprOf(kind, lvl) {
   const v = (PLAY_RACE === 'undead' && USPR[kind]) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
   return Array.isArray(v) ? v[Math.max(1, Math.min(5, lvl || 1)) - 1] : v;
