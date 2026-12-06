@@ -182,7 +182,10 @@
 
   const lvlMul = (b, k) => 1 + k * (b.lvl - 1);
   const iceMage = b => b.kind === 'mage' && b.mode === 'ice'; // ohnivá veža prepnutá na ľadový plameň
-  const bDef = b => iceMage(b) ? BUILD.icetower : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
+  // duchová veža nemŕtvych stojí na mieste smolnej veže (druh pitch), ale strieľa po svojom: ďaleko, po jednom, vysatím života
+  const isSpirit = b => b.kind === 'pitch' && PLAY_RACE === 'undead';
+  const SPIRIT_DEF = { range: 76, dmg: 11, cd: 1.6 };
+  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
   const bDmg = b => (isTreb(b) ? TREB.dmg : 1) * bDef(b).dmg * lvlMul(b, 0.4) * (SHOOTERS[b.kind] ? 1 + 0.04 * perk('fletching') : 1) * (TRAPS[b.kind] ? 1 + 0.06 * perk('traps') : 1) * (b.spec ? SPECS[b.spec].dmg : 1);
   // trebuchet (balista za orkov): 1,5× dosah, 1,6× sila, ~2,2× pomalší, nevylepšuje sa
   const TREB = { range: 1.5, dmg: 1.6, cd: 2.2, splash: 22 };
@@ -521,12 +524,12 @@
   // V misii sa dá stavať / vylepšovať len to, čo je vyskúmané A na čo má hrad (radnica) v misii dosť vysokú úroveň (= číslo karty).
   // Položka: [druh, úroveň (0 = bez úrovne), cena, nepovinné, len pre rasu] – od 2026-11-18 sú všetky výskumy povinné
   const RES_DEF = [
-    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc']], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
-    [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120]],
+    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead']], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
+    [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human|undead'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120]],
     [['hall', 3, 900], ['tower', 3, 300], ['pitch', 3, 300], ['mage', 3, 450], ['wall', 3, 300], ['firepit', 1, 250], ['pit', 3, 220],
       ['barracks', 1, 400], ['barracks', 2, 300], ['range', 1, 400], ['range', 2, 300], ['hedge', 0, 150], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
       ['siegeRam', 0, 450], ['spear', 0, 350], ['gobknife', 0, 250, 0, 'orc']],
-    [['hall', 4, 1800], ['tower', 4, 550], ['pitch', 4, 550], ['mage', 4, 650], ['ice', 0, 400, 0, 'human'], ['wall', 4, 500, 0, 'human'], ['pit', 4, 350], ['firepit', 2, 400],
+    [['hall', 4, 1800], ['tower', 4, 550], ['pitch', 4, 550], ['mage', 4, 650], ['ice', 0, 400, 0, 'human|undead'], ['wall', 4, 500, 0, 'human|undead'], ['pit', 4, 350], ['firepit', 2, 400],
       ['barracks', 3, 550], ['barracks', 4, 500], ['stables', 1, 700], ['stables', 2, 500], ['stables', 3, 550], ['range', 3, 550], ['range', 4, 500],
       ['falconry', 1, 700], ['falconry', 2, 500], ['falconry', 3, 550], ['mine', 4, 450], ['workshop', 3, 450], ['chapel', 2, 500], ['siegeCat', 0, 800]],
     [['hall', 5, 3200], ['tower', 5, 900], ['pitch', 5, 900], ['mage', 5, 1000], ['ballista', 1, 1200], ['wall', 5, 800], ['pit', 5, 550], ['firepit', 3, 600],
@@ -535,7 +538,7 @@
   ];
   const RES = []; // všetky položky: { id, kind, lvl, cost, opt, c (karta 1–5) }
   RES_DEF.forEach((card, ci) => card.forEach(([kind, lvl, cost, opt, race]) => RES.push({ id: kind + (lvl || ''), kind, lvl, cost, opt: !!opt, c: ci + 1, race })));
-  const resOn = r => !r.race || (r.race === 'orc') === isOrc(); // výskum len pre jednu rasu (goblin s nožíkom len za orkov)
+  const resOn = r => !r.race || r.race.split('|').includes(landRace()); // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
   const RES_BY = Object.fromEntries(RES.map(r => [r.id, r]));
   st.res = new Set(); // vyskúmané (kúpené) položky; zadarmo (cena 0) platia vždy
   const resHas = id => !!RES_BY[id] && (RES_BY[id].cost === 0 || st.res.has(id));
@@ -2903,7 +2906,6 @@
     g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
   function fireFrom(b) {
-    if (b.kind === 'tower' && PLAY_RACE === 'undead') return soulDrain(b);
     const def = BUILD[b.kind], c = bCenter(b);
     return shoot(c.x, c.y, c.x, tileY(b.r) + T - (b.kind === 'mage' ? 39 : 28), bRange(b), b.spec === 'fire' ? 'farrow' : def.proj, def.speed * (b.spec === 'sniper' ? 1.4 : 1), bDmg(b), def.splash || 0);
   }
@@ -3942,7 +3944,7 @@
       b.flash = Math.max(0, b.flash - dt);
       if (b.kind === 'tower' || b.kind === 'mage' && !iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireFrom(b)) b.cd = bCd(b); }
       else if (b.kind === 'icetower' || iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireIce(b)) b.cd = bCd(b); }
-      else if (b.kind === 'pitch') { b.cd -= dt; if (b.cd <= 0 && firePitch(b)) b.cd = bCd(b); }
+      else if (b.kind === 'pitch') { b.cd -= dt; if (b.cd <= 0 && (isSpirit(b) ? soulDrain(b) : firePitch(b))) b.cd = bCd(b); }
       else if (b.kind === 'ballista') { b.cd -= dt; b.fired = Math.max(0, (b.fired || 0) - dt); if (b.cd <= 0 && (isTreb(b) ? fireTrebuchet(b) : fireBallista(b))) b.cd = bCd(b); }
       else if (b.unit) { b.unit.cd -= dt; b.unit.swing = Math.max(0, (b.unit.swing || 0) - dt); if (b.unit.cd <= 0 && fireWallUnit(b)) b.unit.cd = uCd(b.unit); }
       else if (UNIT_HOME[b.kind]) updateBarracks(b, dt);
@@ -5130,10 +5132,10 @@
       const bx = x0 + bW(b) * T / 2 - Math.floor(spr.w / 2) + artDX(b.kind); // stred stavby (aj širšej na viacerých políčkach)
       g.drawImage(bldCanvas(spr, time, b.c * 0.7 + b.r * 0.3), bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h); // w, h v bodoch hry (jemná kresba má plátno 2×); zástavy vejú
       const litP = b.litAt ? (performance.now() - b.litAt) / 1000 : 9;
-      if (litP < 0.8 && b.kind === 'tower' && PLAY_RACE === 'undead' && USPR.towerLit) { // duchová veža: okná a kryštál sa rozžiaria len pri vysatí, žiara dozneje
+      if (litP < 0.8 && isSpirit(b) && USPR.pitchLit) { // duchová veža: okná a kryštál sa rozžiaria len pri vysatí, žiara dozneje
         const op = g.globalCompositeOperation;
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = litP < 0.15 ? 1 : 1 - (litP - 0.15) / 0.65;
-        g.drawImage(USPR.towerLit[Math.max(1, Math.min(5, b.lvl)) - 1].c, bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h);
+        g.drawImage(USPR.pitchLit[Math.max(1, Math.min(5, b.lvl)) - 1].c, bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h);
         g.globalAlpha = 1; g.globalCompositeOperation = op;
       }
       if (b.holyT > 0) holyGlow(spr, bx, y0 + T + 1 - spr.h, b.holyT, time);
@@ -7277,7 +7279,8 @@
   const HUMAN_NAMES = {};
   for (const k in BUILD) HUMAN_NAMES[k] = { name: BUILD[k].name, short: BUILD[k].short, desc: BUILD[k].desc };
   const UNDEAD_NAMES = { // nemŕtvi: vlastné mená len pre vlastné stavby (ostatné zatiaľ ľudské)
-    tower: { name: 'Duchová veža', short: 'Veža', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
+    tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z opustenej veže lietajú šípy na hordu v dosahu' },
+    pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
   };
   const ORC_NAMES = {
     wall:     { name: 'Drevená hradba',    short: 'Hradba',    desc: 'Zatarasí cestu – ľudia ju musia rozbiť alebo obísť. Vylepšením pribudnú kostené hroty a železné pláty' },
@@ -7300,7 +7303,7 @@
     kt: { knight: 'Ork', spear: 'Surovec', rider: 'Vlčí jazdec', gob: 'Goblin' }, plural: { knight: 'Orkovia', rider: 'Vlčí jazdci', spear: 'Surovci', gob: 'Goblini' } };
   let previewRace = null;
   // novinky misie v rase hráča (za orkov iné poradie veží a orkské mená stavieb)
-  const unlockName = u => (BUILD[u.id] && BUILD_RACE === 'orc') ? BUILD[u.id].name : u.name;
+  const unlockName = u => (BUILD[u.id] && (BUILD_RACE === 'orc' || (isUndead() && UNDEAD_NAMES[u.id]))) ? BUILD[u.id].name : u.name;
   function applyRace() {
     BUILD_RACE = isOrc() ? 'orc' : 'human';
     PLAY_RACE = isUndead() ? 'undead' : BUILD_RACE;
@@ -7638,6 +7641,7 @@
       else if (b.kind === 'workshop') stats = 'remeselník opravuje budovy ' + craftRate(b).toFixed(1) + '/s';
       else if (b.kind === 'firepit') stats = 'horenie ' + Math.round(bDmg(b)) + '/s počas ' + FIRE_BURN + ' s';
       else if (b.kind === 'beartrap') stats = 'zastaví na ' + trapStun(b).toFixed(1) + ' s';
+      else if (isSpirit(b)) stats = 'vysatie ' + Math.round(bDmg(b)) + ' jednému nepriateľovi · dosah ' + Math.round(bRange(b)) + ' · každé ' + bCd(b).toFixed(1) + ' s';
       else if (b.kind === 'pitch') stats = 'smola ' + Math.round(bDmg(b)) + ' každému pri veži a pri hradbách v okolí · zlepí na ' + (1.5 + 0.2 * (b.lvl - 1)).toFixed(1) + ' s';
       else if (b.kind === 'icetower' || iceMage(b)) stats = 'spomalí na ' + (BUILD.icetower.chill + 0.3 * (b.lvl - 1)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (isTreb(b)) stats = 'balvan ' + Math.round(bDmg(b)) + ' celej skupine · dosah ' + Math.round(bRange(b)) + ' · výstrel každých ' + bCd(b).toFixed(1) + ' s';

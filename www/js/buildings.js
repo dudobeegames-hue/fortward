@@ -59,21 +59,6 @@ function litOverlay(spr) {
   return { c, w: spr.w, h: spr.h };
 }
 
-// zhasnutá žiara: tyrkysové body (okná, runy, kryštál) stlmí do tmavej modrozelenej podľa jasu – stavba v pokoji nesvieti
-// (rozsvietenie kreslí litOverlay, ktorý sa robí z pôvodných farieb ešte pred stlmením)
-function dimGlow(spr) {
-  const id = spr.px, a = id.data, ramp = ['#1e2a2c', '#26393b', '#30494b', '#3c5a5c'].map(hexRGB);
-  for (let i = 0; i < a.length; i += 4) {
-    if (!a[i + 3]) continue;
-    const [h, s, v] = rgbHSV(a[i], a[i + 1], a[i + 2]);
-    if (h < 165 || h > 195 || s < 0.35 || v < 0.45) continue;
-    const c = ramp[v >= 0.9 ? 3 : v >= 0.75 ? 2 : v >= 0.6 ? 1 : 0];
-    a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2];
-  }
-  spr.c.getContext('2d').putImageData(id, 0, 0);
-  return spr;
-}
-
 // Vejúce zástavy: v hornej tretine kresby nájde žrde (zvislý pás široký 1–3 px, nad ktorým je látka širšia ako žrď)
 // a látku pri nich; látku prefarbí na modrú zástavu hradu (FLAG_BLUE, tmavý obrys ostáva) a vráti 4 snímky,
 // v ktorých sa látka vlní (pri žrdi pevná, ku koncu o 1 px hore a dole), alebo null
@@ -1725,7 +1710,9 @@ function initBuildingSprites() {
   // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
   if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
   // duchová veža nemŕtvych z PixelLabu (undead-tower-art.js, 5 úrovní, bez zástavy); lit = rozsvietené okná a kryštál pri vysatí života
-  if (typeof UNDEAD_TOWER_ART !== 'undefined') { USPR.tower = UNDEAD_TOWER_ART.lv.map((_, i) => artBuilding(UNDEAD_TOWER_ART, i, false)); USPR.towerLit = USPR.tower.map(litOverlay); USPR.tower.forEach(dimGlow); } // v pokoji tmavé okná, rozžiaria sa len pri vysatí
+  if (typeof UNDEAD_TOWER_ART !== 'undefined') { USPR.pitch = UNDEAD_TOWER_ART.lv.map((_, i) => artBuilding(UNDEAD_TOWER_ART, i, false)); USPR.pitchLit = USPR.pitch.map(litOverlay); } // okná v pokoji tyrkysové ako v kresbe (nepulzujú), pri vysatí sa rozžiaria
+  // opustená strážna (lukostrelecká) veža nemŕtvych z PixelLabu (undead-archer-art.js, 5 úrovní), tyrkysová trojuholníková zástava veje
+  if (typeof UNDEAD_ARCHER_ART !== 'undefined') USPR.tower = UNDEAD_ARCHER_ART.lv.map((_, i) => artBuilding(UNDEAD_ARCHER_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);
   if (typeof ORC_CHAPEL_ART !== 'undefined') OBSPR.chapel = artBuilding(ORC_CHAPEL_ART, 0, false);
@@ -1771,7 +1758,7 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
 const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
-const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove) a duchová veža
+const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove), strážna veža (tower) a duchová veža (na mieste smolnej, pitch)
 // rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
 let PLAY_RACE = 'human';
 const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : BSPR.wall;
