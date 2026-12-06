@@ -646,8 +646,8 @@ function initSprites() {
   for (const k in RACE_ART) SPR['race_' + k] = [buildOutlined(RACE_ART[k], RACE_PAL[k])];
   // lukostrelec zo strelnice (pešia jednotka) – rovnaký vojak, druhá snímka s prekročenými nohami
   SPR.footArcher = [buildSprite(DEF_ARCHER), buildSprite(DEF_ARCHER.slice(0, 14).concat(['....KddK.KddK.', '....KKK...KKK.']))];
-  lazySpr('footArcherG8', () => Object.assign(buildArt8(ARCHER_ART, PAL_GOLD_ARCHER, 4), { bow: true })); // zlaté brnenie (strelnica 5. úrovne)
-  lazySpr('footArcher8', () => Object.assign(buildArt8(ARCHER_ART, null, 4), { bow: true })); // lukostrelec v 8 smeroch z PixelLabu (archer-art.js), atk: napnutie, výstrel; bow: ako nepriateľ napína luk
+  lazySpr('footArcherG8', () => Object.assign(buildArt8(ARCHER_ART, PAL_GOLD_ARCHER, 4), { bow: true, bowF: ARCHER_BOW })); // zlaté brnenie (strelnica 5. úrovne)
+  lazySpr('footArcher8', () => Object.assign(buildArt8(ARCHER_ART, null, 4), { bow: true, bowF: ARCHER_BOW })); // lukostrelec v 8 smeroch z PixelLabu (archer-art.js), atk: napnutie, výstrel; bow: ako nepriateľ napína luk
   SPR.knight = [buildSprite(DEF_KNIGHT)];
   SPR.mage = [buildSprite(DEF_MAGE)];
   SPR.soldier = SOLDIER_LEGS.map(l => buildSprite(SOLDIER_BODY.concat(l)));
@@ -1114,10 +1114,13 @@ function buildSorcArt8() {
   });
   return set;
 }
+// lukostrelec z PixelLabu (archer-art.js, 4 snímky útoku): zdvihne luk, napína, mieri, vystrelí
+const ARCHER_BOW = { prep: [0, 1], aim: 2, shot: 3 };
 function buildPaladinArt8() {
   const set = buildArt8(PALADIN_ART, null, 2.6); // krátke kroky v kresbe – snímka každých 2,6 bodu, inak sa nohy kĺžu
+  set.wind = [0, 1]; set.seq = [2, 3]; set.seqT = 0.3; // 4 snímky: napriahnutie (kladivo dvíha, nad hlavou), počas úderu dopad a dokončenie
   set.forEach((v, d) => {
-    v.slash = v.atk[1];
+    v.slash = v.atk[2];
     const fr = v.slash, W = fr.c.width, H = fr.c.height, k = W / fr.w, px = fr.px.data, a = d * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
     const fx = W / 2, fy = H - U8_PB * k; // chodidlá v pixeloch plátna
     let best = -1e9, bx = fx, by = fy;

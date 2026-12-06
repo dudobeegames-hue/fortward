@@ -185,14 +185,20 @@
   // duchová veža nemŕtvych stojí na mieste smolnej veže (druh pitch), ale strieľa po svojom: ďaleko, po jednom, vysatím života
   const isSpirit = b => b.kind === 'pitch' && PLAY_RACE === 'undead';
   const SPIRIT_DEF = { range: 76, dmg: 11, cd: 1.6 };
-  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
+  // zvonica smrti nemŕtvych (na mieste ohnivej veže, od 3. úrovne a TH3): zvon vyšle tyrkysovú vlnu – nepriatelia v dosahu cúvnu od strachu a chvíľu stoja; zraní málo
+  const isBell = b => b.kind === 'mage' && PLAY_RACE === 'undead';
+  const BELL_DEF = { range: 60, dmg: 4, cd: 5, fear: 0.7, hold: 1.1 }; // fear = cúvanie (s), hold = státie (s); bossovia a obri kratšie
+  // kostnica nemŕtvych (na mieste balisty, len TH5, nevylepšuje sa): nestrieľa – okolo hradu premení zem na mŕtvu a kto na nej padne, vstane ako kostlivec
+  const isOssuary = b => b.kind === 'ballista' && PLAY_RACE === 'undead';
+  const OSSUARY = { pad: 3, max: 14, hp: 28, dmg: 3, spd: 20, rise: 0.9 }; // pad = o koľko polí presahuje mŕtva zem stavebnú zónu hradu lvl5; max = najviac kostlivcov naraz
+  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
   const bDmg = b => (isTreb(b) ? TREB.dmg : 1) * bDef(b).dmg * lvlMul(b, 0.4) * (SHOOTERS[b.kind] ? 1 + 0.04 * perk('fletching') : 1) * (TRAPS[b.kind] ? 1 + 0.06 * perk('traps') : 1) * (b.spec ? SPECS[b.spec].dmg : 1);
   // trebuchet (balista za orkov): 1,5× dosah, 1,6× sila, ~2,2× pomalší, nevylepšuje sa
   const TREB = { range: 1.5, dmg: 1.6, cd: 2.2, splash: 22 };
   const isTreb = b => b.kind === 'ballista' && BUILD_RACE === 'orc';
   // trebuchet po výstrele (b.fired 0.9 → 0): protiváha padne a rameno vymrští balvan (snímky 1–3), rameno chvíľu hore, potom sa pomaly vráti (3 → 1)
   const trebSpr = b => { const F = OBSPR.trebFrames; if (!F) return OBSPR.ballistaFired; const e = 0.9 - b.fired; return F[e < 0.1 ? 1 : e < 0.2 ? 2 : b.fired > 0.3 ? 3 : b.fired > 0.15 ? 2 : 1]; };
-  const fixedKind = k => !!BUILD[k].fixed || (k === 'ballista' && BUILD_RACE === 'orc'); // koly a trebuchet sa nevylepšujú
+  const fixedKind = k => !!BUILD[k].fixed || (k === 'ballista' && (BUILD_RACE === 'orc' || PLAY_RACE === 'undead')); // koly a trebuchet sa nevylepšujú
   const bCd = b => (isTreb(b) ? TREB.cd : 1) * bDef(b).cd * Math.pow(0.92, b.lvl - 1) * (b.spec ? SPECS[b.spec].cd : 1) / (1 + 0.03 * perk('reload'));
   const bRange = b => (isTreb(b) ? TREB.range : 1) * (bDef(b).range + 4 * (b.lvl - 1) + (b.spec ? SPECS[b.spec].range : 0)) * (1 + 0.02 * perk('lookouts'));
   const bMaxHp = b => Math.round((BUILD[b.kind].hp || 1) * lvlMul(b, 0.35) * (b.kind === 'wall' ? 1 + WALL_LINK * (b.nb || 0) : 1) * (1 + 0.06 * perk('carpenters')));
@@ -524,13 +530,13 @@
   // V misii sa dá stavať / vylepšovať len to, čo je vyskúmané A na čo má hrad (radnica) v misii dosť vysokú úroveň (= číslo karty).
   // Položka: [druh, úroveň (0 = bez úrovne), cena, nepovinné, len pre rasu] – od 2026-11-18 sú všetky výskumy povinné
   const RES_DEF = [
-    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead']], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
-    [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human|undead'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120]],
+    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead'], ['barracks', 1, 120]], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
+    [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human|undead'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120], ['barracks', 2, 200], ['range', 1, 200]],
     [['hall', 3, 900], ['tower', 3, 300], ['pitch', 3, 300], ['mage', 3, 450], ['wall', 3, 300], ['firepit', 1, 250], ['pit', 3, 220],
-      ['barracks', 1, 400], ['barracks', 2, 300], ['range', 1, 400], ['range', 2, 300], ['hedge', 0, 150], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
+      ['barracks', 3, 300], ['range', 2, 300], ['hedge', 0, 150], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
       ['siegeRam', 0, 450], ['spear', 0, 350], ['gobknife', 0, 250, 0, 'orc']],
-    [['hall', 4, 1800], ['tower', 4, 550], ['pitch', 4, 550], ['mage', 4, 650], ['ice', 0, 400, 0, 'human|undead'], ['wall', 4, 500, 0, 'human|undead'], ['pit', 4, 350], ['firepit', 2, 400],
-      ['barracks', 3, 550], ['barracks', 4, 500], ['stables', 1, 700], ['stables', 2, 500], ['stables', 3, 550], ['range', 3, 550], ['range', 4, 500],
+    [['hall', 4, 1800], ['tower', 4, 550], ['pitch', 4, 550], ['mage', 4, 650], ['ice', 0, 400, 0, 'human'], ['wall', 4, 500, 0, 'human|undead'], ['pit', 4, 350], ['firepit', 2, 400],
+      ['barracks', 4, 500], ['stables', 1, 700], ['stables', 2, 500], ['stables', 3, 550], ['range', 3, 550], ['range', 4, 500],
       ['falconry', 1, 700], ['falconry', 2, 500], ['falconry', 3, 550], ['mine', 4, 450], ['workshop', 3, 450], ['chapel', 2, 500], ['siegeCat', 0, 800]],
     [['hall', 5, 3200], ['tower', 5, 900], ['pitch', 5, 900], ['mage', 5, 1000], ['ballista', 1, 1200], ['wall', 5, 800], ['pit', 5, 550], ['firepit', 3, 600],
       ['barracks', 5, 900], ['range', 5, 900], ['stables', 4, 800], ['stables', 5, 900], ['falconry', 4, 800], ['falconry', 5, 900],
@@ -1581,6 +1587,7 @@
     syncHeroHome();
     st.hallHolyT = 0; for (const b of st.blds) b.holyT = 0;
     for (const s of st.soldiers) s.stunT = 0;
+    st.soldiers = st.soldiers.filter(s => !s.skel); // kostlivci sa po vlne rozpadnú
   }
   function enterBuild() {
     st.phase = 'build';
@@ -1836,6 +1843,7 @@
       st.shake = Math.max(st.shake, 0.5);
     }
     AUDIO.play('die'); AUDIO.play('coin');
+    if (!quiet) raiseSkeleton(e);
     const gain = Math.round(e.d.gold * goldMul() * (1 + 0.04 * perk('loot')));
     if (!isAssault()) { // pri útoku na hrad sa za zabitých neplatí
       st.gold += gain; st.chestRun += gain; // chestRun = zlato zarobené v misii (po prehre ide 10 % do truhlice)
@@ -2183,6 +2191,7 @@
       if (e.kb.t <= 0) e.kb = null;
     }
     if (e.stunT > 0) { e.stunT -= dt; return; }
+    if (e.fear && fearStep(e, dt)) return; // vystrašený zvonom smrti: cúva, potom stojí
     if (e.frostT > 0) { // zasiahnutý mrazom: takmer stojí aj neútočí
       e.frostT -= dt; dt *= 0.12;
       if (Math.random() < 0.3) part(e.x + (Math.random() - 0.5) * e.w * 0.6, e.y - Math.random() * e.h, 0, -4, 0.5, Math.random() < 0.5 ? '#e0f4ff' : '#88c8ff', 0);
@@ -2310,7 +2319,7 @@
     // súboj s rytierom / kráľom (beranidlo a podkopník rytierov ignorujú)
     if (e.d.ram || e.d.sapper || e.d.heals) e.foe = null; // liečiteľ (šaman, mních) sa nebije – za baranidlom či vojakom nebehá
     if (e.foe && (e.foe.dead || e.foe.down > 0)) e.foe = null;
-    if (!e.foe && !e.d.ram && !e.d.sapper && !e.d.heals) for (const s of st.soldiers) if ((s.helper || s.archer || (s.siege && !e.d.fly && !e.d.ranged) || s.hexbat) && (!s.fly || s.hexbat) && !s.dead && Math.hypot(s.x - e.x, s.y - e.y) < (s.siege ? SIEGE_AGGRO : 9)) { e.foe = s; break; } // aj obliehací stroj v okolí
+    if (!e.foe && !e.d.ram && !e.d.sapper && !e.d.heals) for (const s of st.soldiers) if ((s.helper || s.archer || (s.siege && !e.d.fly && !e.d.ranged) || s.hexbat || (s.skel && !(s.riseT > 0))) && (!s.fly || s.hexbat) && !s.dead && Math.hypot(s.x - e.x, s.y - e.y) < (s.siege ? SIEGE_AGGRO : 9)) { e.foe = s; break; } // aj obliehací stroj v okolí
     // čarodejka nikoho nenapadne mečom, preto si ju horda nájde sama, keď je blízko
     const sk0 = st.king;
     if (!e.foe && !e.d.ram && !e.d.sapper && !e.d.heals && !e.d.fly && sk0 && !sk0.dead && heroDef().range && Math.hypot(sk0.x - e.x, sk0.y - e.y) < 14) e.foe = sk0;
@@ -2503,7 +2512,7 @@
     }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
     u.hp -= dmg * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
-    part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, '#e84838', 100);
+    part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, u.skel ? '#d8ccb0' : '#e84838', 100); // kostlivec nekrváca
     if (u.hp > 0) return;
     if (u.isKing) { // kráľ padol – do konca vlny nebojuje, po vlne ho možno oživiť za zlato
       u.post = null; syncHeroHome();
@@ -2513,7 +2522,7 @@
       slowmoT = SLOWMO_DUR;
     } else {
       u.dead = true;
-      for (let k = 0; k < 8; k++) part(u.x, u.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 40, 0.5, ['#3c64c8', '#bcc0cc', '#e84838'][k % 3], 120);
+      for (let k = 0; k < 8; k++) part(u.x, u.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 40, 0.5, u.skel ? ['#d8ccb0', '#a8a08c', '#35ddda'][k % 3] : ['#3c64c8', '#bcc0cc', '#e84838'][k % 3], 120); // kostlivec sa rozpadne na kosti
     }
   }
 
@@ -2870,6 +2879,153 @@
     (st.drains || (st.drains = [])).push({ tgt: best, t: DRAIN_DELAY, dmg: bDmg(b) });
     return true;
   }
+  // zvonica smrti: zazvoní, len keď je niekto v dosahu; vlna sa rozbehne od veže a koho dobehne, ten cúvne a zastaví sa
+  const BELL_WAVE = 0.55; // s, kým vlna dobehne na okraj dosahu
+  function ringBell(b) {
+    const c = bCenter(b), rng = bRange(b);
+    if (!st.enemies.some(e => !e.dead && e.y >= G.gy0 + 4 && Math.hypot(e.x - c.x, (e.y - c.y) / 0.7) < rng)) return false;
+    b.litAt = performance.now();
+    const lv = b.lvl - 3, w = { x: c.x, y: c.y, R: rng, at: b.litAt, dmg: bDmg(b), fear: BELL_DEF.fear + 0.05 * lv, hold: BELL_DEF.hold + 0.15 * lv, hit: new Set() };
+    (st.bells || (st.bells = [])).push(w);
+    AUDIO.play('bell');
+    return true;
+  }
+  function updateBells() {
+    if (!st.bells || !st.bells.length) return;
+    const now = performance.now();
+    for (const w of st.bells) {
+      const p = (now - w.at) / 1000, r = w.R * Math.min(1, p / BELL_WAVE);
+      if (p <= BELL_WAVE + 0.05) for (const e of st.enemies) {
+        if (e.dead || w.hit.has(e) || e.y < G.gy0 + 4 || Math.hypot(e.x - w.x, (e.y - w.y) / 0.7) > r) continue;
+        w.hit.add(e); damage(e, w.dmg);
+        const big = e.d.boss || e.d.giant || e.d.guardian || e.d.colossus ? 0.35 : 1;
+        e.fear = { t: w.fear * big, hold: w.hold * big, fx: w.x, fy: w.y };
+      }
+      w.done = p > BELL_WAVE + 0.45;
+    }
+    st.bells = st.bells.filter(w => !w.done);
+  }
+  // mŕtva zem: stavebná zóna hradu lvl5 zväčšená o OSSUARY.pad polí (zaoblené rohy); platí, kým stojí kostnica
+  const ossuaryOn = () => PLAY_RACE === 'undead' && !isAssault() && st.blds.some(b => b.kind === 'ballista' && b.hp > 0);
+  function deadDist(cx, cy) { // vzdialenosť bodu (v poliach, spojito) od stavebnej zóny hradu lvl5
+    const [zw, zh] = ZONE_SIZE[ZONE_SIZE.length - 1], c0 = Math.max(0, G.hc0 + 1 - Math.floor((zw - 1) / 2)), c1 = Math.min(G.cols, c0 + zw), r0 = G.rows - zh;
+    const dx = Math.max(c0 - cx, 0, cx - c1), dy = Math.max(r0 - cy, 0);
+    return Math.hypot(dx, dy);
+  }
+  const onDeadGround = (x, y) => deadDist((x - G.gx0) / T, (y - G.gy0) / T) <= OSSUARY.pad;
+  function raiseSkeleton(e) {
+    if (e.d.fly || e.d.egg || e.d.bomb || e.d.ram || !ossuaryOn() || !onDeadGround(e.x, e.y)) return;
+    if (st.soldiers.filter(s => s.skel && !s.dead).length >= OSSUARY.max) return;
+    const hp = OSSUARY.hp * (1 + 0.04 * perk('drill'));
+    st.soldiers.push({ skel: true, riseT: OSSUARY.rise, x: e.x, y: e.y, hp, max: hp, dmg: OSSUARY.dmg, spd: OSSUARY.spd, cd: 0.6, tgt: null, anim: 0, flash: 0, swing: 0, dead: false, slot: st.soldierN++ });
+    for (let k = 0; k < 10; k++) part(e.x + (Math.random() - 0.5) * 8, e.y - Math.random() * 2, (Math.random() - 0.5) * 10, -6 - Math.random() * 14, 0.6, k % 2 ? '#35ddda' : '#aaffff', -8);
+  }
+  // mŕtva zem v jemnej grafike (2 px na bod): stmavená, vyblednutá zem s tyrkysovo presvitajúcimi puklinami, okraj sa rozpadá ditheringom
+  let deadCv = null, deadKey = '';
+  function deadGroundCanvas() {
+    const key = G.cols + 'x' + G.rows + ':' + G.hc0;
+    if (deadCv && deadKey === key) return deadCv;
+    const S = 2, top = Math.max(0, G.rows - ZONE_SIZE[ZONE_SIZE.length - 1][1] - OSSUARY.pad - 1), W2 = G.cols * T * S, H2 = (G.rows - top) * T * S;
+    const cv = document.createElement('canvas'); cv.width = W2; cv.height = H2;
+    const x = cv.getContext('2d'), id = x.createImageData(W2, H2), d = id.data;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const inside = new Uint8Array(W2 * H2);
+    for (let py = 0; py < H2; py++) for (let px = 0; px < W2; px++) {
+      const dd = deadDist(px / (T * S), top + py / (T * S)), edge = OSSUARY.pad - dd; // > 0 vnútri
+      if (edge < 0) continue;
+      const fade = Math.min(1, edge / 0.7); // pri okraji redšie (dithering, nie polopriesvitný prechod)
+      if (fade < 1 && (BAYER[(py & 3) * 4 + (px & 3)] + 0.5) / 16 > fade) continue;
+      const i = (py * W2 + px) * 4, n = rnd();
+      const c = n < 0.55 ? [0x24, 0x20, 0x1e] : n < 0.9 ? [0x36, 0x32, 0x2e] : [0x4a, 0x46, 0x40];
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 120; inside[py * W2 + px] = 1;
+    }
+    for (let k = 0; k < Math.round(W2 * H2 / 2600); k++) { // pukliny: krátke kľukaté čiary po jemnom pixeli, v strede slabo tyrkysové
+      let px = Math.floor(rnd() * W2), py = Math.floor(rnd() * H2), dir = Math.floor(rnd() * 4);
+      const len = 6 + Math.floor(rnd() * 14), glow = rnd() < 0.4;
+      for (let s2 = 0; s2 < len; s2++) {
+        if (px < 0 || py < 0 || px >= W2 || py >= H2 || !inside[py * W2 + px]) break;
+        const i = (py * W2 + px) * 4, mid = glow && s2 > 1 && s2 < len - 2;
+        const c = mid ? (s2 % 3 ? [0x1e, 0x8a, 0x88] : [0x35, 0xdd, 0xda]) : [0x0e, 0x0e, 0x14];
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = mid ? 190 : 150;
+        if (rnd() < 0.35) dir = (dir + (rnd() < 0.5 ? 1 : 3)) % 4;
+        px += [1, 0, -1, 0][dir]; py += [0, 1, 0, -1][dir];
+      }
+    }
+    x.putImageData(id, 0, 0);
+    deadCv = { c: cv, top }; deadKey = key;
+    return deadCv;
+  }
+  function drawDeadGround() {
+    if (!ossuaryOn()) return;
+    const dc = deadGroundCanvas();
+    g.drawImage(dc.c, G.gx0, tileY(dc.top), G.cols * T, dc.c.height / 2);
+  }
+  // kostlivec z PixelLabu (SPR.skel8); pri vstávaní sa vynára zo zeme (spodok orezaný, postava posunutá nadol), okolo nôh tyrkysové iskry
+  function drawSkelUnit(s, time) {
+    if (!SPR.skel8) { drawSkel(s, time); return; }
+    const rise = s.riseT > 0 ? 1 - s.riseT / OSSUARY.rise : 1;
+    if (rise >= 1) { drawFighter(s, 'skel'); return; }
+    if (Math.random() < 0.3) part(s.x + (Math.random() - 0.5) * 8, s.y - Math.random(), (Math.random() - 0.5) * 6, -6 - Math.random() * 8, 0.5, Math.random() < 0.5 ? '#35ddda' : '#d8ccb0', -6);
+    g.save(); g.beginPath(); g.rect(s.x - 12, s.y - 24, 24, 24.5); g.clip(); g.translate(0, Math.round((1 - rise) * 14 * 2) / 2);
+    drawFighter(s, 'skel'); g.restore();
+  }
+  // záložný kostlivec bez kresby (kým nepríde kresba z PixelLabu) v jemnej grafike: lebka s tyrkysovými očami, rebrá, kosti končatín; pri vstávaní sa vynára zo zeme
+  function drawSkel(s, time) {
+    const x0 = s.x, y0 = s.y, ph = Math.sin((s.run || 0) * 0.35), sw = s.swing > 0;
+    const rise = s.riseT > 0 ? 1 - s.riseT / OSSUARY.rise : 1;
+    g.save();
+    if (rise < 1) { g.beginPath(); g.rect(x0 - 10, y0 - 16, 20, 16.5); g.clip(); g.translate(0, (1 - rise) * 13); }
+    const bones = [ // [x, y, w, h] voči päte
+      [-1.5, -13, 3, 2.5], [-1, -10.5, 2, 0.5], // lebka, sánka
+      [-0.25, -10, 0.5, 5.5], // chrbtica
+      [-1.5, -9, 3, 0.5], [-1.5, -8, 3, 0.5], [-1.25, -7, 2.5, 0.5], // rebrá
+      [-1.25, -4.5, 2.5, 0.5], // panva
+      [-1.25 + ph * 0.5, -4, 0.5, 4], [0.75 - ph * 0.5, -4, 0.5, 4], // nohy
+      [-2.25, -9, 0.5, sw ? 1.5 : 3.5], [1.75 + (sw ? 0.5 : 0), sw ? -9.5 : -9, sw ? 2 : 0.5, sw ? 0.5 : 3.5], // ruky (pri údere jedna dopredu)
+    ];
+    g.fillStyle = '#0e0e14'; for (const [bx, by, bw, bh] of bones) fineRect(x0 + bx - 0.5, y0 + by - 0.5, bw + 1, bh + 1);
+    g.fillStyle = s.flash > 0 ? '#ffffff' : '#d8ccb0'; for (const [bx, by, bw, bh] of bones) fineRect(x0 + bx, y0 + by, bw, bh);
+    g.fillStyle = '#a8a08c'; fineRect(x0 + 0.5, y0 - 13, 1, 2.5); fineRect(x0, y0 - 9, 1.5, 0.5); fineRect(x0, y0 - 8, 1.5, 0.5); // tieň na pravej strane
+    g.fillStyle = '#35ddda'; fineRect(x0 - 1, y0 - 12, 0.5, 0.5); fineRect(x0 + 0.5, y0 - 12, 0.5, 0.5); // oči
+    g.restore();
+  }
+  // vystrašený nepriateľ cúva späť po svojej ceste (na políčko ďalej od cieľa, radšej preč od veže), potom chvíľu stojí
+  function fearStep(e, dt) {
+    const f = e.fear;
+    if (f.t > 0) {
+      f.t -= dt;
+      const sp = e.spd * 0.9 * dt, here = tileAt(e.x, e.y), v0 = st.dist[here.r * G.cols + here.c] || 0;
+      let best = null, bs = -1e9;
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4, nx = e.x + Math.cos(a) * sp, ny = e.y + Math.sin(a) * sp;
+        if (nx < 4 || nx > W - 4 || ny < G.gy0 - 2) continue;
+        const t = tileAt(nx, ny), v = e.d.fly ? v0 : st.dist[t.r * G.cols + t.c];
+        if (!e.d.fly && (v === undefined || v >= 1e9 || v < v0)) continue; // len späť po ceste, nie do hradieb a stavieb
+        const sc = (v - v0) * 4 + Math.hypot(nx - f.fx, ny - f.fy) * 0.05;
+        if (sc > bs) { bs = sc; best = [nx, ny]; }
+      }
+      if (best) { e.x = best[0]; e.y = best[1]; }
+      return true;
+    }
+    if ((f.hold -= dt) > 0) return true;
+    e.fear = null; return false;
+  }
+  // vlna zvona v jemnej grafike: tyrkysový prstenec (elipsa po pol bode) sa rozbehne od veže po okraj dosahu a vybledne
+  function drawBellWave(w, now) {
+    const p = (now - w.at) / 1000; if (p > BELL_WAVE + 0.45) return;
+    const rx = w.R * Math.min(1, p / BELL_WAVE), ry = rx * 0.7, a = p < BELL_WAVE ? 1 : 1 - (p - BELL_WAVE) / 0.45;
+    if (rx < 1) return;
+    const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter';
+    const n = Math.max(48, Math.round(rx * 12)); // body po pol bode, aby bol prstenec súvislý
+    for (let k = 0; k < n; k++) {
+      const t = k / n * Math.PI * 2, x = w.x + Math.cos(t) * rx, y = w.y + Math.sin(t) * ry;
+      g.globalAlpha = 0.85 * a; g.fillStyle = '#aaffff'; fineRect(x - 0.25, y - 0.25, 0.5, 0.5); // jasný okraj
+      g.globalAlpha = 0.45 * a; g.fillStyle = '#35ddda'; fineRect(x - Math.cos(t) * 0.5 - 0.25, y - Math.sin(t) * 0.5 - 0.25, 0.5, 0.5); // za ním slabší pás
+      g.globalAlpha = 0.2 * a; g.fillStyle = '#1e8a88'; fineRect(x - Math.cos(t) * 1 - 0.25, y - Math.sin(t) * 1 - 0.25, 0.5, 0.5);
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = op;
+  }
   function updateDrains(dt) {
     const now = performance.now();
     if (st.drainFx) st.drainFx = st.drainFx.filter(f => now - f.at < DRAIN_GLOW * 1000);
@@ -2947,7 +3103,7 @@
     return true;
   }
   // otočná balista na plošine balistovej veže z PixelLabu: stred plošiny (os otáčania) v bodoch hry
-  const hasTurret = b => !isTreb(b) && !!BSPR.ballistaTurret;
+  const hasTurret = b => !isTreb(b) && !isOssuary(b) && !!BSPR.ballistaTurret;
   const turretAt = b => ({ x: tileX(b.c) + bW(b) * T / 2 + 0.75, y: tileY(b.r) + T + 1 - 28.5 });
   // balista: šíp letí rovno cez cieľ až na koniec dosahu a zraní každého na zemi, koho cestou prebodne
   function fireBallista(b) {
@@ -3183,7 +3339,7 @@
     const cx = G.gx0 + G.cols * T / 2;
     if (!st.form) st.form = { inf: { x: cx, y: musterY }, arc: { x: cx, y: musterY + 16 }, contact: false };
     const F = st.form;
-    const live = st.soldiers.filter(s => !s.dead && !s.fly && !s.helper && !s.siege);
+    const live = st.soldiers.filter(s => !s.dead && !s.fly && !s.helper && !s.siege && !s.skel);
     const archers = live.filter(s => s.archer);
     let infBack = musterY;
     {
@@ -3942,9 +4098,11 @@
     // budovy
     for (const b of st.blds) {
       b.flash = Math.max(0, b.flash - dt);
-      if (b.kind === 'tower' || b.kind === 'mage' && !iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireFrom(b)) b.cd = bCd(b); }
+      if (isBell(b)) { b.cd -= dt; if (b.cd <= 0 && ringBell(b)) b.cd = bCd(b); }
+      else if (b.kind === 'tower' || b.kind === 'mage' && !iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireFrom(b)) b.cd = bCd(b); }
       else if (b.kind === 'icetower' || iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireIce(b)) b.cd = bCd(b); }
       else if (b.kind === 'pitch') { b.cd -= dt; if (b.cd <= 0 && (isSpirit(b) ? soulDrain(b) : firePitch(b))) b.cd = bCd(b); }
+      else if (isOssuary(b)) { } // kostnica nestrieľa: pôsobí mŕtva zem (vstávanie kostlivcov v kill)
       else if (b.kind === 'ballista') { b.cd -= dt; b.fired = Math.max(0, (b.fired || 0) - dt); if (b.cd <= 0 && (isTreb(b) ? fireTrebuchet(b) : fireBallista(b))) b.cd = bCd(b); }
       else if (b.unit) { b.unit.cd -= dt; b.unit.swing = Math.max(0, (b.unit.swing || 0) - dt); if (b.unit.cd <= 0 && fireWallUnit(b)) b.unit.cd = uCd(b.unit); }
       else if (UNIT_HOME[b.kind]) updateBarracks(b, dt);
@@ -3972,6 +4130,7 @@
       if (s.fly) { updateFalcon(s, dt); continue; }
       if (s.archer) { if (armyAttacks() && st.camp && (isAssault() || !nearestFoe(s.x, s.y, false))) assaultArcherSpot(s); updateArcher(s, dt); continue; }
       if (s.siege) { updateSiege(s, dt); continue; }
+      if (s.skel) { if (s.riseT > 0) { s.riseT -= dt; continue; } updateFighter(s, dt, s.x, s.y, 70, s.dmg, false, moveKnight); continue; } // kostlivec: vyhrabe sa zo zeme, potom ide na najbližšieho
       if (isAssault() && armyAttacks()) { assaultKnight(s, dt); continue; } // útok na hrad: bez šíku, každý bojuje alebo búra
       const prev = s.tgt;
       {
@@ -4088,6 +4247,7 @@
     }
     st.proj = st.proj.filter(p => !p.done);
     updateDrains(dt); // duchová veža: vysatie života po zablysnutí
+    updateBells(); // zvonica smrti: vlna strachu
     // šípy goblinov
     for (const p of st.eproj) {
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), stp = (p.acid ? 95 : 130) * dt; // kyselina letí pomalšie ako šíp
@@ -4248,7 +4408,7 @@
     else if (busy && e.aimP) turn8(e, dir8(e.aimP.x - e.x, e.aimP.y - e.y), 3);
     else if (moving) turn8(e, sd, 5);
     if (e.face8 == null) e.face8 = 2;
-    if (e.castT > 0 && e.totemFace != null) { const p = 1.6 - e.castT; e.face8 = e.totemFace; return set[e.face8].atk[p < 0.18 ? 0 : p < 0.36 ? 1 : 2]; } // šaman zapichol palicu
+    if (e.castT > 0 && e.totemFace != null) { const p = 1.6 - e.castT; e.face8 = e.totemFace; return plantFr(set[e.face8].atk, p); } // šaman zapichol palicu
     if (e.healTgt && !e.healTgt.dead && e.d.heals && set[e.healTgt.y < e.y - 2 ? 6 : 2].atk) { e.face8 = e.healTgt.y < e.y - 2 ? 6 : 2; const c = set[e.face8].atk; return c[Math.floor(performance.now() / 120) % c.length]; } // mních lieči: kúzlo len smerom hore a dole, snímky útoku dokola (ako liečiteľ hráča)
     const v = set[e.face8];
     if (e.d.bomb && e.fuse > 0) return v.atk[Math.min(v.atk.length - 1, Math.floor((1 - e.fuse / BOMB_FUSE) * v.atk.length))]; // kyselinová bomba sa nafukuje
@@ -4256,15 +4416,15 @@
       const t = (performance.now() - (e._shotAt || -1e9)) / 1000;
       if (t < 0.2) return v.atk[3]; if (t < 0.34) return v.atk[1]; if (t < 0.46) return v.atk[0]; if (busy) return v.atk[2];
     }
-    if (set.bow) { if (e.lunge > 0) return v.atk[1]; if (busy) return v.atk[0]; }
+    if (set.bow) { if (e.lunge > 0) return bowFr(set, v, 1 - e.lunge / 0.15, 1); if (busy) return bowFr(set, v, null, e.atk < 0.3 ? 1 : e.atk < 0.6 ? 0.99 : 0); } // luk: výstrel a návrat, pred výstrelom príprava a mierenie
     if (set.slashT) { // dlhší sek s efektom (trubec roja: ružový šľah kosákov) – úder trvá len 0,15 s, šľah ostane vidieť dlhšie
       const now = performance.now();
       if (e.lunge > 0 && !(now - (e._slashAt || 0) < set.slashT * 1000)) e._slashAt = now;
       const p = (now - (e._slashAt || 0)) / 1000;
-      if (p < set.slashT) return v.atk[p < set.slashT / 2 ? 1 : 2];
+      if (p < set.slashT) return v.atk[Math.min(v.atk.length - 1, 1 + Math.floor(p / set.slashT * (v.atk.length - 1)))]; // snímky úderu za sebou
     }
-    if (e.lunge > 0 && !set.bow) return v.atk[e.lunge > 0.075 ? 1 : 2];
-    else if (busy && e.atk < 0.3) return v.atk[0];
+    if (e.lunge > 0 && !set.bow) return swingFr(v, e.lunge);
+    else if (busy && e.atk < 0.3) return windFr(v, e.atk > 0.15);
     return moving ? v.walk[Math.floor((e._wd || 0) / (set.stride || 3.2)) % v.walk.length] : v.idle; // sady hrdinov (kráľ, paladin ako nepriatelia) nemajú vlastný krok
   }
   let enemyN = 0; // poradové číslo nepriateľa (stále poradie pri rovnakej hĺbke)
@@ -4428,7 +4588,7 @@
     const v = set[u.face8];
     if (u.swing > 0 && set.seq) return v.atk[set.seq[Math.max(0, Math.min(set.seq.length - 1, Math.floor((1 - u.swing / set.seqT) * set.seq.length)))]]; // kresba z PixelLabu: úder či kúzlo prehrá snímky za sebou
     if (u.swing > 0) return v.slash; // meč nahradí svetelný oblúk švihu (kladivo ostane dopadnuté)
-    if (near && u.cd < 0.25) return v.atk[0]; // napriahnutie pred úderom
+    if (near && u.cd < 0.25) return v.atk[set.wind ? set.wind[u.cd > 0.12 ? 0 : 1] : 0]; // napriahnutie pred úderom (paladin: dve snímky)
     if (moving) return v.walk[Math.floor((u._wd || 0) / (set.stride || 3.2)) % v.walk.length];
     return v.idle;
   }
@@ -4510,6 +4670,19 @@
   const hitJit = f => f > 0 && st.phase === 'battle' ? (Math.floor(performance.now() / 45) % 2 ? 1 : -1) : 0;
   // jednotka v 8 smeroch (rytier): natočí sa k nepriateľovi, inak smerom chôdze, v pokoji pozerá na hordu;
   // snímka chôdze sa ráta z prejdenej vzdialenosti, aby nohy nekĺzali (krok = 4 snímky na ~13 bodov)
+  // útok z kresby PixelLabu so 4 snímkami: 0 napriahnutie, 1 vrchol, 2 zásah, 3 dokončenie (napriahnutie sa delí na 0 a 1, švih na 2 a 3);
+  // staršie sady s 3 snímkami (napriahnutie, švih, dokončenie) ostávajú po starom
+  const windFr = (v, early) => v.atk[v.atk.length >= 4 && !early ? 1 : 0];
+  const swingFr = (v, sw, dur = 0.15) => v.atk.length >= 4 ? v.atk[sw > dur / 2 ? 2 : 3] : v.atk[sw > dur / 2 ? 1 : 2];
+  // luk: snímky prípravy (zdvihnutie, napínanie), mierenie, výstrel a návrat po výstrele (set.bowF podľa kresby; staré sady: mierenie 0, výstrel 1)
+  const bowOf = set => set.bowF || { prep: [], aim: 0, shot: 1 };
+  function bowFr(set, v, shot, p) { // shot: 0–1 od výstrelu (0 = práve vystrelil), null = nestrieľal; p: 0–1 príprava pred mierením (1 = mieri)
+    const b = bowOf(set);
+    if (shot != null) return v.atk[b.rec != null && shot > 0.5 ? b.rec : b.shot];
+    if (p < 1 && b.prep.length) return v.atk[b.prep[Math.min(b.prep.length - 1, Math.floor(p * b.prep.length))]];
+    return v.atk[b.aim];
+  }
+  const plantFr = (atk, p) => atk[Math.min(atk.length - 1, Math.floor(p / 0.36 * (atk.length - 1)))]; // šaman zapichuje palicu: snímky za sebou, posledná drží
   function unit8Frame(u, set) {
     const mvx = u.x - (u._lx == null ? u.x : u._lx), mvy = u.y - (u._ly == null ? u.y : u._ly);
     u._lx = u.x; u._ly = u.y;
@@ -4530,12 +4703,12 @@
     else if (!t) turn8(u, u.helper && !(u.helper === 'chapel' && (st.phase === 'battle' || u.dep)) ? 2 : 6, 5); // bez cieľa: vojaci aj liečiteľ v boji (v šíku) k horde, mních útočného vojska aj pred útokom k hradu; remeselník a liečiteľ mimo boja k hráčovi (na juh)
     if (u.face8 == null) u.face8 = u.helper ? 2 : 6;
     const v = set[u.face8];
-    if (u.archer) { // lukostrelec: po výstrele chvíľu povolená tetiva, potom znova napne; s cieľom mieri aj pri presune v rade (striedanie s chôdzou blikalo)
-      if (u.swing > 0 || (near && u.cd > ARCHER_CD * 0.6)) return v.atk[1];
-      if (near) return v.atk[0];
+    if (u.archer) { // lukostrelec: po výstrele chvíľu povolená tetiva (návrat), potom zdvihne luk, napne a mieri; s cieľom mieri aj pri presune v rade (striedanie s chôdzou blikalo)
+      if (u.swing > 0 || (near && u.cd > ARCHER_CD * 0.6)) return bowFr(set, v, u.swing > 0 ? 0 : (ARCHER_CD - u.cd) / (ARCHER_CD * 0.4), 1);
+      if (near) return bowFr(set, v, null, 1 - Math.max(0, u.cd - ARCHER_CD * 0.3) / (ARCHER_CD * 0.3));
     }
-    else if (u.swing > 0) return v.atk[u.swing > 0.075 ? 1 : 2]; // švih a dokončenie úderu
-    else if (near && !moving && u.cd < 0.25) return v.atk[0];  // napriahnutie
+    else if (u.swing > 0) return swingFr(v, u.swing); // zásah a dokončenie úderu
+    else if (near && !moving && u.cd < 0.25) return windFr(v, u.cd > 0.12);  // napriahnutie (4 snímky: napriahnutie, vrchol)
     if (moving) return v.walk[Math.floor((u._wd || 0) / set.stride) % v.walk.length];
     return v.idle;
   }
@@ -4588,7 +4761,7 @@
       if (totem) { u.face8 = u.totemFace; u._lx = u.x; u._ly = u.y; } // aura totemu sa kreslí na zem pod všetky jednotky (drawGroundAuras)
       else if (heal) { u.face8 = u.tgt.y < u.y - 2 ? 6 : 2; u._lx = u.x; u._ly = u.y; }
       const cast = !totem && (heal || (hammer && u.working)) && set[u.face8].atk; // kúzlo liečiteľa / búchanie kladivom: snímky útoku dokola
-      const fr = totem ? set[u.face8].atk[u.plantT < 0.18 ? 0 : u.plantT < 0.36 ? 1 : 2] : cast ? cast[Math.floor(performance.now() / 120) % cast.length] : repair && u.working ? set[6].idle : unit8Frame(u, set), y = Math.round(u.y - fr.h) + U8_PB;
+      const fr = totem ? plantFr(set[u.face8].atk, u.plantT) : cast ? cast[Math.floor(performance.now() / 120) % cast.length] : repair && u.working ? set[6].idle : unit8Frame(u, set), y = Math.round(u.y - fr.h) + U8_PB;
       if (fr.hd) { // tieň pod kopytami / nohami: výška zeme zo státia v tomto smere (v kluse neposkakuje), šírka podľa snímky
         const fw = u.helper === 'chapel' ? 2 : 0, ft = footOf(fr, fw), gr = footOf(set[u.face8 == null ? 6 : u.face8].idle, fw), left = Math.round(u.x - fr.w / 2);
         shadow(left + (ft.x0 + ft.x1) / 2, y + gr.y, Math.max(3, Math.round((ft.x1 - ft.x0) / 2)));
@@ -5117,7 +5290,7 @@
           const u = b.unit, f = wallFoot(b), t = u.aimT && !u.aimT.dead && Math.hypot(u.aimT.x - f.x, u.aimT.y - f.y) < uRange(u) + 12 ? u.aimT : null;
           if (!t) u.aimT = null;
           turn8(u, t ? dir8(t.x - f.x, t.y - f.y) : 6, t ? 4 : 10); // bez cieľa pozerá k horde (na sever)
-          const v = s8[u.face8], fr = u.swing > 0 ? v.atk[1] : t ? v.atk[0] : v.idle;
+          const v = s8[u.face8], fr = u.swing > 0 ? bowFr(s8, v, 1 - u.swing / 0.15, 1) : t ? bowFr(s8, v, null, 1) : v.idle;
           g.drawImage(u.flash > 0 && fr.f ? fr.f : fr.c, Math.round(f.x - fr.w / 2), Math.round(f.y - fr.h) + U8_PB, fr.w, fr.h);
           if (!f.vert) { const yr = wallFrontPx(wl); g.drawImage(spr.c, 0, yr, spr.c.width, spr.c.height - yr, x0, y0 + 18 - spr.h + yr / 2, spr.w, (spr.c.height - yr) / 2); } // predné cimburie a čelo cez nohy (ako na zvislej hradbe, strelec nie je obrovský)
         } else if (wallThick(wl)) { // hrubá hradba: strelec celý stojí na ochodzi (vodorovná za cimburím, zvislá v strede chodníka)
@@ -5132,10 +5305,11 @@
       const bx = x0 + bW(b) * T / 2 - Math.floor(spr.w / 2) + artDX(b.kind); // stred stavby (aj širšej na viacerých políčkach)
       g.drawImage(bldCanvas(spr, time, b.c * 0.7 + b.r * 0.3), bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h); // w, h v bodoch hry (jemná kresba má plátno 2×); zástavy vejú
       const litP = b.litAt ? (performance.now() - b.litAt) / 1000 : 9;
-      if (litP < 0.8 && isSpirit(b) && USPR.pitchLit) { // duchová veža: okná a kryštál sa rozžiaria len pri vysatí, žiara dozneje
+      const litS = isSpirit(b) ? USPR.pitchLit : isBell(b) ? USPR.mageLit : null;
+      if (litP < 0.8 && litS) { // duchová veža: okná a kryštál sa rozžiaria len pri vysatí, žiara dozneje
         const op = g.globalCompositeOperation;
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = litP < 0.15 ? 1 : 1 - (litP - 0.15) / 0.65;
-        g.drawImage(USPR.pitchLit[Math.max(1, Math.min(5, b.lvl)) - 1].c, bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h);
+        g.drawImage(litS[Math.max(1, Math.min(5, b.lvl)) - 1].c, bx + hitJit(b.flash), y0 + T + 1 - spr.h, spr.w, spr.h);
         g.globalAlpha = 1; g.globalCompositeOperation = op;
       }
       if (b.holyT > 0) holyGlow(spr, bx, y0 + T + 1 - spr.h, b.holyT, time);
@@ -7031,6 +7205,7 @@
     g.drawImage(scene.bg, 0, 0, scene.bg.width / scene.R, scene.bg.height / scene.R); // jemný terén má 2 pixely na bod
     drawSceneFx(time);
     const playing = st.phase !== 'title';
+    if (playing) drawDeadGround(); // kostnica: mŕtva zem okolo hradu (pod dlažbou a stavbami)
     if (playing) for (const key in st.paving) { const [pc, pr] = key.split(','), px = tileX(+pc), py = tileY(+pr); drawPave(g, px, py, st.paving[key]); } // dlažba pod všetkým
     if (playing && !isAssault()) drawOre(); // zlatá ruda (miesta pre bane)
     if (playing) { firepitN = 0; for (const b of st.blds) if (b.kind === 'firepit') firepitN++; }
@@ -7059,6 +7234,7 @@
       for (const b of st.blds) { const q = vGateOf(b); if (q) objs.push({ y: tileY(b.r) + T + 0.1, x: b.c, f: () => drawVGate(b, time) }); } // brána na zvislej hradbe: po vlastnom úseku, no pred úsekom pod ňou – ten prekryje jej spodok so vchodom
       for (const s of st.soldiers) {
         const cast = s.helper === 'chapel' && s.working && s.tgt && !s.dead && !totemOn(s); // mních pri liečení zdvihne palicu (šaman s totemom má auru, nie lúč)
+        if (s.skel) { objs.push({ y: dpt(s), id: s.slot, f: () => drawSkelUnit(s, time) }); continue; }
         objs.push(s.fly ? { y: 9990, f: () => drawFalcon(s, time) } : { y: dpt(s), id: s.slot, f: () => { sunk(s, () => drawFighter(s, raceSpr(cast ? 'monkCast' : s.spr || 'soldier'))); if (cast && !(SPR.monk8 && raceSpr('monk') === 'monk')) drawStaffGlow(s, time); } }); // liečiteľ z PixelLabu má kúzlo v animácii (bez svetla na palici)
         if (cast) { const t = s.tgt; objs.push({ y: t.y - healAuraH(t) - 1, f: () => drawHealAura(s, t, time) }); }
       }
@@ -7069,6 +7245,7 @@
       if (st.king && !st.king.dead) objs.push({ y: st.king.y, f: () => sunk(st.king, () => drawFighter(st.king, heroDef().spr)) });
       else if (st.king && kingLying(st.king)) objs.push({ y: st.king.y, f: () => drawDeadKing(st.king, time) });
     }
+    for (const w of st.bells || []) objs.push({ y: -1e9, f: () => drawBellWave(w, performance.now()) }); // vlna zvona po zemi (pod stavbami a postavami)
     for (const fx of st.drainFx || []) objs.push({ y: (fx.e.dead ? fx.y : fx.e.y) - 0.6, f: () => drawDrainGlow(fx, performance.now()) }); // žiara vysatia pod nepriateľom
     for (const e of st.enemies) {
       objs.push({ y: e.d.fly ? 9990 : dpt(e), id: 1e5 + (e._id || (e._id = ++enemyN)), f: () => { sunk(e, () => drawEnemy(e, time)); if (e.healTgt && !e.healTgt.dead && foeSpr(e.d.spr) === 'monk' && !SPR.monk8) drawStaffGlow(e, time); } }); // letci (netopiere) sa kreslia ponad hradby a stavby
@@ -7280,6 +7457,8 @@
   for (const k in BUILD) HUMAN_NAMES[k] = { name: BUILD[k].name, short: BUILD[k].short, desc: BUILD[k].desc };
   const UNDEAD_NAMES = { // nemŕtvi: vlastné mená len pre vlastné stavby (ostatné zatiaľ ľudské)
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z opustenej veže lietajú šípy na hordu v dosahu' },
+    ballista: { name: 'Kostnica', short: 'Kostnica', desc: 'Premení zem okolo hradu na mŕtvu – kto na nej padne, vstane ako slabý kostlivec a zdrží hordu. Nevylepšuje sa' },
+    mage: { name: 'Zvonica smrti', short: 'Zvonica', desc: 'Zvon vyšle vlnu strachu – nepriatelia v dosahu cúvnu a chvíľu stoja; zraní len málo' },
     pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
   };
   const ORC_NAMES = {
@@ -7641,10 +7820,12 @@
       else if (b.kind === 'workshop') stats = 'remeselník opravuje budovy ' + craftRate(b).toFixed(1) + '/s';
       else if (b.kind === 'firepit') stats = 'horenie ' + Math.round(bDmg(b)) + '/s počas ' + FIRE_BURN + ' s';
       else if (b.kind === 'beartrap') stats = 'zastaví na ' + trapStun(b).toFixed(1) + ' s';
+      else if (isBell(b)) stats = 'vlna strachu: cúvnu a zastavia sa na ' + (BELL_DEF.fear + BELL_DEF.hold + 0.2 * (b.lvl - 3)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + Math.round(bRange(b)) + ' · každých ' + bCd(b).toFixed(1) + ' s';
       else if (isSpirit(b)) stats = 'vysatie ' + Math.round(bDmg(b)) + ' jednému nepriateľovi · dosah ' + Math.round(bRange(b)) + ' · každé ' + bCd(b).toFixed(1) + ' s';
       else if (b.kind === 'pitch') stats = 'smola ' + Math.round(bDmg(b)) + ' každému pri veži a pri hradbách v okolí · zlepí na ' + (1.5 + 0.2 * (b.lvl - 1)).toFixed(1) + ' s';
       else if (b.kind === 'icetower' || iceMage(b)) stats = 'spomalí na ' + (BUILD.icetower.chill + 0.3 * (b.lvl - 1)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (isTreb(b)) stats = 'balvan ' + Math.round(bDmg(b)) + ' celej skupine · dosah ' + Math.round(bRange(b)) + ' · výstrel každých ' + bCd(b).toFixed(1) + ' s';
+      else if (isOssuary(b)) stats = 'mŕtva zem ' + OSSUARY.pad + ' polia za hranicou hradu · kto na nej padne, vstane ako kostlivec (najviac ' + OSSUARY.max + ')';
       else if (b.kind === 'ballista') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' každému v rade · dosah ' + bRange(b);
       else if (d.range) stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (UNIT_HOME[b.kind]) { const kt = KTYPES[unitOf(b)]; stats = UNIT_PLURAL[unitOf(b)].toLowerCase() + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : ''); }
@@ -7684,7 +7865,7 @@
           if (o.tech) shineTech(btn, o.tech);
         }
       }
-      if (b.kind === 'mage' && !isOrc()) { // ohnivá veža sa prepína medzi ohňom a ľadom (zadarmo, kedykoľvek)
+      if (b.kind === 'mage' && !isOrc() && !isBell(b)) { // ohnivá veža sa prepína medzi ohňom a ľadom (zadarmo, kedykoľvek)
         const ice = iceMage(b);
         if (!open('icetower')) lockAct(after(b, { mode: 'ice' }), 'Ľad', 'icetower', true);
         else shineTech(act(after(b, { mode: ice ? null : 'ice' }), ice ? 'Oheň' : 'Ľad', 'prepnúť', true, () => { b.mode = ice ? null : 'ice'; b.cd = Math.max(b.cd, 0.5); }, 'up', true), 'icetower');

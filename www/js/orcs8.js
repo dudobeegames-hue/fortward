@@ -493,12 +493,14 @@ function initOrcSprites() {
   lazySpr('orcKing8', () => buildOrcKingBig()); // boss: väčší, maľovaný štetcom
   lazySpr('goblin8', () => buildUnit8({ body: GB8, hand: GB8_HAND, legs: GOB_LEGS, blade: 4, fist: 'o' }));
   // goblinský lukostrelec z PixelLabu, jemná kresba (garcher-art.js): atk = napnutý luk, výstrel; stará kresba ostáva ako záloha
-  lazySpr('garcher8', () => Object.assign(typeof GARCHER_ART !== 'undefined' ? buildArt8(GARCHER_ART, null, 4) : buildUnit8({ body: GA8, bow: GA8_BOW, hand: GB8_HAND, legs: GOB_LEGS, fist: 'o' }), { bow: true }));
+  lazySpr('garcher8', () => Object.assign(typeof GARCHER_ART !== 'undefined' ? buildArt8(GARCHER_ART, null, 4) : buildUnit8({ body: GA8, bow: GA8_BOW, hand: GB8_HAND, legs: GOB_LEGS, fist: 'o' }), { bow: true }, typeof GARCHER_ART !== 'undefined' ? { bowF: { prep: [0], aim: 1, shot: 2, rec: 3 } } : null)); // 4 snímky útoku: napína, mieri, výstrel, návrat
   // goblin s nožíkom z PixelLabu, jemná kresba (gobknife-art.js): lacná jednotka Orkského baraku, atk = prikrčenie, bodnutie, sek
   lazySpr('gobknife8', () => buildArt8(GOBKNIFE_ART, null, 3));
   // piesoční ľudia z PixelLabu, jemná kresba: dunový šabliar so štítom (desertwar-art.js) a bojovník s dvoma čepeľami (dualblade-art.js)
   lazySpr('desertwar8', () => buildArt8(DESERTWAR_ART, null, 3));
   lazySpr('dualblade8', () => buildArt8(DUALBLADE_ART, null, 3));
+  // kostlivec nemŕtvych z PixelLabu (skeleton-art.js): vstáva z mŕtvej zeme kostnice; státie = 1. snímka chôdze (rotácie môžu mať iné farby), útok zatiaľ nemá
+  lazySpr('skel8', () => { if (typeof SKELETON_ART === 'undefined') return null; const set = buildArt8(SKELETON_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; });
   // púštny strelec s puškou s rozšírenou hlavňou (rifleman-art.js): atk = mierenie, výstrel so zábleskom, spätný ráz, sklopenie
   lazySpr('rifleman8', () => { // snímka výstrelu (atk[3]): body, ktoré pribudli oproti mieriacej snímke, sú záblesk – nakazenie ho neprefarbí na fialovo
   const s = buildArt8(RIFLEMAN_ART, null, 3);

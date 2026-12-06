@@ -146,9 +146,11 @@ const AUDIO = (() => {
       for (let k = 0; k < 10; k++) noise({ filter: 'bandpass', freq: rnd(1800, 4500), q: 0.9, t: rnd(0.04, 0.11), vol: rnd(0.04, 0.08), at: k * 0.085 + Math.random() * 0.03, attack: 0.008 });
       noise({ filter: 'lowpass', freq: 1200, f2: 600, t: 0.85, vol: 0.035, attack: 0.15 });
     },
+    // zvonica smrti: hlboký zvon – základný tón a neharmonické alikvóty, dlhé doznievanie
+    bell: () => { const f = rnd(150, 170); [[1, 0.13, 1.8], [2.0, 0.06, 1.2], [2.4, 0.045, 0.9], [3.0, 0.03, 0.6], [4.2, 0.02, 0.4]].forEach(([m, v, t]) => tone({ type: 'sine', f: f * m, t, vol: v, attack: 0.004 })); noise({ filter: 'bandpass', freq: 2400, q: 1.2, t: 0.05, vol: 0.04 }); },
     unlock: () => { [784, 988, 1175, 1568].forEach((f, k) => tone({ type: 'triangle', f, t: 0.2, vol: 0.06, at: k * 0.08 })); },
   };
-  const MIN_GAP = { ice: 0.06, lance: 0.1, arrow: 0.05, bolt: 0.06, hit: 0.035, die: 0.05, coin: 0.05, thud: 0.07, hallHit: 0.12, clang: 0.08, kingHit: 0.1, fire: 0.1, boom: 0.06 };
+  const MIN_GAP = { bell: 0.3, ice: 0.06, lance: 0.1, arrow: 0.05, bolt: 0.06, hit: 0.035, die: 0.05, coin: 0.05, thud: 0.07, hallHit: 0.12, clang: 0.08, kingHit: 0.1, fire: 0.1, boom: 0.06 };
   const last = {};
   function play(name) {
     if (!prefs.sfx || !ctx || ctx.state !== 'running' || !SFX[name]) return;
