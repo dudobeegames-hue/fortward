@@ -659,6 +659,8 @@ function initSprites() {
   lazySpr('sorc8', buildSorc8); // čarodejka v 8 smeroch s copom a ohnivou palicou
   lazySpr('chief8', buildChief8); // náčelník orkov (hrdina za orkov)
   Object.defineProperty(SPR, 'chief', { configurable: true, enumerable: true, get: () => [SPR.chief8[2].idle] });
+  lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
+  Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   lazySpr('oshaman8', buildOrcShaman8); // šaman orkov (hrdina za orkov)
   Object.defineProperty(SPR, 'oshaman', { configurable: true, enumerable: true, get: () => [SPR.oshaman8[2].idle] });
   SPR.paladin = PALADIN_LEGS.map(l => buildSprite(PALADIN_BODY.concat(l), PAL_PALADIN));
@@ -2074,6 +2076,13 @@ function outlineRows(rows) {
 const turnHead8 = (rows, n) => rows.map((r, i) => i < n ? '.' + r.slice(0, -1) : r);
 // čierny cop: zozadu stredom chrbta s kosteným korálikom, zboku visí z temena za hlavou (B tmavý, n lesk)
 const braid = (rows, col, from, to, bead) => rows.map((r, y) => y < from || y > to ? r : r.slice(0, col) + (y === bead ? 'e' : y % 2 ? 'B' : 'n') + r.slice(col + 1));
+// hrobový kráľ z PixelLabu (uking-art.js): útok = sek obojručným mečom (napriahnutie, vrchol, zásah, dokončenie)
+const buildUndeadKing8 = () => {
+  const set = buildArt8(UKING_ART, null, 3.2);
+  set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: vrchol, zásah, dokončenie; napriahnutie = 1. snímka
+  for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze (rotácie z PixelLabu môžu mať iné farby)
+  return set;
+};
 const buildChief8 = () => {
   // náčelník z PixelLabu (chief-art.js): útok = široký švih obojručnou sekerou (napriahnutie, švih, zásah, návrat); stará kresba ostáva ako záloha
   if (typeof CHIEF_ART !== 'undefined') {
