@@ -3232,12 +3232,13 @@
   }
   // ľudský lukostrelec na hrubej hradbe kreslený sadou z PixelLabu v 8 smeroch (inak null)
   const archer8 = () => isOrc() ? SPR.garcher8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin z PixelLabu)
-  const wallArcher8 = (b, wl) => b.unit && b.unit.type === 'archer' && wallThick(wl) && archer8() || null;
+  const wallSet8 = () => PLAY_RACE === 'undead' ? SPR.skel8 : archer8(); // za nemŕtvych stojí na hradbe kostlivec (hádže kosti)
+  const wallArcher8 = (b, wl) => b.unit && b.unit.type === 'archer' && wallThick(wl) && wallSet8() || null;
   function fireWallUnit(b) {
     const u = b.unit, d = WUNIT[u.type], c = bCenter(b), wl = Math.max(1, Math.min(5, b.lvl)) - 1;
     if (wallArcher8(b, wl)) { // šíp letí z luku natočeného strelca
       const f = wallFoot(b), n = st.proj.length;
-      if (!shoot(c.x, c.y, f.x, f.y - 9, uRange(u), d.proj, d.speed, uDmg(u), 0)) return false;
+      if (!shoot(c.x, c.y, f.x, f.y - 9, uRange(u), PLAY_RACE === 'undead' ? 'bone' : d.proj, d.speed, uDmg(u), 0)) return false;
       u.aimT = st.proj.length > n ? st.proj[st.proj.length - 1].tgt : null; u.swing = 0.25;
       return true;
     }
@@ -3256,7 +3257,7 @@
     const p = { k: proj, x: ox, y: oy, tgt: best, tx: best.x, ty: best.y - best.h * 0.5, dmg, spd: speed, splash, vx: 0, vy: -1 };
     if (p.k === 'fire') p.tgt = null;
     st.proj.push(p);
-    AUDIO.play(proj === 'farrow' ? 'arrow' : proj);
+    AUDIO.play(proj === 'farrow' || proj === 'bone' ? 'arrow' : proj);
     return true;
   }
 
@@ -5063,7 +5064,7 @@
     const c = document.createElement('canvas'), x = c.getContext('2d');
     if (o.kind === 'wall') {
       const ga = o.gate && gateArtOf(lv - 1), ws = ga || wallsOf()[lv - 1][10], thk = wallThick(lv - 1);
-      const a8 = u && u.type === 'archer' && thk && archer8() ? archer8()[1].idle : null; // lukostrelec z PixelLabu (otočený k nám, nohy za cimburím)
+      const a8 = u && u.type === 'archer' && thk && wallSet8() ? wallSet8()[1].idle : null; // lukostrelec z PixelLabu (otočený k nám, nohy za cimburím)
       const uh = a8 ? a8.h - U8_PB - 8 : u ? (thk ? SPR[raceSpr(WUNIT[u.type].spr)][0].h - 3 : 9) : 0;
       const y0 = Math.max(o.gate && !ga ? 15 : u ? uh : 6, ws.h - 18), R = ws.hd ? 2 : 1; // nad hradbou len toľko miesta, koľko treba; jemná kresba v jej rozlíšení
       const cw = Math.max(T, ws.w); // vysoká brána (B1) je širšia ako políčko – náhľad sa rozšíri, brána na stred
@@ -5405,7 +5406,8 @@
           const u = b.unit, f = wallFoot(b), t = u.aimT && !u.aimT.dead && Math.hypot(u.aimT.x - f.x, u.aimT.y - f.y) < uRange(u) + 12 ? u.aimT : null;
           if (!t) u.aimT = null;
           turn8(u, t ? dir8(t.x - f.x, t.y - f.y) : 6, t ? 4 : 10); // bez cieľa pozerá k horde (na sever)
-          const v = s8[u.face8], fr = u.swing > 0 ? bowFr(s8, v, 1 - u.swing / 0.15, 1) : t ? bowFr(s8, v, null, 1) : v.idle;
+          const v = s8[u.face8], fr = s8 === SPR.skel8 ? (u.swing > 0 ? v.atk[Math.min(v.atk.length - 1, Math.floor((1 - u.swing / 0.25) * v.atk.length))] : v.idle) // kostlivec: hod kosťou (4 snímky útoku)
+            : u.swing > 0 ? bowFr(s8, v, 1 - u.swing / 0.15, 1) : t ? bowFr(s8, v, null, 1) : v.idle;
           g.drawImage(u.flash > 0 && fr.f ? fr.f : fr.c, Math.round(f.x - fr.w / 2), Math.round(f.y - fr.h) + U8_PB, fr.w, fr.h);
           if (!f.vert) { const yr = wallFrontPx(wl); g.drawImage(spr.c, 0, yr, spr.c.width, spr.c.height - yr, x0, y0 + 18 - spr.h + yr / 2, spr.w, (spr.c.height - yr) / 2); } // predné cimburie a čelo cez nohy (ako na zvislej hradbe, strelec nie je obrovský)
         } else if (wallThick(wl)) { // hrubá hradba: strelec celý stojí na ochodzi (vodorovná za cimburím, zvislá v strede chodníka)
@@ -5860,6 +5862,12 @@
       g.fillStyle = '#848490'; g.fillRect(x - 1, y - 1, 3, 3);
       g.fillStyle = '#c0c0c8'; g.fillRect(x - 1, y - 1, 1, 1);
       g.fillStyle = '#525262'; g.fillRect(x + 1, y + 1, 1, 1);
+      return;
+    }
+    if (p.k === 'bone') { // kosť hodená kostlivcom z hradby (jemná kresba): otáča sa v letu, hlavice na koncoch, tmavý obrys
+      const a = performance.now() / 55 + p.x, ca = Math.cos(a) * 1.5, sa = Math.sin(a) * 1.5, x = p.x, y = p.y;
+      for (const [k, col] of [[-1, '#36322e'], [0, '#d8ccb0']]) for (let t = -1; t <= 1; t += 0.25) fpx(x + ca * t - 0.25 + (k ? 0 : 0.5), y + sa * t - 0.25 + (k ? 0 : 0.5), col);
+      for (const sg of [-1, 1]) { const ex = x + ca * sg, ey = y + sa * sg; fpx(ex - 0.5, ey - 0.5, '#36322e', 1.5, 1.5); fpx(ex - 0.5, ey - 0.5, '#eee6cc', 1, 1); }
       return;
     }
     if (p.k === 'arrow' || p.k === 'farrow') {
@@ -7576,6 +7584,8 @@
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z opustenej veže lietajú šípy na hordu v dosahu' },
     ballista: { name: 'Kostnica', short: 'Kostnica', desc: 'Premení zem okolo hradu na mŕtvu – kto na nej padne, vstane ako slabý kostlivec a zdrží hordu. Nevylepšuje sa' },
     mage: { name: 'Zvonica smrti', short: 'Zvonica', desc: 'Zvon vyšle vlnu strachu – nepriatelia v dosahu cúvnu a chvíľu stoja; zraní len málo' },
+    mine: { name: 'Opustená štôlňa', short: 'Štôlňa', desc: 'Po každej prežitej vlne z nej prinesú zlato' },
+    workshop: { name: 'Hrobárska dielňa', short: 'Dielňa', desc: 'Vyšle remeselníka, ktorý chodí opravovať poškodené budovy' },
     pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
   };
   const ORC_NAMES = {
@@ -9230,7 +9240,7 @@
   function resDesc(r) {
     const k = resBuild(r), lv = r.lvl > 1 ? 'Úroveň ' + r.lvl + ': silnejšia a odolnejšia. ' : '';
     if (r.kind === 'hall') return 'Dovolí vylepšiť ' + (isOrc() ? 'pevnosť' : 'radnicu') + ' na úroveň ' + r.lvl + ' – rozšíri stavebnú zónu a otvorí výskumy karty ' + ROMAN[r.lvl] + '.';
-    if (r.kind === 'wallArcher') return 'Na hradbu postavíš lukostrelca, ktorý strieľa na hordu ponad hradby.';
+    if (r.kind === 'wallArcher') return PLAY_RACE === 'undead' ? 'Na hradbu postavíš kostlivca, ktorý po horde hádže kosti.' : 'Na hradbu postavíš lukostrelca, ktorý strieľa na hordu ponad hradby.';
     if (r.kind === 'spear') return 'Kasárne prepneš na kopijníkov – útočia spoza rytierov a jazdu zastavia aj s trojnásobnou silou.';
     if (r.kind === 'gobknife') return 'Orkský barak prepneš na goblinov s nožíkom – sú slabší ako orkovia, no z baraku ich vyjde trikrát viac (úroveň 1 = 3 goblini).';
     if (r.kind === 'ice') return 'Ohnivú vežu prepneš na ľad – ľadové strely spomalia zasiahnutého aj nepriateľov okolo neho.';
@@ -9239,7 +9249,7 @@
     if (r.kind === 'wall') return lv + 'Brána ide spolu s hradbami. ' + BUILD.wall.desc + '.';
     return lv + (BUILD[k] ? BUILD[k].desc + '.' : '');
   }
-  const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
+  const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
     ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
   const resBuild = r => r.kind === 'pitch' && isOrc() ? 'icetower' : r.kind; // za orkov je na mieste smolnej veže jedový kotol
   const resName = r => (RES_NAME[r.kind] ? RES_NAME[r.kind]() : BUILD[resBuild(r)].short) + (r.lvl ? ' ' + dispLvl(r.kind, r.lvl) : '');

@@ -1722,6 +1722,8 @@ function initBuildingSprites() {
   // opustená strážna (lukostrelecká) veža nemŕtvych z PixelLabu (undead-archer-art.js, 5 úrovní), tyrkysová trojuholníková zástava veje
   if (typeof UNDEAD_BELL_ART !== 'undefined') { USPR.mage = UNDEAD_BELL_ART.lv.map((_, i) => artBuilding(UNDEAD_BELL_ART, i, false)); USPR.mageLit = USPR.mage.map(litOverlay); } // zvonica smrti (stavia sa od úr. 3 = kresba ZT3; úr. 1–2 sa nepoužívajú)
   if (typeof UNDEAD_OSSUARY_ART !== 'undefined') USPR.ballista = UNDEAD_OSSUARY_ART.lv.map((_, i) => artBuilding(UNDEAD_OSSUARY_ART, i, false)); // kostnica (jedna podoba KT5, nevylepšuje sa)
+  if (typeof UNDEAD_MINE_ART !== 'undefined') USPR.mine = artBuilding(UNDEAD_MINE_ART, 0, false); // opustená štôlňa (baňa nemŕtvych)
+  if (typeof UNDEAD_WORKSHOP_ART !== 'undefined') USPR.workshop = artBuilding(UNDEAD_WORKSHOP_ART, 0, false); // hrobárska dielňa
   if (typeof UNDEAD_ARCHER_ART !== 'undefined') USPR.tower = UNDEAD_ARCHER_ART.lv.map((_, i) => artBuilding(UNDEAD_ARCHER_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);
