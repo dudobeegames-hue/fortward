@@ -416,6 +416,42 @@ const UI_ICONS = (() => {
     for (let y = 0; y <= 1; y++) for (let x = 12; x <= 15; x++) put(x, y, x < 14 ? '#d8a050' : '#a87a3a'); // hlavica
     for (const [x, y] of [[9, 25], [18, 25], [11, 26], [17, 26]]) put(x, y, '#8a6440'); // hlina spod čepele
   });
+  // schopnosti pána duchov: roj duchov (traja tyrkysoví duchovia), vysatie duše (vlniaci sa lúč do pazúra), reťaze duší (hrdzavé reťaze s okovom)
+  const GH = ['...ooo...', '..olllo..', '.olcccco.', '.ocececo.', '.occccco.', 'occccccco', 'occccccco', '.occccco.', '.occcco..', '..occo...', '...oo....'];
+  const GHC = { o: '#1e8a88', c: '#35ddda', l: '#c8fffa', e: '#0e0e14' };
+  const spellSwarm = fine(28, 28, put => {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, (y + 0.5 - 14) / 0.85); if (r < 12.5) put(x, y, r > 11.4 ? '#0e0e14' : r > 8 ? '#16161e' : '#24282e'); } // tmavá doska
+    const ghost = (gx, gy, k) => { const H = Math.round(11 * k), W = Math.round(9 * k); for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { const ch = GH[Math.min(10, Math.floor(r / k))][Math.min(8, Math.floor(c / k))]; if (ch !== '.') put(gx + c, gy + r, GHC[ch]); } };
+    ghost(4, 4, 1); ghost(16, 3, 1); ghost(8, 9, 1.45); // dvaja vzadu, jeden väčší vpredu
+    for (const [x, y] of [[3, 17], [24, 15], [22, 21], [13, 4]]) put(x, y, '#aaffff'); // iskry
+  });
+  const spellDrain = fine(28, 28, put => {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, (y + 0.5 - 14) / 0.85); if (r < 12.5) put(x, y, r > 11.4 ? '#0e0e14' : '#16161e'); }
+    for (let i = 0; i <= 40; i++) { // lúč z ľavého dolného rohu do pravého horného, vlní sa
+      const f = i / 40, x = 4 + f * 19, y = 23 - f * 18, w = Math.sin(f * 12) * 1.6 * Math.sin(f * Math.PI), nx = 0.7, ny = 0.7;
+      const px = Math.round(x + nx * w), py = Math.round(y + ny * w);
+      put(px - 1, py, '#1e8a88'); put(px + 1, py, '#1e8a88'); put(px, py - 1, '#1e8a88'); put(px, py + 1, '#1e8a88');
+    }
+    for (let i = 0; i <= 40; i++) { const f = i / 40, x = 4 + f * 19, y = 23 - f * 18, w = Math.sin(f * 12) * 1.6 * Math.sin(f * Math.PI); put(Math.round(x + 0.7 * w), Math.round(y + 0.7 * w), i % 4 ? '#35ddda' : '#c8fffa'); }
+    for (let y = 2; y <= 8; y++) for (let x = 19; x <= 25; x++) { const r = Math.hypot(x - 22, y - 5); if (r < 3.4) put(x, y, r < 1.5 ? '#ffffff' : r < 2.5 ? '#aaffff' : '#35ddda'); } // duša v pazúri
+    for (const [x, y] of [[18, 4], [18, 7], [19, 9], [25, 9]]) put(x, y, '#36322e'); // pazúry okolo
+    for (let y = 20; y <= 25; y++) for (let x = 2; x <= 7; x++) { const r = Math.hypot(x - 4.5, y - 22.5); if (r < 2.8) put(x, y, r < 1.2 ? '#aaffff' : '#1e8a88'); } // vysávaný cieľ
+  });
+  const spellChains = fine(28, 28, put => {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, (y + 0.5 - 14) / 0.85); if (r < 12.5) put(x, y, r > 11.4 ? '#0e0e14' : '#24282e'); }
+    const ux = Math.SQRT1_2, uy = -Math.SQRT1_2; // smer reťaze: zľava zdola doprava hore
+    for (let i = 0; i < 4; i++) { // články: naplocho (ovál s dierou) a nabok (úzky pás) sa striedajú
+      const cx = 7 + i * 4.4 * ux, cy = 21 + i * 4.4 * uy, flat = i % 2 === 0;
+      for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+        const dx = x + 0.5 - cx, dy = y + 0.5 - cy, a = dx * ux + dy * uy, b = -dx * uy + dy * ux; // a pozdĺž reťaze, b naprieč
+        if (flat) { const q = Math.hypot(a / 3.8, b / 2.9); if (q > 1.05) continue; put(x, y, q < 0.42 ? '#0e0e14' : q > 0.85 ? '#24201e' : b < 0 ? '#d8a050' : '#a87a3a'); }
+        else { if (Math.abs(a) > 3.2 || Math.abs(b) > 1.6) continue; put(x, y, Math.abs(b) > 1 || Math.abs(a) > 2.7 ? '#24201e' : b < 0 ? '#a87a3a' : '#6a4a20'); }
+      }
+    }
+    for (let y = 2; y < 12; y++) for (let x = 15; x < 26; x++) { const q = Math.hypot(x + 0.5 - 20.5, (y + 0.5 - 7) / 0.9); if (q > 4.6 || q < 2.6) continue; put(x, y, q > 4 || q < 3 ? '#24201e' : x < 20 ? '#d8a050' : '#a87a3a'); } // okov
+    for (const [x, y] of [[3, 25], [24, 22], [9, 5], [12, 13], [4, 15]]) put(x, y, '#35ddda'); // tyrkysový svit
+    put(19, 5, '#7aeee8'); put(5, 20, '#7aeee8');
+  });
   // schopnosti medvedieho vojvodu: nápor (medvedia hlava s prachovými čiarami), medvedia koža (kožušina so zlatou sponou), krvavá hostina (krvavá sekera)
   const spellCharge = outlined(17, 13, put => {
     for (let y = 2; y <= 11; y++) for (let x = 6; x <= 15; x++) if (Math.hypot(x - 10.5, (y - 7) * 1.1) <= 4.8) put(x, y, x < 10 ? '#a86c38' : '#6e4422'); // hlava
@@ -782,6 +818,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellChains, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();

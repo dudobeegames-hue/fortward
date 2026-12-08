@@ -664,6 +664,7 @@ function initSprites() {
   // čierny kopijník a prízračný rytier (nemŕtvi, čierne mauzóleum): útok = napriahnutie 2 snímky, bod / sek, dokončenie (snímky skontrolované)
   lazySpr('ulancer8', () => { const set = buildArt8(ULANCER_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
   Object.defineProperty(SPR, 'ulancer', { configurable: true, enumerable: true, get: () => [SPR.ulancer8[2].idle] });
+  if (typeof URIDER_ART !== 'undefined') { lazySpr('urider8', () => { const set = buildArt8(URIDER_ART, null, 5); for (const v of set) v.idle = v.walk[0]; return set; }); Object.defineProperty(SPR, 'urider', { configurable: true, enumerable: true, get: () => [SPR.urider8[2].idle] }); } // kostený jazdec (stajne nemŕtvych), útok kopijou opravený v tools/urider_fix.py
   lazySpr('uphantom8', () => { const set = buildArt8(UPHANTOM_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
   Object.defineProperty(SPR, 'uphantom', { configurable: true, enumerable: true, get: () => [SPR.uphantom8[2].idle] });
   lazySpr('ugrave8', () => { const set = buildArt8(UGRAVE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; }); // hrobár opravár (nemŕtvi, hrobárska dielňa): práca = zdvihnutie, vrchol, úder, odskok (snímky skontrolované)
@@ -672,6 +673,7 @@ function initSprites() {
   Object.defineProperty(SPR, 'unec', { configurable: true, enumerable: true, get: () => [SPR.unec8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
+  if (typeof UWRAITH_ART !== 'undefined') { lazySpr('uwraith8', buildWraith8); Object.defineProperty(SPR, 'uwraith', { configurable: true, enumerable: true, get: () => [SPR.uwraith8[2].idle] }); } // pán duchov (hrdina za nemŕtvych)
   lazySpr('oshaman8', buildOrcShaman8); // šaman orkov (hrdina za orkov)
   Object.defineProperty(SPR, 'oshaman', { configurable: true, enumerable: true, get: () => [SPR.oshaman8[2].idle] });
   SPR.paladin = PALADIN_LEGS.map(l => buildSprite(PALADIN_BODY.concat(l), PAL_PALADIN));
@@ -2185,6 +2187,12 @@ function buildOrcShamanArt8() {
     if (!n) { const a = d * Math.PI / 4; sx = fx + Math.cos(a) * 8 * k; sy = fy - 20 * k; n = 1; }
     v.tip = { x: (sx / n - fx) / k, y: (sy / n - fy) / k }; // odtiaľ vyletí duchovná strela
   });
+  return set;
+}
+// pán duchov z PixelLabu: státie aj „útok“ = rotácie (útoky sú len efekty – strela duše z pazúra), pohyb = kĺzanie; pazúr = kam smeruje
+function buildWraith8() {
+  const set = buildArt8(UWRAITH_ART, null, 3.4);
+  set.forEach((v, d) => { const a = d * Math.PI / 4; v.slash = v.idle; v.tip = { x: Math.round(Math.cos(a) * 7 * 2) / 2, y: Math.round((-14 + Math.sin(a) * 3) * 2) / 2 }; });
   return set;
 }
 const buildOrcShaman8 = () => {
