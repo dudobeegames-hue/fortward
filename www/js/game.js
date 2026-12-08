@@ -791,7 +791,7 @@
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
-  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
+  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', craft: 'ugrave' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
   const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
@@ -4934,7 +4934,7 @@
       const set = (u.gold && SPR[sprName + 'G8']) || SPR[sprName + '8']; // zlaté brnenie z budovy najvyššej úrovne
       const repair = u.helper === 'workshop'; // goblin-opravár (za orkov) nosí kladivo, pri oprave stojí chrbtom a klepe do budovy
       const heal = u.helper === 'chapel' && u.working && u.tgt && !u.tgt.dead; // liečiteľ: kúzlo má len smerom hore a dole – natočí sa podľa cieľa
-      const hammer = (set === SPR.craft8 || set === SPR.gobrepair8) && u.helper === 'workshop'; // remeselník / goblin-opravár z PixelLabu má údery kladivom v snímkach útoku
+      const hammer = (set === SPR.craft8 || set === SPR.gobrepair8 || set === SPR.ugrave8) && u.helper === 'workshop'; // remeselník / goblin-opravár z PixelLabu má údery kladivom v snímkach útoku
       if (repair && u.working) { if (hammer && u.tgt) { const bc = bCenter(u.tgt); u.face8 = dir8(bc.x - u.x, bc.y - u.y); u._lx = u.x; u._ly = u.y; } else u.face8 = 6; } // natočí sa k opravovanej budove
       const totem = totemOn(u); // šaman so zapichnutým totemom: napriahne sa, zapichne palicu a stojí (len šikmé smery kúzla)
       if (totem) { u.face8 = u.totemFace; u._lx = u.x; u._ly = u.y; } // aura totemu sa kreslí na zem pod všetky jednotky (drawGroundAuras)

@@ -666,6 +666,8 @@ function initSprites() {
   Object.defineProperty(SPR, 'ulancer', { configurable: true, enumerable: true, get: () => [SPR.ulancer8[2].idle] });
   lazySpr('uphantom8', () => { const set = buildArt8(UPHANTOM_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
   Object.defineProperty(SPR, 'uphantom', { configurable: true, enumerable: true, get: () => [SPR.uphantom8[2].idle] });
+  lazySpr('ugrave8', () => { const set = buildArt8(UGRAVE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; }); // hrobár opravár (nemŕtvi, hrobárska dielňa): práca = zdvihnutie, vrchol, úder, odskok (snímky skontrolované)
+  Object.defineProperty(SPR, 'ugrave', { configurable: true, enumerable: true, get: () => [SPR.ugrave8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   lazySpr('oshaman8', buildOrcShaman8); // šaman orkov (hrdina za orkov)
