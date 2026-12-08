@@ -799,7 +799,8 @@
   .resItem { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
   .resItem.hall { grid-column: 2 / 3; } /* hrad v strede riadku, rovnako veľký ako ostatné */
   .resItem.hall + .resItem { grid-column-start: 1; } /* hrad má riadok sám pre seba */
-  .resItem .win { position: relative; height: 138px; perspective: 500px; cursor: pointer; }
+  .resItem .win { position: relative; height: 108px; perspective: 500px; cursor: pointer; } /* tlačidlo s cenou je pod oknom */
+  .resItem .front { justify-content: center; }
   .resItem .side { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px 6px; box-sizing: border-box;
     backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .35s ease;
     border-radius: 10px; border: 2px solid var(--ink);
@@ -829,7 +830,7 @@
   .resItem.rJust .front::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.95), rgba(220,232,255,.55) 45%, rgba(200,214,240,0) 75%); animation: resFlash .9s ease-out 1 both; }
   @keyframes resFlash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
-  .resItem .burst { position: absolute; left: 0; right: 0; top: 0; height: 138px; pointer-events: none; z-index: 5; }
+  .resItem .burst { position: absolute; left: 0; right: 0; top: 0; height: 108px; pointer-events: none; z-index: 5; }
   .resItem .burst i { position: absolute; inset: 0; border-radius: 12px; border: 2px solid #e8eef8; box-shadow: 0 0 8px 2px rgba(220,232,255,.8), inset 0 0 6px rgba(255,255,255,.6);
     animation: resRing .9s ease-out 1 both; }
   .resItem .burst i + i { animation-delay: .18s; border-color: #b8c4d8; }
@@ -1222,7 +1223,7 @@
         <button class="spell" data-spell="hex" style="--c: rgba(244,168,72,.95)" title="Zakliatie" hidden><img alt="Zakliatie"></button>
         <button class="spell" data-spell="charge" style="--c: rgba(248,208,72,.95)" title="Nápor" hidden><img alt="Nápor"></button>
         <button class="spell" data-spell="hide" style="--c: rgba(168,108,56,.95)" title="Medvedia koža" hidden><img alt="Koža"></button>
-        <button class="spell" data-spell="curse" style="--c: rgba(53,221,218,.95)" title="Kliatba hrobu" hidden><img alt="Kliatba"></button>
+        <button class="spell" data-spell="curse" style="--c: rgba(168,96,232,.95)" title="Kliatba hrobu" hidden><img alt="Kliatba"></button>
         <button class="spell" data-spell="guard" style="--c: rgba(216,204,176,.95)" title="Hrobová stráž" hidden><img alt="Stráž"></button>
         <button class="spell" data-spell="dread" style="--c: rgba(53,221,218,.95)" title="Kráľovský des" hidden><img alt="Des"></button>
         <button class="spell" data-spell="feast" style="--c: rgba(200,24,24,.95)" title="Krvavá hostina" hidden><img alt="Hostina"></button>

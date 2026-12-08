@@ -8544,6 +8544,7 @@
     const j = st.joy, m = Math.min(1, Math.hypot(j.x, j.y));
     if (m < 0.18) return false; // mŕtva zóna v strede: hrdina bojuje sám
     j.moved = true; k.tgt = null; k.aim = null; k.next = null;
+    k.swing = 0; // rozbehnutý úder sa zruší – inak by švih (odpočítava ho len boj) zamrzol a hrdina by sa v snímke útoku šmýkal
     const s = (k.spd || 26) * waterMul(k) * (0.35 + 0.65 * m) * dt, ux = j.x / Math.hypot(j.x, j.y), uy = j.y / Math.hypot(j.x, j.y);
     const hr = hallRect();
     const ok = (x, y) => { if (x < G.gx0 + 4 || x > G.gx0 + G.cols * T - 4 || y < G.gy0 + 6 || y > tileY(G.rows) - 2) return false; const t = tileAt(x, y); return knightPass(t.c, t.r) && occAt(t.c, t.r) !== HALL && !(x > hr.x0 && x < hr.x1 && y > hr.y0 && y < hr.y1); };
@@ -9375,9 +9376,9 @@
         // okno výskumu (rám vo farbe rasy, tieň, podstavec pod obrázkom) a pod ním zelené tlačidlo s cenou
         // okno sa dá otočiť ťukom – vzadu je popis (ako karty stavieb v hre); tlačidlo s cenou výskum hneď kúpi
         b.innerHTML = '<div class="win' + (resFlip === r.id ? ' flipped' : '') + '"><div class="side front">' + (r.opt ? '<em class="opt">nepovinné</em>' : '') +
-          '<span class="pic"><img src="' + resIcon(r) + '" alt=""></span><b>' + resName(r) + '</b>' +
-          (done ? '' : '<button class="buyBtn"><img src="' + UI_ICONS.coinsFine + '" alt="">' + r.cost + '</button>') + '</div>' + // tlačidlo s cenou je dole v okne
+          '<span class="pic"><img src="' + resIcon(r) + '" alt=""></span><b>' + resName(r) + '</b></div>' +
           '<div class="side back"><b>' + resName(r) + '</b><small>' + resDesc(r) + '</small></div></div>' +
+          (done ? '' : '<button class="buyBtn"><img src="' + UI_ICONS.coinsFine + '" alt="">' + r.cost + '</button>') + // tlačidlo s cenou pod oknom (ako pri vylepšovaní hrdinu)
           (resJust === r.id ? '<span class="burst"><i></i><i></i>' + '<b></b>'.repeat(8) + '</span>' : ''); // iskry efektu odomknutia
         b.querySelector('.win').addEventListener('click', ev => {
           const w = ev.currentTarget; w.classList.toggle('flipped'); resFlip = w.classList.contains('flipped') ? r.id : null; AUDIO.play('click');
