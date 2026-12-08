@@ -5453,6 +5453,7 @@
       // zvislá hradba: celá brána (nie orezaný pás) v rovnakej výške ako na vodorovnej – kreslí ju drawVGate, úsek hradby pod ňou prekryje vchod
       if (b.holyT > 0) holyGlow(spr, x0, y0 + 18 - spr.h, b.holyT, time);
       if (!tallGate) links();
+      drawDmgFire(hpShare(b), x0 + T / 2, y0 + 17, spr, time, b.c * 31 + b.r * 7); // poškodená hradba horí
       if (b.gate) {
         if (!ga) { // stará kresba (orkovia): strážnica a vlajočky na pilieroch; brána z PixelLabu má zástavy v kresbe
           const gh = gatesOf()[wl];
@@ -5498,6 +5499,7 @@
         g.globalAlpha = 1; g.globalCompositeOperation = op;
       }
       if (b.holyT > 0) holyGlow(spr, bx, y0 + T + 1 - spr.h, b.holyT, time);
+      drawDmgFire(hpShare(b), bx + spr.w / 2, y0 + T + 1, spr, time, b.c * 31 + b.r * 7); // poškodená stavba horí
       if (b.kind === 'ballista' && hasTurret(b)) { // otočná balista na plošine (v pokoji mieri na sever k horde)
         const f = b.face == null ? 6 : b.face, tu = BSPR.ballistaTurret[f], p = turretAt(b), a = f * Math.PI / 4, rec = b.fired > 0.13 ? 1 : 0;
         g.drawImage(tu.c, Math.round((p.x - tu.w / 2 - Math.cos(a) * rec) * 2) / 2 + hitJit(b.flash), Math.round((p.y + 2 - tu.h - Math.sin(a) * rec * 0.6) * 2) / 2, tu.w, tu.h);
@@ -5576,6 +5578,7 @@
     const x = spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), y = G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0);
     g.drawImage(bldCanvas(spr, time), x, y, spr.w, spr.h); // radnica sa pri zásahu netrasie; zástavy vejú
     if (st.hallHolyT > 0) holyGlow(spr, x, y, st.hallHolyT, time);
+    drawDmgFire(st.hallHp / hallMax(), x + spr.w / 2, y + spr.h - 6, spr, time, 5, true); // poškodený hrad horí
     if (spr.hd) return drawHallFire(x, y); // kresba z PixelLabu má vlastnú zástavu
     // vlajky: radnica ľudí modré na stožiaroch veží, pevnosť orkov oranžové na kôloch pri krajoch hradieb
     const fl = FLAG_COL[BUILD_RACE], orc = BUILD_RACE === 'orc';
@@ -5593,7 +5596,7 @@
   function drawHallFire(x, y) {
     const r = st.hallHp / hallMax();
     if (r < 0.5 && st.phase === 'battle' && Math.random() < (0.6 - r)) {
-      part(x + 8 + Math.random() * 36, y + 20 + Math.random() * 20, (Math.random() - 0.5) * 8, -20 - Math.random() * 15, 0.7, Math.random() < 0.5 ? '#f89838' : '#525262', -5);
+      part(x + 8 + Math.random() * 36, y + 20 + Math.random() * 20, (Math.random() - 0.5) * 8, -20 - Math.random() * 15, 0.7, Math.random() < 0.5 ? (isUndead() ? '#35ddda' : '#f89838') : '#525262', -5); // nemŕtvym letia tyrkysové iskry
     }
   }
 
@@ -5864,6 +5867,40 @@
       g.drawImage(f.c, h2(o.x + s.dx - f.w / 2), h2(o.y + s.dy - f.h), f.w, f.h);
     }
     g.globalAlpha = 1;
+  }
+  // ohne na poškodenej stavbe hráča (rovnaké plamene ako horiaca stavba po sude smoly): pod 60 % zdravia horí malý plameň na streche,
+  // pod 35 % aj veľký oheň s dymom a dva malé pri spodku; nemŕtvym horí tyrkysový oheň (plamene prefarbené, dym ostane sivý)
+  const DMG_FIRE1 = 0.6, DMG_FIRE2 = 0.35, TEAL_FIRE = ['#0e5a5a', '#1e9a98', '#35ddda', '#8af4ee', '#e8fffc'];
+  let tealSprs = null;
+  function tealFire(spr) {
+    const c = document.createElement('canvas'); c.width = spr.c.width; c.height = spr.c.height;
+    const x = c.getContext('2d'); x.drawImage(spr.c, 0, 0);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data, ramp = TEAL_FIRE.map(hexRGB);
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const r = d[i], gg = d[i + 1], b = d[i + 2];
+      if (r - b < 40) continue; // dym a tmavý obrys ostanú
+      const L = (r * 0.3 + gg * 0.59 + b * 0.11) / 255, k = Math.max(0, Math.min(4, Math.round(L * 5 - 0.6))), q = ramp[k];
+      d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2];
+    }
+    x.putImageData(im, 0, 0);
+    return Object.assign({}, spr, { c });
+  }
+  const tealFrames = () => tealSprs || (fireFrames() && (tealSprs = { big: fireFrames().big.map(tealFire), small: fireFrames().small.map(tealFire) }));
+  const dmgFireOf = () => isUndead() ? tealFrames() : fireFrames();
+  const hpShare = b => BUILD[b.kind] && BUILD[b.kind].hp ? b.hp / bMaxHp(b) : 1;
+  function drawDmgFire(r, cx, bot, sp, time, seed, wide) {
+    if (r >= DMG_FIRE1) return;
+    const F = dmgFireOf(); if (!F) return;
+    const h = (k, m) => ((Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1 * m; // stále miesta ohňov pre stavbu
+    const w = sp.w, spots = r < DMG_FIRE2
+      ? [{ dx: (h(1, 1) - 0.5) * w * 0.25, dy: -sp.h * 0.45, big: true }, { dx: -w * 0.3, dy: -2 }, { dx: w * 0.28, dy: -1 }]
+      : [{ dx: (h(2, 1) - 0.5) * w * 0.4, dy: -sp.h * (wide ? 0.4 : 0.55) }];
+    if (wide && r < DMG_FIRE2) spots.push({ dx: -w * 0.22, dy: -sp.h * 0.55 }, { dx: w * 0.2, dy: -sp.h * 0.6, big: true }); // hrad je veľký – horí na viacerých miestach
+    spots.forEach((s, i) => {
+      const fr = s.big ? F.big : F.small, f = fr[Math.floor(time * 10 + h(i + 3, 7)) % fr.length];
+      g.drawImage(f.c, h2(cx + s.dx - f.w / 2), h2(bot + s.dy - f.h), f.w, f.h);
+    });
   }
   let barrelSpr = null; // sud horiacej smoly orkského vrhača (pripraví sa pri prvom výstrele)
   function drawProj(p) {
