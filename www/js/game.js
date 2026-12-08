@@ -192,7 +192,7 @@
   const SPIRIT_DEF = { range: 76, dmg: 11, cd: 1.6 };
   // zvonica smrti nemŕtvych (na mieste ohnivej veže, od 3. úrovne a TH3): zvon vyšle tyrkysovú vlnu – nepriatelia v dosahu cúvnu od strachu a chvíľu stoja; zraní málo
   const isBell = b => b.kind === 'mage' && PLAY_RACE === 'undead';
-  const BELL_DEF = { range: 60, dmg: 4, cd: 5, fear: 0.7, hold: 1.1 }; // fear = cúvanie (s), hold = státie (s); bossovia a obri kratšie
+  const BELL_DEF = { range: 44, dmg: 4, cd: 8, fear: 0.7, hold: 1.1 }; // oslabené (2026-12-08): dosah 60 -> 44, zvoní každých 8 s namiesto 5 // fear = cúvanie (s), hold = státie (s); bossovia a obri kratšie
   // kostnica nemŕtvych (na mieste balisty, len TH5, nevylepšuje sa): nestrieľa – okolo hradu premení zem na mŕtvu a kto na nej padne, vstane ako kostlivec
   const isOssuary = b => b.kind === 'ballista' && PLAY_RACE === 'undead';
   const OSSUARY = { max: 14, hp: 28, dmg: 3, spd: 20, rise: 0.9 }; // max = najviac kostlivcov naraz
@@ -542,10 +542,10 @@
   // V misii sa dá stavať / vylepšovať len to, čo je vyskúmané A na čo má hrad (radnica) v misii dosť vysokú úroveň (= číslo karty).
   // Položka: [druh, úroveň (0 = bez úrovne), cena, nepovinné, len pre rasu] – od 2026-11-18 sú všetky výskumy povinné
   const RES_DEF = [
-    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead'], ['barracks', 1, 120]], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
+    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40, 0, 'human|orc'], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead'], ['barracks', 1, 120]], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
     [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human|undead'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120], ['barracks', 2, 200], ['range', 1, 200]],
     [['hall', 3, 900], ['tower', 3, 300], ['pitch', 3, 300], ['mage', 3, 450], ['wall', 3, 300], ['firepit', 1, 250], ['pit', 3, 220],
-      ['barracks', 3, 300], ['range', 2, 300], ['hedge', 0, 150], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
+      ['barracks', 3, 300], ['range', 2, 300], ['hedge', 0, 150, 0, 'human|orc'], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
       ['siegeRam', 0, 450], ['spear', 0, 350], ['gobknife', 0, 250, 0, 'orc']],
     [['hall', 4, 1800], ['tower', 4, 550], ['pitch', 4, 550], ['mage', 4, 650], ['ice', 0, 400, 0, 'human'], ['wall', 4, 500, 0, 'human|undead'], ['pit', 4, 350], ['firepit', 2, 400],
       ['barracks', 4, 500], ['stables', 1, 700], ['stables', 2, 500], ['stables', 3, 550], ['range', 3, 550], ['range', 4, 500],
@@ -587,7 +587,7 @@
     const k = resKindOf(id);
     return RES_BY[k] || resLevels(k)[0] || null;
   }
-  const has = id => { const r = resItemOf(id); return id === 'stake' ? isOrc() : r ? resHas(r.id) : st.tech.has(id); };
+  const has = id => { const r = resItemOf(id); return id === 'stake' ? isOrc() : isUndead() && NO_UNDEAD.has(id) ? false : r ? resHas(r.id) : st.tech.has(id); }; // nemŕtvi nemajú dlažbu ani živý plot
   const needHall = id => { const r = resItemOf(id); return r ? r.c : 1; };          // úroveň hradu, ktorú vec v misii potrebuje
   const open = id => has(id) && (isAssault() || st.hallLvl >= needHall(id));     // dá sa práve teraz v misii použiť (pri útoku na hrad radnica nie je)
   const hallWord = () => isOrc() ? 'pevnosť' : 'hrad';
@@ -791,7 +791,7 @@
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
-  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', craft: 'ugrave' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
+  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', craft: 'ugrave', monk: 'unec', monkCast: 'unec' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
   const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
@@ -1594,7 +1594,7 @@
   function clearHeroFx() {
     st.cryT = 0; st.spellSel = null;
     st.fireWalls = []; st.pitchFires = []; st.shields = []; st.fallFx = []; st.bolts = []; st.blasts = []; st.healFx = []; st.castFx = [];
-    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.acidPools = []; st.axes = [];
+    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.corpses = []; st.acidPools = []; st.axes = [];
     const k = st.king; // zúrivosť, medvedia koža, hostina a rozbehnutý nápor sa do ďalšej vlny neprenesú
     if (k) { k.rageT = 0; k.hideT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
     syncHeroHome();
@@ -1858,6 +1858,7 @@
     }
     AUDIO.play('die'); AUDIO.play('coin');
     if (!quiet) raiseSkeleton(e);
+    if (!quiet && !e.d.fly && !e.d.egg && !e.d.bomb && !e.d.ram) addCorpse(e.x, e.y); // nekromant z neho môže zdvihnúť kostlivca
     const gain = Math.round(e.d.gold * goldMul() * (1 + 0.04 * perk('loot')));
     if (!isAssault()) { // pri útoku na hrad sa za zabitých neplatí
       st.gold += gain; st.chestRun += gain; // chestRun = zlato zarobené v misii (po prehre ide 10 % do truhlice)
@@ -2542,6 +2543,7 @@
       u.dead = true;
       const dk = isUndead() && !u.skel && !u.helper && (u.ktype === 'knight' || u.ktype === 'spear'); // čierny rytier či kopijník z mauzólea
       for (let k = 0; k < 8; k++) part(u.x, u.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 40, 0.5, u.skel ? ['#d8ccb0', '#a8a08c', '#35ddda'][k % 3] : dk ? ['#2a2a36', '#54406e', '#35ddda'][k % 3] : ['#3c64c8', '#bcc0cc', '#e84838'][k % 3], 120); // kostlivec sa rozpadne na kosti
+      if (!u.skel && !u.helper && !u.siege && !u.fly) addCorpse(u.x, u.y);
       if (dk) (st.ghosts || (st.ghosts = [])).push({ x: u.x, y: u.y, t: 0, dmg: (u.dmg || 10) * GHOST_DMG, tgt: null, trail: [] }); // o 2 s z neho vyletí duch
     }
   }
@@ -3686,6 +3688,7 @@
     u.flash = Math.max(0, u.flash - dt);
     u.swing = Math.max(0, (u.swing || 0) - dt);
     if (u.home) u.rate = HELPERS[u.helper].rate(u.home);
+    if (u.helper === 'chapel' && isUndead()) { updateNecro(u, dt); return; } // nemŕtvi: nekromant nelieči, dvíha kostlivcov z padlých
     if (u.totemCd > 0) u.totemCd -= dt;
     if (totemOn(u)) { // šaman stojí so zapichnutým totemom: aura lieči a posilňuje bojovníkov v okolí
       u.totemT -= dt; u.plantT = (u.plantT || 0) + dt; u.working = true;
@@ -3783,6 +3786,62 @@
       }
       if (u.cd <= 0) u.cd = 0.5; // ďalší zdvih
     }
+  }
+
+  // nekromant (nemŕtvi, krypta): drží sa za vojskom ako liečiteľ; z padlých v dosahu (nepriatelia aj vlastní vojaci) po krátkom
+  // zaklínaní zdvihne kostlivca – jedného za čas podľa úrovne krypty, najviac NECRO.max(b) jeho kostlivcov naraz
+  const NECRO = { r: 60, cast: 0.7, life: 8, cd: b => Math.max(1.6, 4 - 0.6 * (b.lvl - 1)), max: b => 2 + b.lvl, hp: b => OSSUARY.hp * (1 + 0.15 * (b.lvl - 1)) * (1 + 0.08 * perk('helpers')) };
+  function addCorpse(x, y) {
+    if (!isUndead() || st.phase !== 'battle' || !st.soldiers.some(s => s.helper === 'chapel' && !s.dead)) return;
+    (st.corpses || (st.corpses = [])).push({ x, y, at: performance.now(), dead: false });
+  }
+  function updateNecro(u, dt) {
+    const now = performance.now();
+    if (st.corpses) st.corpses = st.corpses.filter(c => !c.taken && now - c.at < NECRO.life * 1000);
+    u.cd = Math.max(0, (u.cd || 0) - dt);
+    if (u.castT > 0) { // zaklína: stojí, palicou mieri na mŕtvolu, z ktorej stúpajú zelené iskry (oživovanie je zelené ako pri hrobovej stráži)
+      u.working = true; u.castT -= dt;
+      const c = u.tgt;
+      if (Math.random() < dt * 20) part(c.x + (Math.random() - 0.5) * 8, c.y - Math.random() * 2, (Math.random() - 0.5) * 6, -8 - Math.random() * 10, 0.5, Math.random() < 0.6 ? '#6aff5a' : '#c8ffb0', -6);
+      if (u.castT <= 0) {
+        const b = u.home, hp = b ? NECRO.hp(b) : OSSUARY.hp;
+        st.soldiers.push({ skel: true, necro: u, grave: true, riseT: OSSUARY.rise, x: c.x, y: c.y, hp, max: hp, dmg: OSSUARY.dmg * (b ? 1 + 0.15 * (b.lvl - 1) : 1), spd: OSSUARY.spd, cd: 0.6, tgt: null, anim: 0, flash: 0, swing: 0, dead: false, slot: st.soldierN++ });
+        for (let k = 0; k < 12; k++) part(c.x + (Math.random() - 0.5) * 8, c.y - Math.random() * 2, (Math.random() - 0.5) * 12, -6 - Math.random() * 16, 0.6, k % 2 ? '#6aff5a' : '#d8ccb0', -8);
+        AUDIO.play('build');
+        u.tgt = null; u.working = false; u.cd = b ? NECRO.cd(b) : 3;
+      }
+      return;
+    }
+    u.working = false; u.tgt = null;
+    const mine = st.soldiers.filter(s => s.necro === u && !s.dead).length;
+    if (u.cd <= 0 && st.corpses && st.corpses.length && mine < (u.home ? NECRO.max(u.home) : 3)) {
+      let best = null, bd = NECRO.r;
+      for (const c of st.corpses) { const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < bd) { bd = d; best = c; } }
+      if (best) { best.taken = true; u.tgt = best; u.castT = NECRO.cast; u.face8 = dir8(best.x - u.x, best.y - u.y); AUDIO.play('unlock'); return; }
+    }
+    const spd = u.spd * waterMul(u), hold = st.phase === 'battle' && !armyAttacks() && u.fslot ? u.fslot : null;
+    if (hold) { if (Math.hypot(hold.x - u.x, hold.y - u.y) > 1) moveKnight(u, hold.x, hold.y, spd, dt); return; } // obrana: stojí na svojom mieste v šíku
+    if (st.phase === 'battle' && st.form) { // útok: ide hneď za armádou
+      const ms = st.soldiers.filter(o => o.helper === 'chapel' && !o.dead), i = ms.indexOf(u), n = ms.length;
+      const x = Math.max(formLeft(), Math.min(formRight(), st.form.inf.x + (i - (n - 1) / 2) * FORM_GAP * 2)), y = (st.form.rearY || st.form.inf.y) + 14;
+      if (Math.hypot(x - u.x, y - u.y) > 2) moveKnight(u, x, y, spd, dt);
+      return;
+    }
+    if (u.home && st.phase !== 'battle') moveKnight(u, tileX(u.home.c) + T / 2 + 1, tileY(u.home.r) + T + 2, spd * 0.85, dt);
+  }
+  // lúč zaklínania v jemnej grafike: od palice nekromanta k mŕtvole sa vlní zelená niť, pri mŕtvole sa točí malý runový kruh
+  function drawNecroBeam(u, now) {
+    const c = u.tgt; if (!c || !(u.castT > 0)) return;
+    const p = 1 - u.castT / NECRO.cast, x0 = u.x, y0 = u.y - 14, d = Math.hypot(c.x - x0, c.y - y0), n = Math.max(6, Math.round(d * 1.5));
+    const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, w = Math.sin(t * 9 - now / 60) * 1.2 * Math.sin(t * Math.PI);
+      const x = x0 + (c.x - x0) * t + w * (c.y - y0) / (d || 1), y = y0 + (c.y - 3 - y0) * t - w * (c.x - x0) / (d || 1);
+      g.globalAlpha = 0.5 + 0.4 * Math.sin(t * 12 + now / 40); g.fillStyle = i % 3 ? '#6aff5a' : '#c8ffb0'; fineRect(x - 0.25, y - 0.25, 0.5, 0.5);
+    }
+    const R = 3 + p * 2;
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + now / 300; g.globalAlpha = 0.8; g.fillStyle = k % 4 ? '#6aff5a' : '#c8ffb0'; fineRect(c.x + Math.cos(a) * R - 0.25, c.y + Math.sin(a) * R * 0.5 - 0.25, 0.5, 0.5); }
+    g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
 
   function ability(id) {
@@ -4938,9 +4997,10 @@
       if (repair && u.working) { if (hammer && u.tgt) { const bc = bCenter(u.tgt); u.face8 = dir8(bc.x - u.x, bc.y - u.y); u._lx = u.x; u._ly = u.y; } else u.face8 = 6; } // natočí sa k opravovanej budove
       const totem = totemOn(u); // šaman so zapichnutým totemom: napriahne sa, zapichne palicu a stojí (len šikmé smery kúzla)
       if (totem) { u.face8 = u.totemFace; u._lx = u.x; u._ly = u.y; } // aura totemu sa kreslí na zem pod všetky jednotky (drawGroundAuras)
+      else if (heal && set === SPR.unec8) { u.face8 = dir8(u.tgt.x - u.x, u.tgt.y - u.y); u._lx = u.x; u._ly = u.y; } // nekromant zaklína vo všetkých 8 smeroch
       else if (heal) { u.face8 = u.tgt.y < u.y - 2 ? 6 : 2; u._lx = u.x; u._ly = u.y; }
       const cast = !totem && (heal || (hammer && u.working)) && set[u.face8].atk; // kúzlo liečiteľa / búchanie kladivom: snímky útoku dokola
-      const fr = totem ? plantFr(set[u.face8].atk, u.plantT) : cast ? cast[Math.floor(performance.now() / 120) % cast.length] : repair && u.working ? set[6].idle : unit8Frame(u, set), y = Math.round(u.y - fr.h) + U8_PB;
+      const fr = totem ? plantFr(set[u.face8].atk, u.plantT) : cast ? cast[u.castT > 0 ? Math.min(cast.length - 1, Math.floor((1 - u.castT / NECRO.cast) * cast.length)) : Math.floor(performance.now() / 120) % cast.length] : repair && u.working ? set[6].idle : unit8Frame(u, set), y = Math.round(u.y - fr.h) + U8_PB;
       if (fr.hd) { // tieň pod kopytami / nohami: výška zeme zo státia v tomto smere (v kluse neposkakuje), šírka podľa snímky
         const fw = u.helper === 'chapel' ? 2 : 0, ft = footOf(fr, fw), gr = footOf(set[u.face8 == null ? 6 : u.face8].idle, fw), left = Math.round(u.x - fr.w / 2);
         shadow(left + (ft.x0 + ft.x1) / 2, y + gr.y, Math.max(3, Math.round((ft.x1 - ft.x0) / 2)));
@@ -7458,7 +7518,7 @@
       for (const s of st.soldiers) {
         const cast = s.helper === 'chapel' && s.working && s.tgt && !s.dead && !totemOn(s); // mních pri liečení zdvihne palicu (šaman s totemom má auru, nie lúč)
         if (s.skel) { objs.push({ y: dpt(s), id: s.slot, f: () => drawSkelUnit(s, time) }); continue; }
-        objs.push(s.fly ? { y: 9990, f: () => drawFalcon(s, time) } : { y: dpt(s), id: s.slot, f: () => { sunk(s, () => drawFighter(s, raceSpr(cast ? 'monkCast' : s.spr || 'soldier'))); if (cast && !(SPR.monk8 && raceSpr('monk') === 'monk')) drawStaffGlow(s, time); } }); // liečiteľ z PixelLabu má kúzlo v animácii (bez svetla na palici)
+        objs.push(s.fly ? { y: 9990, f: () => drawFalcon(s, time) } : { y: dpt(s), id: s.slot, f: () => { sunk(s, () => drawFighter(s, raceSpr(cast ? 'monkCast' : s.spr || 'soldier'))); if (cast && !(SPR.monk8 && raceSpr('monk') === 'monk') && !isUndead()) drawStaffGlow(s, time); } }); // liečiteľ z PixelLabu má kúzlo v animácii (bez svetla na palici)
         if (cast) { const t = s.tgt; objs.push({ y: t.y - healAuraH(t) - 1, f: () => drawHealAura(s, t, time) }); }
       }
       if (st.phase === 'build') for (const o of st.siegeOrder) { // kúpené obliehacie stroje čakajú na mieste, odkiaľ vyrazia
@@ -7469,6 +7529,7 @@
       else if (st.king && kingLying(st.king)) objs.push({ y: st.king.y, f: () => drawDeadKing(st.king, time) });
     }
     for (const w of st.bells || []) objs.push({ y: -1e9, f: () => drawBellWave(w, performance.now()) }); // vlna zvona po zemi (pod stavbami a postavami)
+    for (const s of st.soldiers) if (s.helper === 'chapel' && s.castT > 0 && !s.dead) objs.push({ y: 9988, f: () => drawNecroBeam(s, performance.now()) }); // lúč nekromanta
     for (const h of st.ghosts || []) objs.push({ y: 9989, f: () => drawGhost(h, performance.now()) }); // duchovia padlých čiernych rytierov letia nad všetkým
     for (const c of st.curseFx || []) objs.push({ y: -1e9, f: () => drawCurseCircle(c, performance.now()) }); // kruh kliatby na zemi
     for (const e of st.enemies) if (e.curseT > 0 && !e.dead) objs.push({ y: e.y + 0.2, f: () => drawCurseMark(e, performance.now()) }); // znak nad prekliatym
@@ -7687,6 +7748,7 @@
     mage: { name: 'Zvonica smrti', short: 'Zvonica', desc: 'Zvon vyšle vlnu strachu – nepriatelia v dosahu cúvnu a chvíľu stoja; zraní len málo' },
     mine: { name: 'Opustená štôlňa', short: 'Štôlňa', desc: 'Po každej prežitej vlne z nej prinesú zlato' },
     workshop: { name: 'Hrobárska dielňa', short: 'Dielňa', desc: 'Vyšle remeselníka, ktorý chodí opravovať poškodené budovy' },
+    chapel: { name: 'Krypta nekromanta', short: 'Krypta', desc: 'Vyšle nekromanta, ktorý chodí za vojskom a z padlých – nepriateľov aj vlastných vojakov – dvíha kostlivcov' },
     barracks: { name: 'Čierne mauzóleum', short: 'Mauzóleum', desc: 'Z hrobky vychádzajú prízrační rytieri alebo čierni kopijníci. Kto z nich padne, o chvíľu z neho vyletí duch a vrazí do najbližšieho nepriateľa' },
     range: { name: 'Kostená strelnica', short: 'Strelnica', desc: 'Vysiela kostlivcov s lukmi, ktorí sa držia za rytiermi a strieľajú z diaľky' },
     pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
@@ -7879,6 +7941,7 @@
   }
 
   // záložky stavebného panela (druhy stavieb); riadok záložiek a riadok označenej stavby majú rovnakú výšku, aby obrazovka neskákala
+  const NO_UNDEAD = new Set(['paving', 'hedge', 'mud']); // nemŕtvi nestavajú dlažbu ani živý plot
   const BUILD_TABS = [
     { id: 'hall',    name: 'Radnica', kinds: ['paving', 'hedge', 'mud'] }, // hrdina (a oživenie) a ozdoby
     { id: 'towers',  name: 'Veže',    kinds: ['tower', 'pitch', 'mage', 'icetower', 'ballista'] },
@@ -8048,7 +8111,8 @@
     } else if (st.sel) {
       const b = st.sel, d = BUILD[b.kind];
       let stats = '';
-      if (b.kind === 'chapel') stats = (isOrc() ? 'šaman' : 'liečiteľ') + ' lieči ' + (isOrc() ? 'orkov a náčelníka ' : 'rytierov a hrdinu ') + HELPERS.chapel.rate(b).toFixed(1) + '/s';
+      if (b.kind === 'chapel' && isUndead()) stats = 'nekromant zdvihne kostlivca každé ' + NECRO.cd(b).toFixed(1) + ' s, najviac ' + NECRO.max(b) + ' naraz';
+      else if (b.kind === 'chapel') stats = (isOrc() ? 'šaman' : 'liečiteľ') + ' lieči ' + (isOrc() ? 'orkov a náčelníka ' : 'rytierov a hrdinu ') + HELPERS.chapel.rate(b).toFixed(1) + '/s';
       else if (b.kind === 'mine') stats = 'po vlne +' + Math.round(mineGold(b) * goldMul()) + ' zlata';
       else if (b.kind === 'workshop') stats = 'remeselník opravuje budovy ' + craftRate(b).toFixed(1) + '/s';
       else if (b.kind === 'firepit') stats = 'horenie ' + Math.round(bDmg(b)) + '/s počas ' + FIRE_BURN + ' s';
@@ -8153,7 +8217,7 @@
       }
       const order = isOrc() ? ORC_ORDER : BUILD_ORDER; // za orkov kotol ako druhá veža
       let newCard = null; // novo odomknutá stavba, ktorá práve prvý raz bliká – karty sa k nej posunú
-      for (const kind of order.filter(k => tab.kinds.includes(k) && (!BUILD[k].orc || isOrc()) && (!BUILD[k].human || !isOrc()))) {
+      for (const kind of order.filter(k => tab.kinds.includes(k) && (!BUILD[k].orc || isOrc()) && (!BUILD[k].human || !isOrc()) && !(isUndead() && NO_UNDEAD.has(k)))) {
         const d = BUILD[kind];
         const b = document.createElement('button');
         if (has(kind) && !open(kind)) { // vyskúmaná, no hrad má nízku úroveň: novinka (zámok sa otvorí, zabliká), ale nevyfarbená, kým sa hrad nevylepší

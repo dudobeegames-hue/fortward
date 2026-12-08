@@ -1725,6 +1725,7 @@ function initBuildingSprites() {
   if (typeof UNDEAD_MINE_ART !== 'undefined') USPR.mine = artBuilding(UNDEAD_MINE_ART, 0, false); // opustená štôlňa (baňa nemŕtvych)
   if (typeof UNDEAD_BARRACKS_ART !== 'undefined') USPR.barracks = artBuilding(UNDEAD_BARRACKS_ART, 0, false); // čierne mauzóleum (prízrační rytieri, čierni kopijníci)
   if (typeof UNDEAD_RANGE_ART !== 'undefined') USPR.range = artBuilding(UNDEAD_RANGE_ART, 0, false); // kostená strelnica
+  if (typeof UNDEAD_CHAPEL_ART !== 'undefined') USPR.chapel = artBuilding(UNDEAD_CHAPEL_ART, 0, false); // krypta nekromanta
   if (typeof UNDEAD_WORKSHOP_ART !== 'undefined') USPR.workshop = artBuilding(UNDEAD_WORKSHOP_ART, 0, false); // hrobárska dielňa
   if (typeof UNDEAD_ARCHER_ART !== 'undefined') USPR.tower = UNDEAD_ARCHER_ART.lv.map((_, i) => artBuilding(UNDEAD_ARCHER_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
