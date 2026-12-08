@@ -2206,9 +2206,9 @@
     }
     if (e.stunT > 0) { e.stunT -= dt; return; }
     if (e.fear && fearStep(e, dt)) return; // vystrašený zvonom smrti: cúva, potom stojí
-    if (e.curseT > 0) { // prekliaty: spomalený (chôdza aj údery); z prekliateho občas stúpne tyrkysová iskra
+    if (e.curseT > 0) { // prekliaty: spomalený (chôdza aj údery); z prekliateho občas stúpne fialová iskra
       e.curseT -= dt; dt *= CURSE_SLOW;
-      if (Math.random() < 0.12) part(e.x + (Math.random() - 0.5) * e.w * 0.5, e.y - Math.random() * e.h, 0, -8 - Math.random() * 6, 0.5, Math.random() < 0.5 ? '#35ddda' : '#1e8a88', 0);
+      if (Math.random() < 0.12) part(e.x + (Math.random() - 0.5) * e.w * 0.5, e.y - Math.random() * e.h, 0, -8 - Math.random() * 6, 0.5, Math.random() < 0.5 ? '#a860e8' : '#5a2a8a', 0);
     }
     if (e.frostT > 0) { // zasiahnutý mrazom: takmer stojí aj neútočí
       e.frostT -= dt; dt *= 0.12;
@@ -3012,15 +3012,15 @@
     const n = Math.max(48, Math.round(rx * 12));
     for (let k = 0; k < n; k++) {
       const t = k / n * Math.PI * 2, x = c.x + Math.cos(t) * rx, y = c.y + Math.sin(t) * ry;
-      g.globalAlpha = 0.8 * a; g.fillStyle = '#aaffff'; fineRect(x - 0.25, y - 0.25, 0.5, 0.5);
-      g.globalAlpha = 0.4 * a; g.fillStyle = '#35ddda'; fineRect(c.x + Math.cos(t) * (rx - 2) - 0.25, c.y + Math.sin(t) * (ry - 1.4) - 0.25, 0.5, 0.5); // vnútorný kruh
+      g.globalAlpha = 0.8 * a; g.fillStyle = '#dcb8ff'; fineRect(x - 0.25, y - 0.25, 0.5, 0.5);
+      g.globalAlpha = 0.4 * a; g.fillStyle = '#a860e8'; fineRect(c.x + Math.cos(t) * (rx - 2) - 0.25, c.y + Math.sin(t) * (ry - 1.4) - 0.25, 0.5, 0.5); // vnútorný kruh
     }
     for (let k = 0; k < 8; k++) { // runové zárezy medzi kruhmi, pomaly sa otáčajú
       const t = k / 8 * Math.PI * 2 + p * 0.8, cx = c.x + Math.cos(t) * (rx - 1), cy = c.y + Math.sin(t) * (ry - 0.7);
-      g.globalAlpha = 0.9 * a; g.fillStyle = k % 2 ? '#35ddda' : '#aaffff';
+      g.globalAlpha = 0.9 * a; g.fillStyle = k % 2 ? '#a860e8' : '#dcb8ff';
       fineRect(cx - 0.25, cy - 0.75, 0.5, 1.5); fineRect(cx - 0.75, cy - 0.25 + (k % 2 ? 0.5 : -0.5), 1.5, 0.5);
     }
-    g.globalAlpha = 0.12 * a; g.fillStyle = '#35ddda'; // slabý svit vnútri
+    g.globalAlpha = 0.12 * a; g.fillStyle = '#a860e8'; // slabý svit vnútri
     for (let j = -ry; j <= ry; j += 0.5) { const w = rx * Math.sqrt(Math.max(0, 1 - (j / ry) ** 2)); fineRect(c.x - w, c.y + j, w * 2, 0.5); }
     g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
@@ -3072,9 +3072,9 @@
     fineRect(x - 0.25, y - 2.25, 0.5, 0.5); fineRect(x - 1.25, y - 1.25, 0.5, 0.5); fineRect(x + 0.75, y - 1.25, 0.5, 0.5); fineRect(x - 2.25, y - 0.25, 0.5, 0.5); fineRect(x + 1.75, y - 0.25, 0.5, 0.5);
     fineRect(x - 1.25, y + 0.75, 0.5, 0.5); fineRect(x + 0.75, y + 0.75, 0.5, 0.5); fineRect(x - 0.25, y + 1.75, 0.5, 0.5); // tmavý obrys kosoštvorca
     const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = pu; g.fillStyle = '#35ddda';
+    g.globalAlpha = pu; g.fillStyle = '#a860e8';
     for (const [dx, dy] of [[-0.25, -1.75], [-0.75, -1.25], [0.25, -1.25], [-1.25, -0.75], [0.75, -0.75], [-1.75, -0.25], [1.25, -0.25], [-1.25, 0.25], [0.75, 0.25], [-0.75, 0.75], [0.25, 0.75], [-0.25, 1.25]]) fineRect(x + dx, y + dy, 0.5, 0.5); // kosoštvorec
-    g.fillStyle = '#aaffff'; fineRect(x - 0.25, y - 1.25, 0.5, 2); fineRect(x - 0.75, y - 0.25, 1.5, 0.5); // runa (kríž) v strede
+    g.fillStyle = '#dcb8ff'; fineRect(x - 0.25, y - 1.25, 0.5, 2); fineRect(x - 0.75, y - 0.25, 1.5, 0.5); // runa (kríž) v strede
     g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
   function drawDeadGround() {
@@ -3905,7 +3905,7 @@
       let n = 0;
       for (const e of st.enemies) if (!e.dead && Math.hypot(e.x - x, (e.y - y) / 0.7) < sp.R) { e.curseT = Math.max(e.curseT || 0, dur); n++; }
       (st.curseFx || (st.curseFx = [])).push({ x, y, R: sp.R, at: performance.now() });
-      for (let q = 0; q < 26; q++) { const a = Math.random() * 6.28, r = Math.random() * sp.R; part(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, 0, -10 - Math.random() * 14, 0.7, q % 3 ? '#35ddda' : '#aaffff', 0); }
+      for (let q = 0; q < 26; q++) { const a = Math.random() * 6.28, r = Math.random() * sp.R; part(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, 0, -10 - Math.random() * 14, 0.7, q % 3 ? '#a860e8' : '#dcb8ff', 0); }
       st.curseCd = spCd(id); AUDIO.play('unlock');
       return true;
     }
@@ -6124,11 +6124,12 @@
   // zástava hráča nad dobytou osadou v jemnej kresbe (pol bodu na pixel): stožiar so svetlou hranou a zlatou hlavicou,
   // látka s obrysom, ktorá sa plynulo vlní (svetlejšia, kde stúpa), vykrojený koniec; ľudia modrá, orkovia oranžová
   const MAP_FLAG_COL = { human: ['#162050', '#2e4a9a', '#3c64c8', '#6a8ee0', '#a8c4f8'], orc: ['#5a2408', '#a84a10', '#e87818', '#f8b048', '#ffd890'],
+    undead: ['#0a3a3a', '#1e8a88', '#35ddda', '#7aeee8', '#c8fffa'], // nemŕtvi: tyrkysová zástava
     swarm: ['#2a1036', '#4c1e62', '#72308e', '#9a50b8', '#c894de'] }; // fialová zástava osád v moci roja
   function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
     const dot = (fx, fy, col) => { g.fillStyle = col; g.fillRect(fx * u, fy * u, u, u); };
-    const C = cols || MAP_FLAG_COL[isOrc() ? 'orc' : 'human'], CW = 11, CH = 6;
+    const C = cols || MAP_FLAG_COL[isOrc() ? 'orc' : isUndead() ? 'undead' : 'human'], CW = 11, CH = 6;
     for (let k = 2; k < 16; k++) { dot(X - 1, Y + k, PAL.K); dot(X, Y + k, '#9a9eac'); dot(X + 1, Y + k, '#4a4e60'); dot(X + 2, Y + k, PAL.K); } // stožiar
     dot(X, Y, '#fff070'); dot(X + 1, Y, '#f8d048'); dot(X, Y + 1, '#f8d048'); dot(X + 1, Y + 1, '#b88420'); // hlavica
     const off = c => Math.round(Math.sin(time * 6 + ph - c * 0.55) * 1.3 * Math.min(1, c / 4)); // pri stožiari sa látka nehýbe
@@ -7686,6 +7687,7 @@
       if (island) setLand(LANDS[0].id);
     }
     document.body.classList.toggle('orcs', isOrc()); // rozhranie v rase hráča (napr. oranžový neón noviniek)
+    document.body.classList.toggle('undead', isUndead()); // nemŕtvi: tyrkysové okná a neón
     const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : HUMAN_UNITS;
     Object.assign(HEROES.king, U.king);
     for (const k in KTYPES) KTYPES[k].name = U.kt[k];

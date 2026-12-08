@@ -379,12 +379,12 @@ const UI_ICONS = (() => {
       const lit = (-dx - dy) / 12; // svetlo zľava zhora
       put(x, y, r > 11.4 ? '#24201e' : lit > 0.45 ? '#6a645c' : lit > -0.3 ? '#4a4640' : '#36322e'); // kamenná doska
     }
-    for (let k = 0; k < 120; k++) { const t = k / 120 * Math.PI * 2; put(Math.floor(14 + Math.cos(t) * 9.6), Math.floor(15 + Math.sin(t) * 9.6 * 0.72), '#35ddda'); } // svietiaci kruh
-    for (let k = 0; k < 8; k++) { const t = k / 8 * Math.PI * 2; put(Math.floor(14 + Math.cos(t) * 9.6), Math.floor(15 + Math.sin(t) * 9.6 * 0.72), '#aaffff'); } // runové body
-    for (let y = 9; y <= 21; y++) put(13, y, '#aaffff'), put(14, y, y < 15 ? '#aaffff' : '#35ddda'); // runa: stĺp
-    for (let i = 0; i <= 4; i++) { put(15 + i, 10 + i, '#35ddda'); put(12 - i, 10 + i, '#aaffff'); } // šikmé ramená hore
-    for (let i = 0; i <= 3; i++) { put(15 + i, 17 + i, '#1e8a88'); put(12 - i, 17 + i, '#35ddda'); } // a dole
-    put(13, 8, '#ffffff'); put(4, 3, '#aaffff'); put(22, 2, '#35ddda'); put(24, 5, '#aaffff'); // iskry
+    for (let k = 0; k < 120; k++) { const t = k / 120 * Math.PI * 2; put(Math.floor(14 + Math.cos(t) * 9.6), Math.floor(15 + Math.sin(t) * 9.6 * 0.72), '#a860e8'); } // svietiaci kruh
+    for (let k = 0; k < 8; k++) { const t = k / 8 * Math.PI * 2; put(Math.floor(14 + Math.cos(t) * 9.6), Math.floor(15 + Math.sin(t) * 9.6 * 0.72), '#dcb8ff'); } // runové body
+    for (let y = 9; y <= 21; y++) put(13, y, '#dcb8ff'), put(14, y, y < 15 ? '#dcb8ff' : '#a860e8'); // runa: stĺp
+    for (let i = 0; i <= 4; i++) { put(15 + i, 10 + i, '#a860e8'); put(12 - i, 10 + i, '#dcb8ff'); } // šikmé ramená hore
+    for (let i = 0; i <= 3; i++) { put(15 + i, 17 + i, '#5a2a8a'); put(12 - i, 17 + i, '#a860e8'); } // a dole
+    put(13, 8, '#ffffff'); put(4, 3, '#dcb8ff'); put(22, 2, '#a860e8'); put(24, 5, '#dcb8ff'); // iskry
   });
   const spellGuard = fine(28, 28, put => {
     for (let y = 19; y < 28; y++) for (let x = 1; x < 27; x++) { // hlinená mohyla
