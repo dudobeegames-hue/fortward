@@ -659,6 +659,13 @@ function initSprites() {
   lazySpr('sorc8', buildSorc8); // čarodejka v 8 smeroch s copom a ohnivou palicou
   lazySpr('chief8', buildChief8); // náčelník orkov (hrdina za orkov)
   Object.defineProperty(SPR, 'chief', { configurable: true, enumerable: true, get: () => [SPR.chief8[2].idle] });
+  lazySpr('uarcher8', () => { const set = Object.assign(buildArt8(UARCHER_ART, null, 4), { bow: true, bowF: ARCHER_BOW }); for (const v of set) v.idle = v.walk[0]; return set; }); // kostlivec lukostrelec (nemŕtvi): útok = príprava, naťahovanie, plný nátah, výstrel (snímky skontrolované)
+  Object.defineProperty(SPR, 'uarcher', { configurable: true, enumerable: true, get: () => [SPR.uarcher8[2].idle] });
+  // čierny kopijník a prízračný rytier (nemŕtvi, čierne mauzóleum): útok = napriahnutie 2 snímky, bod / sek, dokončenie (snímky skontrolované)
+  lazySpr('ulancer8', () => { const set = buildArt8(ULANCER_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
+  Object.defineProperty(SPR, 'ulancer', { configurable: true, enumerable: true, get: () => [SPR.ulancer8[2].idle] });
+  lazySpr('uphantom8', () => { const set = buildArt8(UPHANTOM_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
+  Object.defineProperty(SPR, 'uphantom', { configurable: true, enumerable: true, get: () => [SPR.uphantom8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   lazySpr('oshaman8', buildOrcShaman8); // šaman orkov (hrdina za orkov)
