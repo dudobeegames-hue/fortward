@@ -106,9 +106,13 @@
     poison:    { name: 'Jedový mrak',  cdKey: 'poisonCd', cd: 20, dur: 5, R: 20 },
     hex:       { name: 'Zakliatie',    cdKey: 'hexCd',    cd: 22, R: 26 },
     // pán duchov (nemŕtvi)
-    swarm:     { name: 'Roj duchov',   cdKey: 'swarmCd',  cd: 18, R: 40, n: 4 },
+    swarm:     { name: 'Roj duchov',   cdKey: 'swarmCd',  cd: 18, instant: true, n: [5, 8, 10, 13], dmg: 24, splash: 8 }, // počet duchov podľa špeciálneho rozšírenia
     drain:     { name: 'Vysatie duše', cdKey: 'drainCd',  cd: 22, R: 24, dur: 3 },
-    chains:    { name: 'Reťaze duší',  cdKey: 'chainCd',  cd: 24, R: 24, dur: 2.5 },
+    undying:   { name: 'Návrat z hrobu', cdKey: 'undyCd', cd: 0, passive: true }, // pasívna: spustí sa sama, keď pán duchov padne (raz za vlnu)
+    // rytierka smrti
+    reap:      { name: 'Žatva',        cdKey: 'reapCd',   cd: 12, instant: true, R: 24 },
+    oath:      { name: 'Prísaha za hrobom', cdKey: 'oathCd', cd: 40, instant: true, dur: 10, imm: 3 },
+    banner:    { name: 'Čierny prápor', cdKey: 'bannerCd', cd: 24, dur: 8, R: 32 },
     // medvedí vojvoda
     charge:    { name: 'Nápor',        cdKey: 'chargeCd', cd: 14, range: 90 },
     hide:      { name: 'Medvedia koža', cdKey: 'hideCd',  cd: 22, instant: true, dur: 6, R: 40 },
@@ -117,7 +121,7 @@
   // zúrivosť: zasiahnutí orkovia a náčelník útočia o 50 % rýchlejšie (kratšie čakanie medzi údermi), ale dostávajú o 20 % viac
   const rageMul = u => u.rageT > 0 ? 1 / 1.5 : 1;
   const CURSE_MUL = 1.3, CURSE_SLOW = 0.65; // kliatba hrobu: +30 % zranenia, chôdza a údery na 65 %
-  const spellMax = id => id === 'volley' ? volleyCd() : spCd(id);
+  const spellMax = id => id === 'volley' ? volleyCd() : SPELLS[id].passive ? 1 : spCd(id); // pasívna: 1 = už použitá v tejto vlne
   const spellPow = () => 1 + 0.15 * (diffM(st.mission) - 1); // kúzla silnejú s misiou, aby stačili na tuhšiu hordu
   const mineGold = b => (20 + 12 * (b.lvl - 1)) * (1 + 0.06 * perk('mines'));
   const chapelHeal = b => 4 * (1 + 0.4 * (b.lvl - 1)) * (1 + 0.08 * perk('helpers'));
@@ -342,8 +346,11 @@
       desc: 'Z diaľky metá zelené duchovné strely, aj na sokoly. Lieči orkov totemom, vydrží však málo.' },
     // hrdinovia nemŕtvych (race: 'undead'); hrobový kráľ je kráľ v podobe nemŕtvych
     uwraith: { name: 'Pán duchov', spr: 'uwraith', hp: 0.75, dmg: 1.1, cd: 1.35, spd: 24, range: 72, proj: 'soul', race: 'undead', regen: 0.4, xp: 1.15,
-      powers: ['swarm', 'drain', 'chains'], price: 300,
+      powers: ['swarm', 'drain', 'undying'], price: 300,
       desc: 'Prízrak bez tváre. Z diaľky metá tyrkysové strely duše, aj na letcov. Reťazami pripúta hordu, vydrží však málo.' },
+    udk:     { name: 'Rytierka smrti', spr: 'udk', hp: 1.7, dmg: 0.85, cd: 1.0, spd: 21, reach: 34, race: 'undead', fem: true, regen: 0.7, xp: 0.9,
+      powers: ['reap', 'oath', 'banner'], price: 300,
+      desc: 'Padlá kráľovná s kosou. Vydrží najviac zo všetkých nemŕtvych a širokým švihom kosí celú hordu.' },
     obear:   { name: 'Medvedí vojvoda', spr: 'bearlord', hp: 1.8, dmg: 0.85, cd: 1.1, spd: 21, reach: 32, race: 'orc', regen: 0.6, xp: 0.85,
       powers: ['charge', 'hide', 'feast'], price: 300,
       desc: 'Ťažký jazdec na obrnenom medveďovi. Vydrží najviac zo všetkých, nápor rozhádže celú hordu.' },
@@ -360,6 +367,7 @@
   function loadHeroMeta(id) {
     const m = Object.assign(newHeroMeta(), loadJSON(sk(heroKey(id)), {}));
     if (!Array.isArray(m.slots) || m.slots.length !== 3) m.slots = [null, null, null];
+    m.slots = m.slots.map(s => s === 'chains' ? 'undying' : s); // reťaze duší pána duchov nahradil návrat z hrobu
     if (!m.sk || typeof m.sk !== 'object') m.sk = {};
     if (!m.attr || typeof m.attr !== 'object') m.attr = {}; // staré uloženia: bonusy (tal) a body do schopností sa nahradili atribútmi – všetky body sú voľné
     if (!m.use || typeof m.use !== 'object') m.use = {};
@@ -419,9 +427,12 @@
     totem:     { name: 'Totem duchov', desc: 'Šaman zapichne totem, ktorý 8 s lieči orkov aj náčelníka okolo seba.', icon: 'sp_totem' },
     poison:    { name: 'Jedový mrak',  desc: 'Zelený mrak na zvolenom mieste zraňuje každého v ňom a spomaľuje ho.', icon: 'sp_poison' },
     hex:       { name: 'Zakliatie',    desc: 'Nepriateľa v dosahu natrvalo premení na netopiera, ktorý sa pridá k orkom a napáda svojich. Špeciál zakľaje viacerých.', icon: 'sp_hex' },
-    swarm:     { name: 'Roj duchov',   desc: 'Pán duchov vypustí 4 duchov, ktorí sa vrhnú na nepriateľov okolo zvoleného miesta.', icon: 'sp_swarm' },
+    swarm:     { name: 'Roj duchov',   desc: 'Z pána duchov vybehne roj duchov (5, s rozšíreniami 8, 10 a 13) a každý sa sám vrhne na najbližšieho nepriateľa. Pri náraze zraní aj tých okolo.', icon: 'sp_swarm' },
     drain:     { name: 'Vysatie duše', desc: 'Lúč 3 s vysáva život najsilnejšiemu nepriateľovi na zvolenom mieste a čo mu vezme, vráti hradu.', icon: 'sp_drain' },
-    chains:    { name: 'Reťaze duší',  desc: 'Zo zeme vyrazia prízračné reťaze a na zvolenom mieste pripútajú nepriateľov na 2,5 s.', icon: 'sp_chains' },
+    undying:   { name: 'Návrat z hrobu', desc: 'Pasívna – spustí sa sama. Keď Pán duchov padne, hneď vstane, ale do konca vlny dostáva dvojnásobné poškodenie. Raz za vlnu.', icon: 'sp_undying' },
+    reap:      { name: 'Žatva',        desc: 'Rytierka švihne kosou dookola, zraní všetkých okolo seba a za každého zasiahnutého sa trochu vylieči.', icon: 'sp_reap' },
+    oath:      { name: 'Prísaha za hrobom', desc: 'Na 10 s nemôže padnúť: rana, ktorá by ju zabila, ju nechá stáť a na 3 s je nezraniteľná.', icon: 'sp_oath' },
+    banner:    { name: 'Čierny prápor', desc: 'Zapichne prápor na zvolené miesto – vojaci a hrdina okolo neho dostávajú 8 s o 40 % menšie poškodenie.', icon: 'sp_banner' },
     charge:    { name: 'Nápor',        desc: 'Vojvoda sa rozbehne k zvolenému miestu, zraní každého na ceste, odhodí ho nabok a omráči.', icon: 'sp_charge' },
     hide:      { name: 'Medvedia koža', desc: 'Vojvoda a všetky jeho jednotky na bojisku dostávajú 6 s o polovicu menej poškodenia.', icon: 'sp_hide' },
     feast:     { name: 'Krvavá hostina', desc: 'Na 8 s udiera vojvoda o 30 % silnejšie a každým úderom sa lieči.', icon: 'sp_feast' },
@@ -483,9 +494,12 @@
     totem:     { k: 'R', name: 'Mocný totem',       txt: t => 'totem lieči o ' + 25 * t + ' % ďalej' },
     poison:    { k: 'R', name: 'Hustý mrak',        txt: t => 'mrak o ' + 25 * t + ' % väčší' },
     hex:       { name: 'Hromadné zakliatie',        txt: t => 'zaklína ' + (1 + t) + (t ? ' nepriateľov' : ' nepriateľa') },
-    swarm:     { name: 'Hostina duchov',            txt: t => 'vyletí ' + (4 + t) + ' duchov' },
+    swarm:     { name: 'Hostina duchov',            txt: t => 'vybehne ' + SPELLS.swarm.n[Math.min(3, t)] + ' duchov' },
     drain:     { name: 'Hladná duša',               txt: t => 'vysáva o ' + 25 * t + ' % dlhšie' },
-    chains:    { k: 'R', name: 'Dlhé reťaze',       txt: t => 'reťaze siahajú o ' + 25 * t + ' % ďalej' },
+    undying:   { name: 'Pevná duša',                txt: t => 'po návrate dostáva ×' + (2 - 0.25 * t).toFixed(2).replace(/0$/, '').replace('.', ',') + ' poškodenia' },
+    reap:      { k: 'R', name: 'Široká kosa',       txt: t => 'žatva siaha o ' + 25 * t + ' % ďalej' },
+    oath:      { name: 'Večná prísaha',             txt: t => 'nezraniteľná ' + (3 + t) + ' s' },
+    banner:    { k: 'R', name: 'Vysoký prápor',     txt: t => 'prápor chráni o ' + 25 * t + ' % ďalej' },
     charge:    { k: 'R', name: 'Dlhý nápor',        txt: t => 'nápor o ' + 25 * t + ' % dlhší' },
     hide:      { name: 'Kamenná koža',              txt: t => 'zastaví ' + (50 + 10 * t) + ' % poškodenia' },
     feast:     { name: 'Krvilačnosť',               txt: t => 'lieči sa ' + (50 + 25 * t) + ' % zo zásahu' },
@@ -509,7 +523,7 @@
   }
   // čo schopnosť s úrovňou zlepšuje: sila (pow) a/alebo trvanie (dur); nabíjanie sa skracuje vždy
   const ABIL_FX = { volley: 'pow', freeze: 'dur', lightning: 'pow', fireball: 'pow', warcry: 'dur', shield: 'dur', heal: 'pow', firewall: 'pow dur', teleport: 'pow',
-    rage: 'dur', roar: 'pow', axe: 'pow', curse: 'dur', guard: 'pow dur', dread: 'dur', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur', swarm: 'pow', drain: 'pow dur', chains: 'dur' };
+    rage: 'dur', roar: 'pow', axe: 'pow', curse: 'dur', guard: 'pow dur', dread: 'dur', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur', swarm: 'pow', drain: 'pow dur', undying: 'pow', reap: 'pow', oath: 'dur', banner: 'dur' };
   // hrdina má čo robiť (vybrať bonus, schopnosť, minúť bod) – jeho panel v HUD pri stavaní žiari
   const heroTodo = () => emptySlots() > 0 || (attrFree() > 0 && ATTRS.some(a => attr(a.id) < ATTR_MAX)) || kingMeta.slots.some(sid => sid && abilPending(sid) > 0);
   function gainKingXp(n) {
@@ -805,7 +819,7 @@
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
-  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', craft: 'ugrave', monk: 'unec', monkCast: 'unec' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
+  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', falcon: 'ughost', craft: 'ugrave', monk: 'unec', monkCast: 'unec' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
   const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
@@ -1499,7 +1513,7 @@
     Object.assign(st, {
       wave: 0, chestRun: 0, gold: Math.round((DIFF.startGold + DIFF.startGoldMission * (diffM(st.mission) - 1)) * (1 + 0.05 * perk('treasury'))), hallLvl: 1, volleyLvl: 1, volleyT: 0, boss: null, buildTab: 'towers', tool: null, sel: null, shake: 0, soldierN: 0,
       blds: [], paving: {}, enemies: [], soldiers: [], form: null, proj: [], eproj: [], drops: [], parts: [], texts: [], marks: [], spawnQ: [],
-      cryT: 0, cryCd: 0, freezeCd: 0, fireCd: 0, boltCd: 0, shieldCd: 0, healCd: 0, fwCd: 0, tpCd: 0, rageCd: 0, roarCd: 0, axeCd: 0, axes: [], curseCd: 0, guardCd: 0, dreadCd: 0, curseFx: [], totemCd: 0, poisonCd: 0, hexCd: 0, totems: [], clouds: [], pools: [], chargeCd: 0, hideCd: 0, feastCd: 0, swarmCd: 0, drainCd: 0, chainCd: 0, soulBeam: null, chainFx: [], shields: [], fireWalls: [], heroDead: {},
+      cryT: 0, cryCd: 0, freezeCd: 0, fireCd: 0, boltCd: 0, shieldCd: 0, healCd: 0, fwCd: 0, tpCd: 0, rageCd: 0, roarCd: 0, axeCd: 0, axes: [], curseCd: 0, guardCd: 0, dreadCd: 0, curseFx: [], totemCd: 0, poisonCd: 0, hexCd: 0, totems: [], clouds: [], pools: [], chargeCd: 0, hideCd: 0, feastCd: 0, swarmCd: 0, drainCd: 0, undyCd: 0, soulBeam: null, reapCd: 0, oathCd: 0, bannerCd: 0, banners: [], reapFx: [], shields: [], fireWalls: [], heroDead: {},
       spellSel: null, siegeOrder: [], siegePick: null, fallFx: [], blasts: [], healFx: [], bolts: [], hallHolyT: 0, stance: isAssaultM(st.mission) && !st.endless ? 'attack' : 'defend', introPan: null, // v misiách začína armáda v obrane, pri útoku na hrad útočí
     });
     rebuildOcc(); // nová misia: zabudni obsadenie políčok aj cesty hordy z predošlej hry
@@ -1608,9 +1622,9 @@
   function clearHeroFx() {
     st.cryT = 0; st.spellSel = null;
     st.fireWalls = []; st.pitchFires = []; st.shields = []; st.fallFx = []; st.bolts = []; st.blasts = []; st.healFx = []; st.castFx = [];
-    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.chainFx = []; st.corpses = []; st.acidPools = []; st.axes = [];
+    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.corpses = []; st.acidPools = []; st.axes = [];
     const k = st.king; // zúrivosť, medvedia koža, hostina a rozbehnutý nápor sa do ďalšej vlny neprenesú
-    if (k) { k.rageT = 0; k.hideT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
+    if (k) { k.revived = false; k.rageT = 0; k.hideT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
     syncHeroHome();
     st.hallHolyT = 0; for (const b of st.blds) b.holyT = 0;
     for (const s of st.soldiers) s.stunT = 0;
@@ -2516,17 +2530,32 @@
     }
   }
 
-  // vlastní pešiaci sa navzájom jemne odtláčajú, aby nestáli jeden v druhom
+  // vlastní pešiaci aj hrdina sa navzájom jemne odtláčajú, aby nestáli jeden v druhom (každý má svoje miesto)
+  const sepW = u => u.siege ? 2 : u.isKing ? 1 : 0; // kto má prednosť: obliehací stroj, potom hrdina – uhne ten ľahší
+  function separateFlyers(fs) { // letci si držia odstup ~6 bodov (bez narážania do terénu – letia ponad všetko)
+    const min = 6;
+    for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
+      const a = fs[i], b = fs[j];
+      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+      if (d2 > min * min) continue;
+      if (d2 < 0.01) { const r = (i * 7 + j * 3) % 8 * 0.785; dx = Math.cos(r) * 0.1; dy = Math.sin(r) * 0.1; d2 = 0.01; }
+      const d = Math.sqrt(d2), push = (min - d) * 0.25;
+      a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push;
+    }
+  }
   function separateSoldiers() {
-    const us = st.soldiers.filter(s => !s.fly && !s.dead);
+    const k = st.king, us = st.soldiers.filter(s => !s.fly && !s.dead);
+    if (k && !k.dead && !k.tpBack) us.push(k); // hrdina neprechádza cez vlastných – rozostúpia sa pred ním
     const hold = us.map(u => soldierFights(u) ? FIGHT_HOLD : 1);
     for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
       const a = us[i], b = us[j];
-      const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = a.siege || b.siege ? 11 : 7;
-      if (d2 > min * min || d2 < 0.01) continue;
+      const big = a.siege || b.siege ? 11 : (a.isKing || b.isKing) && heroDef().spr === 'bearlord' ? 10 : a.isKing || b.isKing ? 8 : 7; // hrdina je o kúsok širší, vojvoda na medveďovi ešte viac
+      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy; const min = big;
+      if (d2 > min * min) continue;
+      if (d2 < 0.01) { dx = j % 2 ? 0.1 : -0.1; dy = 0.05; d2 = 0.0125; } // stoja presne v sebe: rozídu sa do strán
       const d = Math.sqrt(d2), push = (min - d) * 0.2 * holdK(hold[i], hold[j]);
-      // obliehací stroj má prednosť: ťažký voz sa neodtláča, uhne mu pešiak (inak sa stroj pri obchádzaní otáčal a preblikával)
-      const ka = a.siege && !b.siege ? 0 : b.siege && !a.siege ? 2 : 1, kb = 2 - ka;
+      // obliehací stroj má prednosť: ťažký voz sa neodtláča, uhne mu pešiak (inak sa stroj pri obchádzaní otáčal a preblikával); hrdinovi uhne vojak
+      const wa = sepW(a), wb = sepW(b), ka = wa > wb ? 0 : wb > wa ? 2 : 1, kb = 2 - ka;
       a.x -= dx / d * push * hold[i] * ka; a.y -= dy / d * push * hold[i] * 0.6 * ka;
       b.x += dx / d * push * hold[j] * kb; b.y += dy / d * push * hold[j] * 0.6 * kb;
     }
@@ -2544,8 +2573,20 @@
       cleaving = false;
     }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
-    u.hp -= dmg * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
+    if (u.isKing && u.immT > 0) return; // rytierka po prísahe za hrobom: chvíľu nezraniteľná
+    u.hp -= dmg * bannerMul(u) * (u.isKing && u.revived ? 2 - 0.25 * spT('undying') : 1) * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
     part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, u.skel ? '#d8ccb0' : '#e84838', 100); // kostlivec nekrváca
+    if (u.isKing && u.hp <= 0 && u.oathT > 0) { // prísaha za hrobom: nepadne, ostane s 1 životom a chvíľu je nezraniteľná
+      u.hp = 1; u.oathT = 0; u.immT = u.oathImm || 3;
+      for (let q = 0; q < 24; q++) { const a = q / 24 * 6.28; part(u.x, u.y - 8, Math.cos(a) * 45, Math.sin(a) * 30, 0.5, q % 2 ? '#35ddda' : '#c8fffa', 0); }
+      st.shake = Math.max(st.shake, 0.2); AUDIO.play('bell'); banner('Ešte nie!');
+    }
+    if (u.isKing && u.hp <= 0 && !u.revived && !st.undyCd && spellOn('undying')) { // návrat z hrobu: pán duchov hneď vstane, do konca vlny dostáva dvojnásobné poškodenie
+      st.undyCd = 1; u.revived = true; u.hp = kingMax() * Math.min(1, 0.6 * abilPow('undying')); u.flash = 0; u.stunT = 0;
+      for (let q = 0; q < 30; q++) { const a = q / 30 * 6.28; part(u.x + Math.cos(a) * 6, u.y - 2 + Math.sin(a) * 3, Math.cos(a) * 20, -20 - Math.random() * 30, 0.8, ['#ffffff', '#aaffff', '#35ddda', '#1e8a88'][q % 4], -20); }
+      st.marks.push({ x: u.x, y: u.y, life: 0.7, max: 0.7, wave: 26, grave: true });
+      st.shake = Math.max(st.shake, 0.25); AUDIO.play('bell'); banner('Návrat z hrobu!'); abilityUsed('undying');
+    }
     if (u.hp > 0) return;
     if (u.isKing) { // kráľ padol – do konca vlny nebojuje, po vlne ho možno oživiť za zlato
       u.post = null; syncHeroHome();
@@ -2734,7 +2775,8 @@
         const set = hero8(heroDef().spr);
         if (set) k.face8 = dir8(t.x - k.x, t.y - k.y); // natočí sa k cieľu ešte pred výstrelom
         const tip = set ? set[k.face8].tip : { x: 5, y: -15 };
-        st.proj.push({ k: heroDef().proj || 'fire', x: k.x + tip.x, y: k.y + tip.y, tgt: t, tx: t.x, ty: t.y - t.h * 0.5, dmg: kingDmg(), spd: 150, splash: 8, vx: 0, vy: -1 });
+        if (heroDef().proj === 'soul') soulStrike(k, t, null, tip); // pán duchov nestrieľa: ako duchová veža vysaje dušu priamo z cieľa, len mocnejšie
+        else st.proj.push({ k: heroDef().proj || 'fire', x: k.x + tip.x, y: k.y + tip.y, tgt: t, tx: t.x, ty: t.y - t.h * 0.5, dmg: kingDmg(), spd: 150, splash: 8, vx: 0, vy: -1 });
         if (heroDef().proj === 'spirit') (st.castFx || (st.castFx = [])).push({ x: k.x + tip.x, y: k.y + tip.y, t: 0, max: 0.75, seed: Math.random() * 6 }); // zelený vír pri kameni palice
         AUDIO.play('fire');
       }
@@ -2747,7 +2789,8 @@
           const set = hero8(heroDef().spr), a = campAim(cp);
           if (set) k.face8 = dir8(cp.x - k.x, cp.y - k.y);
           const tip = set ? set[k.face8].tip : { x: 5, y: -15 };
-          st.proj.push({ k: heroDef().proj || 'fire', x: k.x + tip.x, y: k.y + tip.y, tgt: null, tx: a.x, ty: a.y, campT: cp, dmg: kingDmg(), spd: 150, splash: 8, vx: 0, vy: -1 });
+          if (heroDef().proj === 'soul') soulStrike(k, null, { o: cp, x: a.x, y: a.y }, tip);
+          else st.proj.push({ k: heroDef().proj || 'fire', x: k.x + tip.x, y: k.y + tip.y, tgt: null, tx: a.x, ty: a.y, campT: cp, dmg: kingDmg(), spd: 150, splash: 8, vx: 0, vy: -1 });
           if (heroDef().proj === 'spirit') (st.castFx || (st.castFx = [])).push({ x: k.x + tip.x, y: k.y + tip.y, t: 0, max: 0.75, seed: Math.random() * 6 });
           AUDIO.play('fire');
         }
@@ -3050,9 +3093,11 @@
   function updateGhosts(dt) {
     if (!st.ghosts || !st.ghosts.length) return;
     for (const h of st.ghosts) {
+      if (h.launch > 0) h.t -= dt; // rozlet sa do života ducha nepočíta
       h.t += dt;
       if (h.t < GHOST_WAIT) { if (Math.random() < dt * 6) part(h.x + (Math.random() - 0.5) * 6, h.y - Math.random() * 2, (Math.random() - 0.5) * 4, -8 - Math.random() * 8, 0.6, Math.random() < 0.7 ? '#35ddda' : '#aaffff', -4); continue; }
       if (h.t < GHOST_WAIT + GHOST_RISE) { h.y -= 20 * dt; continue; } // vynorí sa nad miesto pádu
+      if (h.launch > 0) { h.launch -= dt; h.x += h.lvx * dt; h.y += h.lvy * dt; h.vx = h.lvx; h.trail.push({ x: h.x, y: h.y }); if (h.trail.length > 7) h.trail.shift(); continue; } // duch roja sa najprv rozletí od pána duchov
       if (!h.tgt || h.tgt.dead) { // najbližší nepriateľ (aj letiaci)
         let bd = 1e9; h.tgt = null;
         for (const e of st.enemies) { if (e.dead || e.d.egg) continue; const d = Math.hypot(e.x - h.x, e.y - h.y); if (d < bd) { bd = d; h.tgt = e; } }
@@ -3061,7 +3106,7 @@
       if (!t || h.t > GHOST_WAIT + GHOST_LIFE) { h.done = true; ghostBurst(h, 6); continue; } // nie je do koho vraziť – rozplynie sa
       const ty = t.y - (t.h || 10) * 0.5, dx = t.x - h.x, dy = ty - h.y, d = Math.hypot(dx, dy), stp = GHOST_SPD * dt;
       h.trail.push({ x: h.x, y: h.y }); if (h.trail.length > 7) h.trail.shift();
-      if (d <= Math.max(stp, 3)) { damage(t, h.dmg); h.done = true; ghostBurst(h, 12); continue; }
+      if (d <= Math.max(stp, 3)) { damage(t, h.dmg); if (h.splash) for (const o of st.enemies) if (o !== t && !o.dead && Math.hypot(o.x - t.x, o.y - t.y) < h.splash) damage(o, h.dmg * 0.5); h.done = true; ghostBurst(h, h.big ? 20 : 12); continue; }
       h.vx = dx / d; h.x += h.vx * stp; h.y += dy / d * stp;
     }
     st.ghosts = st.ghosts.filter(h => !h.done);
@@ -3080,7 +3125,6 @@
         if (Math.random() < dt * 30) { const tp = heroTip(k), f = Math.random(); part(t.x + (k.x + tp.x - t.x) * f, t.y - t.h * 0.5 + (k.y + tp.y - t.y + t.h * 0.5) * f, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 0.3, Math.random() < 0.5 ? '#aaffff' : '#35ddda', 0); }
       }
     }
-    if (st.chainFx && st.chainFx.length) { for (const c of st.chainFx) { c.t -= dt; if (c.e.dead) c.t = Math.min(c.t, 0.15); c.e.chainT = c.t; } st.chainFx = st.chainFx.filter(c => c.t > 0); }
   }
   function drawSoulBeam(b, now) { // vlniaci sa tyrkysový lúč v jemnej mriežke: z cieľa k pazúru, jasné jadro, slabší okraj
     const k = st.king, t = b.tgt; if (!k || !t || t.dead) return;
@@ -3097,27 +3141,50 @@
     for (const [x, y, r] of [[x1, y1, 3 + pu], [x0, y0, 2 + pu]]) { g.globalAlpha = 0.35 * fade; g.fillStyle = '#35ddda'; g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill(); }
     g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
-  function drawChains(c, now) { // reťaze duší: tri hrdzavé reťaze vyrazia zo zeme a pripútajú nepriateľa za pás; pod ním tyrkysový kruh, pri konci zhasnú
-    const e = c.e, ex = e.dead ? c.x : e.x, ey = e.dead ? c.y : e.y, cy = ey - (e.h || 10) * 0.4, p = 1 - c.t / c.max, grow = Math.min(1, p * c.max / 0.18), fade = Math.min(1, c.t / 0.3);
-    const op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; // svit kruhu pod pripútaným
-    for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28; g.globalAlpha = (0.35 + 0.2 * Math.sin(now / 120 + k)) * fade; g.fillStyle = k % 2 ? '#35ddda' : '#1e8a88'; fineRect(ex + Math.cos(a) * 9, ey + Math.sin(a) * 3.5, 0.5, 0.5); }
-    g.globalCompositeOperation = op;
+  // čierny prápor: vojaci a hrdina v jeho okruhu dostávajú o 40 % menšie poškodenie
+  const bannerMul = u => st.banners && st.banners.some(b => Math.hypot(u.x - b.x, (u.y - b.y) / 0.7) < b.R) ? 0.6 : 1;
+  function drawBannerAura(b, now) { // tyrkysový kruh na zemi okolo práporu (pod postavami)
+    const fade = Math.min(1, b.t / 0.4, (b.max - b.t) / 0.3), n = Math.max(48, Math.round(b.R * 10)), op = g.globalCompositeOperation;
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < n; k++) { const a = k / n * 6.28; g.globalAlpha = (0.35 + 0.15 * Math.sin(now / 200 + k * 0.5)) * fade; g.fillStyle = k % 6 === 0 ? '#aaffff' : '#1e8a88'; fineRect(b.x + Math.cos(a) * b.R, b.y + Math.sin(a) * b.R * 0.7, 0.5, 0.5); }
+    g.globalAlpha = 0.07 * fade; g.fillStyle = '#35ddda'; g.beginPath(); g.ellipse(b.x, b.y, b.R, b.R * 0.7, 0, 0, 6.29); g.fill();
+    g.globalAlpha = 1; g.globalCompositeOperation = op;
+  }
+  function drawBanner(b, now) { // prápor v jemnej mriežke: tmavá žrď s bronzovým hrotom, fialová zástava so zubatým koncom a tyrkysovou runou, veje
+    const x = h2(b.x), y = h2(b.y), up = Math.min(1, (b.max - b.t) / 0.2), H = 22 * up, fade = Math.min(1, b.t / 0.4);
     g.globalAlpha = fade;
-    for (let j = 0; j < 3; j++) {
-      const a = c.a0 + j * 2.09, gx = ex + Math.cos(a) * 10, gy = ey + Math.sin(a) * 4; // kotva v zemi
-      g.fillStyle = '#0e0e14'; fineRect(gx - 1.5, gy - 0.5, 3, 1.5); g.fillStyle = '#35ddda'; fineRect(gx - 0.5, gy - 0.5, 1, 0.5); // diera so svitom
-      const tx = gx + (ex - gx) * grow, ty = gy + (cy - gy) * grow, L = Math.hypot(tx - gx, ty - gy), n = Math.max(1, Math.floor(L / 2));
-      for (let i = 0; i <= n; i++) { // články po 2 bodoch: striedavo naplocho (ovál s dierou) a nabok (úzky)
-        const f = i / n, x = gx + (tx - gx) * f, y = gy + (ty - gy) * f - Math.sin(f * Math.PI) * 1.5;
-        if (i % 2) { g.fillStyle = '#24201e'; fineRect(x - 0.75, y - 1.25, 1.5, 2.5); g.fillStyle = '#a87a3a'; fineRect(x - 0.25, y - 1, 0.5, 2); }
-        else { g.fillStyle = '#24201e'; fineRect(x - 1.25, y - 1, 2.5, 2); g.fillStyle = '#d8a050'; fineRect(x - 0.75, y - 0.75, 1.5, 0.5); g.fillStyle = '#6a4a20'; fineRect(x - 0.75, y, 1.5, 0.5); g.fillStyle = '#0e0e14'; fineRect(x - 0.25, y - 0.25, 0.5, 0.25); }
-        if (i % 3 === 1) { g.fillStyle = '#7aeee8'; fineRect(x + 0.25, y - 0.75, 0.5, 0.5); } // tyrkysový svit na článku
-      }
-    }
-    if (grow >= 1) { // okov okolo pása
-      g.fillStyle = '#24201e'; fineRect(ex - 3, cy - 1, 6, 2); g.fillStyle = '#a87a3a'; fineRect(ex - 2.5, cy - 0.75, 5, 0.75); g.fillStyle = '#6a4a20'; fineRect(ex - 2.5, cy, 5, 0.5); g.fillStyle = '#35ddda'; fineRect(ex + 1, cy - 0.75, 0.5, 0.5);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x - 2, y - 0.5, 4, 1);
+    g.fillStyle = '#0e0e14'; g.fillRect(x - 0.5, y - H, 1.5, H); g.fillStyle = '#4a3220'; g.fillRect(x, y - H, 0.5, H); // žrď
+    g.fillStyle = '#a87a3a'; g.fillRect(x - 0.5, y - H - 1.5, 1.5, 1.5); g.fillStyle = '#d8a050'; g.fillRect(x - 0.5, y - H - 2.5, 0.5, 1); // hrot
+    if (up >= 1) for (let c = 0; c < 18; c++) { // zástava: stĺpce po pol bode, vlní sa
+      const fx = x + 1 + c * 0.5, wv = Math.round(Math.sin(now / 160 - c * 0.45) * (c / 18) * 1.5 * 2) / 2, top = y - H + 1 + wv, len = 9 - (c > 13 ? ((c % 2) ? 2 : 0.5) : 0);
+      g.fillStyle = '#0e0e14'; g.fillRect(fx, top - 0.5, 0.5, len + 1);
+      g.fillStyle = c < 2 ? '#241a2e' : '#3a2a4c'; g.fillRect(fx, top, 0.5, len);
+      g.fillStyle = '#54406e'; g.fillRect(fx, top, 0.5, 1);
+      if (c >= 6 && c <= 10) { g.fillStyle = c === 8 ? '#aaffff' : '#35ddda'; g.fillRect(fx, top + (c === 8 ? 2 : 3.5), 0.5, c === 8 ? 5 : 1); } // runa
     }
     g.globalAlpha = 1;
+  }
+  function drawReapFx(f) { // žatva: široký tyrkysový oblúk kosy obehne dookola (biele čelo, hrubý žiariaci pás, slabnúci chvost) a po zemi sa rozbehne prstenec
+    const p = f.t / f.max, head = Math.min(1, p / 0.45), fade = 1 - Math.max(0, p - 0.55) / 0.45, op = g.globalCompositeOperation;
+    if (fade <= 0) return;
+    g.globalCompositeOperation = 'lighter';
+    const cy = f.y - 4, n = Math.round(f.R * 10);
+    for (let i = 0; i <= n * head; i++) { // pás kosy: 3 body hrubý pri čele, zužuje sa k chvostu
+      const tt = i / n, a = f.a0 + tt * 6.6, tr = head - tt, life = Math.max(0, 1 - tr * 1.3) * fade;
+      if (life <= 0) continue;
+      const w = 3.5 * Math.max(0.25, 1 - tr * 1.2);
+      for (let d = 0; d <= w; d += 0.5) {
+        const R = f.R * 0.95 - d, x = f.x + Math.cos(a) * R, y = cy + Math.sin(a) * R * 0.6;
+        g.globalAlpha = life * (d < 0.6 ? 1 : 0.75 - d * 0.12);
+        g.fillStyle = tr < 0.05 ? '#ffffff' : d < 0.6 ? (tr < 0.25 ? '#c8fffa' : '#7aeee8') : d < 2 ? '#35ddda' : '#1e8a88';
+        fineRect(x - 0.25, y - 0.25, 0.5, 0.5);
+      }
+    }
+    const rp = Math.min(1, p / 0.7), rr = f.R * (0.4 + 0.75 * rp), ra = (1 - rp) * 0.8 * fade; // prstenec po zemi
+    if (ra > 0) for (let k = 0; k < 90; k++) { const a = k / 90 * 6.28; g.globalAlpha = ra * (k % 3 ? 0.6 : 1); g.fillStyle = k % 3 ? '#35ddda' : '#aaffff'; fineRect(f.x + Math.cos(a) * rr - 0.25, f.y + Math.sin(a) * rr * 0.6 - 0.25, 0.5, 0.5); }
+    if (p < 0.25) { g.globalAlpha = (1 - p / 0.25) * 0.25; g.fillStyle = '#35ddda'; g.beginPath(); g.ellipse(f.x, f.y - 2, f.R, f.R * 0.6, 0, 0, 6.29); g.fill(); } // krátky záblesk celej plochy
+    g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
   function ghostBurst(h, n) { for (let k = 0; k < n; k++) part(h.x + (Math.random() - 0.5) * 3, h.y + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, 0.45, ['#35ddda', '#aaffff', '#1e8a88'][k % 3], -10); }
   // duch v jemnej mriežke (0,5 bodu): tmavotyrkysový obrys, žiarivé telo, dve tmavé oči, chvost rozstrapkaný; za ním slabnúca stopa
@@ -3245,6 +3312,10 @@
     }
     g.globalAlpha = 1; g.globalCompositeOperation = op;
   }
+  const SOUL_DELAY = 0.12; // úder pána duchov: zásah v okamihu, keď mu v dlani vzplanie záblesk
+  function soulStrike(k, t, camp, tip) {
+    (st.drains || (st.drains = [])).push({ tgt: t, camp, t: SOUL_DELAY, dmg: kingDmg(), big: true, hx: k.x + tip.x, hy: k.y + tip.y, splash: 7 });
+  }
   function updateDrains(dt) {
     const now = performance.now();
     if (st.drainFx) st.drainFx = st.drainFx.filter(f => now - f.at < DRAIN_GLOW * 1000);
@@ -3252,20 +3323,34 @@
     for (const d of st.drains) {
       if ((d.t -= dt) > 0) continue;
       d.done = true;
+      if (d.camp) { if (d.camp.o.hp > 0) hitCamp(d.camp.o, d.dmg); (st.drainFx || (st.drainFx = [])).push({ e: null, x: d.camp.x, y: d.camp.y, at: now, big: true, hx: d.hx, hy: d.hy, sparks: drainSparks(10, 18) }); continue; }
       const e = d.tgt;
       if (e.dead || !st.enemies.includes(e)) continue;
       damage(e, d.dmg);
-      const h = e.h || 8, sparks = Array.from({ length: 9 }, (_, k) => ({ dx: (Math.random() - 0.5) * 9, dy: -Math.random() * h, vy: -(10 + Math.random() * 14), sway: Math.random() * 6.28, hot: k % 3 === 0 }));
-      (st.drainFx || (st.drainFx = [])).push({ e, x: e.x, y: e.y, at: now, sparks }); // život stúpa z nepriateľa (iskry v jemnej grafike)
+      if (d.big) { for (const o of st.enemies) if (o !== e && !o.dead && Math.hypot(o.x - e.x, (o.y - e.y) / 0.7) < d.splash) damage(o, d.dmg * 0.35); st.shake = Math.max(st.shake, 0.05); } // úder pána duchov zasiahne slabšie aj tých tesne pri cieli
+      (st.drainFx || (st.drainFx = [])).push({ e, x: e.x, y: e.y, at: now, big: d.big, hx: d.hx, hy: d.hy, sparks: drainSparks(d.big ? 18 : 9, e.h || 8) }); // život stúpa z nepriateľa (iskry v jemnej grafike)
     }
     st.drains = st.drains.filter(d => !d.done);
   }
+  const drainSparks = (n, h) => Array.from({ length: n }, (_, k) => ({ dx: (Math.random() - 0.5) * (n > 9 ? 14 : 9), dy: -Math.random() * h, vy: -(10 + Math.random() * 14), sway: Math.random() * 6.28, hot: k % 3 === 0 }));
   // žiara pod vysatým nepriateľom v jemnej grafike (pol bodu hry): elipsa s jasným okrajom sa rozšíri a vybledne, z nepriateľa stúpajú iskry
   const fineRect = (x, y, w, h) => g.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, w, h);
+  function drawSoulPull(fx, x, y, p, a) { // úder pána duchov: stĺp svetla nad cieľom a duša, ktorá sa v kľukatom prúde vrhne do jeho dlane
+    if (p < 0.3) { const q = 1 - p / 0.3, top = y - 22; for (let yy = top; yy < y; yy += 0.5) { const f = (yy - top) / (y - top); g.globalAlpha = q * (0.25 + 0.5 * f); g.fillStyle = '#35ddda'; fineRect(x - 1.5, yy, 3, 0.5); g.globalAlpha = q * 0.9 * f; g.fillStyle = '#eeffff'; fineRect(x - 0.5, yy, 1, 0.5); } }
+    const sy = y - 6, n = 60;
+    for (let i = n - 1; i >= 0; i--) { // prúd duše: čelo letí od cieľa k pazúru, za ním dlhý chvost (od chvosta, aby čelo bolo navrchu)
+      const f = i / n, head = Math.min(1, p / 0.4), tr = head - f * 0.75; if (tr < 0 || tr > 1) continue;
+      const w = Math.sin(tr * 9.4 + fx.at / 97) * 4 * (1 - tr), L = Math.hypot(fx.hx - x, fx.hy - sy) || 1, px = x + (fx.hx - x) * tr - (fx.hy - sy) / L * w, py = sy + (fx.hy - sy) * tr + (fx.hx - x) / L * w;
+      const al = a * (1 - f * 0.9), sz = f < 0.1 ? 2.5 : f < 0.4 ? 2 : 1.5;
+      g.globalAlpha = al * 0.5; g.fillStyle = '#1e8a88'; fineRect(px - sz / 2 - 0.5, py - sz / 2 - 0.5, sz + 1, sz + 1); // žiara okolo
+      g.globalAlpha = al; g.fillStyle = f < 0.08 ? '#ffffff' : f < 0.35 ? '#aaffff' : '#35ddda'; fineRect(px - sz / 2, py - sz / 2, sz, sz);
+    }
+    if (p > 0.3 && p < 0.55) { const q = 1 - Math.abs(p - 0.42) / 0.13; for (let j = 0; j < 8; j++) { const an = j / 8 * 6.28 + p * 8; g.globalAlpha = q; g.fillStyle = j % 2 ? '#aaffff' : '#ffffff'; fineRect(fx.hx + Math.cos(an) * 3 * q - 0.25, fx.hy + Math.sin(an) * 3 * q - 0.25, 0.5, 0.5); } } // duša vpije do dlane – krúžok iskier
+  }
   function drawDrainGlow(fx, now) {
     const p = (now - fx.at) / 1000; if (p > DRAIN_GLOW) return;
-    const e = fx.e, x = e.dead ? fx.x : e.x, y = e.dead ? fx.y : e.y, a = 1 - p / DRAIN_GLOW;
-    const rx = 4 + p * 9, ry = Math.max(1.5, rx * 0.42), op = g.globalCompositeOperation;
+    const e = fx.e, x = !e || e.dead ? fx.x : e.x, y = !e || e.dead ? fx.y : e.y, a = 1 - p / DRAIN_GLOW, S = fx.big ? 1.7 : 1;
+    const rx = (4 + p * 9) * S, ry = Math.max(1.5, rx * 0.42), op = g.globalCompositeOperation;
     g.globalCompositeOperation = 'lighter';
     for (let j = -ry * 2; j <= ry * 2; j++) { // riadky po pol bode
       const dy = j / 2, w = Math.round(rx * 2 * Math.sqrt(Math.max(0, 1 - (dy / ry) * (dy / ry)))) / 2;
@@ -3403,7 +3488,7 @@
   }
 
   // ---- sokoly: lietajú ponad všetko, lovia letcov, šamanov a podkopníkov; pechota na ne nedosiahne ----
-  const FALCON_PRIO = e => e.d.fly || e.d.heals || e.d.sapper;
+  const FALCON_PRIO = e => !isUndead() && (e.d.fly || e.d.heals || e.d.sapper); // duchovia nemŕtvych nemajú prednostné ciele – idú na najbližšieho
   const falconCap = b => b.lvl;
   const falconHp = b => 22 * lvlMul(b, 0.3) * (1 + 0.05 * perk('drill'));
   const falconDmg = b => 5 * lvlMul(b, 0.35) * (1 + 0.05 * perk('drill'));
@@ -3420,18 +3505,19 @@
     if (u.tgt && (u.tgt.dead || (!FALCON_PRIO(u.tgt) && u.retarget-- <= 0))) u.tgt = null;
     if (!u.tgt || !FALCON_PRIO(u.tgt)) { // prednostný cieľ kdekoľvek na bojisku, inak najbližší nepriateľ
       let best = null, bd = 1e9, bestP = false;
+      const claim = new Map(); for (const o of st.soldiers) if (o.fly && o !== u && !o.dead && o.tgt) claim.set(o.tgt, (claim.get(o.tgt) || 0) + 1);
       for (const e of st.enemies) {
         if (e.dead || e.y < G.gy0 + 4) continue;
-        const p = !!FALCON_PRIO(e), d = Math.hypot(e.x - u.x, e.y - u.y);
+        const p = !!FALCON_PRIO(e), d = Math.hypot(e.x - u.x, e.y - u.y) + 18 * (claim.get(e) || 0); // cieľ, na ktorý už letia iní, je „ďalej“ – kŕdeľ sa rozdelí
         if ((p && !bestP) || (p === bestP && d < bd)) { best = e; bd = d; bestP = p; }
       }
       if (best) { u.tgt = best; u.retarget = 30; }
     }
     const t = u.tgt;
     if (t) {
-      const ty = t.y - (t.d.fly ? 0 : 4);
-      if (Math.hypot(t.x - u.x, ty - u.y) > 5) { moveTo(u, t.x, ty, u.spd, dt); return; }
-      if (u.cd <= 0) { u.cd = 0.8; u.swing = 0.15; AUDIO.play('hit'); damage(t, u.dmg * (t.d.fly ? 2 : 1)); } // netopiere roztrhá
+      const a = u.slot * 2.39996, tx = t.x + Math.cos(a) * 4, ty = t.y - (t.d.fly ? 0 : 4) + Math.sin(a) * 2.5; // každý útočí z inej strany cieľa, nie z jedného bodu
+      if (Math.hypot(tx - u.x, ty - u.y) > 3 && Math.hypot(t.x - u.x, t.y - (t.d.fly ? 0 : 4) - u.y) > 3) { moveTo(u, tx, ty, u.spd, dt); return; }
+      if (u.cd <= 0) { u.cd = 0.8; u.swing = isUndead() ? 0.32 : 0.15; AUDIO.play('hit'); damage(t, u.dmg * (t.d.fly ? 2 : 1)); } // netopiere roztrhá
       return;
     }
     // nič na love: krúži nad svojou sokoliarňou
@@ -3448,7 +3534,7 @@
     if (Math.hypot(dx, dy) > 0.05) o.face8 = dir8(dx, dy);
     const v = set[o.face8 == null ? 2 : o.face8];
     if (atk != null && v.atk) return v.atk[atk];
-    return v.walk[Math.floor(time * (set === SPR.bat8 ? 15 : 10) + (o.slot || o.ph || 0) * 1.7) % v.walk.length];
+    return v.walk[Math.floor(time * (set === SPR.bat8 ? 15 : set === SPR.ughost8 ? 7 : 10) + (o.slot || o.ph || 0) * 1.7) % v.walk.length];
   }
   // netopier v jemnej kresbe (hráčov za orkov, zakliaty nepriateľ, nepriateľ za ľudí): tieň pod ním, mávanie, pri útoku výpad
   // roj múch: 1–3 muchy (podľa zdravia) krúžia okolo stredu, každá iná fáza mávania; pri útoku výpad všetkých
@@ -3471,9 +3557,14 @@
     shadow(o.x, o.y + 2, 3);
     g.drawImage(o.flash > 0 ? hitSpr(fr) : fr.c, Math.round((o.x - fr.w / 2) * 2) / 2, Math.round((o.y - 3 - fr.h + Math.sin(time * 6 + ph) * 1.5) * 2) / 2, fr.w, fr.h);
   }
+  function drawGhost8(u, time) { // duch: trhaný let, pri útoku výpad so zábleskom pazúrov (snímka 1), tesne pred ním napriahnutie (0); jemne priesvitný
+    const fr = falconFrame(u, time, SPR.ughost8, u.swing > 0 ? (u.swing > 0.16 ? 1 : 2) : u.tgt && !u.tgt.dead && Math.hypot(u.tgt.x - u.x, u.tgt.y - u.y) < 10 && u.cd < 0.2 ? 0 : null);
+    g.globalAlpha = 0.88; drawBat8(u, fr, time, u.slot); g.globalAlpha = 1;
+  }
   function drawFalcon(u, time) {
     if (u.rage5) drawRage5(u.x, u.y + 2, time, u.slot, 4); // netopier: aura na zemi pod ním (menšia)
     const bob = Math.sin(time * 5 + u.slot) * 1.5;
+    if (isUndead() && !u.hexbat && SPR.ughost8) { drawGhost8(u, time); return; } // duch z kolumbária
     if (!isOrc() && !u.hexbat) { drawBat8(u, falconFrame(u, time, SPR.falcon8, u.swing > 0 ? 1 : null), time, u.slot); return; } // sokol (falcon-art.js): pri útoku zásah pazúrmi
     if (SPR.bat8) { drawBat8(u, falconFrame(u, time, SPR.bat8, u.swing > 0 ? 1 : null), time, u.slot); return; } // netopier (za orkov aj zakliaty nepriateľ)
     const fr = SPR[isOrc() ? 'bat' : 'falcon'][Math.floor(u.anim) % 2];
@@ -3929,6 +4020,7 @@
   function selectSpell(id) {
     if (st.phase !== 'battle' || !spellOn(id)) return;
     if (!kingUp()) { st.spellSel = null; AUDIO.play('deny'); hint(heroFell() + ' – schopnosti nefungujú'); return; }
+    if (SPELLS[id].passive) { st.spellSel = null; AUDIO.play('click'); hint(POWER_INFO[id].name + ': pasívna – ' + (st[SPELLS[id].cdKey] ? 'v tejto vlne už použitá' : 'spustí sa sama, keď ' + heroName() + ' padne')); return; }
     if (SPELLS[id].instant) { st.spellSel = null; castSpell(id, st.king.x, st.king.y); return; } // bez mierenia: hneď
     if (st.spellSel === id) { st.spellSel = null; AUDIO.play('click'); return; }
     if (st[SPELLS[id].cdKey] > 0) { AUDIO.play('deny'); return; }
@@ -4083,13 +4175,37 @@
       st.hexCd = spCd(id); AUDIO.play('unlock');
       return true;
     }
-    if (id === 'swarm') { // roj duchov: z pána duchov vyletia duchovia a každý sa vrhne na iného nepriateľa pri zvolenom mieste
-      const pick = st.enemies.filter(e => !e.dead && !e.d.egg && Math.hypot(e.x - x, (e.y - y) / 0.7) < sp.R).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
-      if (!pick.length) { AUDIO.play('deny'); return false; } // roj treba poslať na nepriateľov
-      const n = sp.n + spT('swarm'), tip = heroTip(k);
-      for (let i = 0; i < n; i++) (st.ghosts || (st.ghosts = [])).push({ x: k.x + tip.x + (i - (n - 1) / 2) * 3, y: k.y + tip.y + 4, t: GHOST_WAIT, dmg: 14 * pow, tgt: pick[i % pick.length], trail: [] });
-      for (let q = 0; q < 16; q++) part(k.x + tip.x, k.y + tip.y, (Math.random() - 0.5) * 40, -Math.random() * 30, 0.5, q % 2 ? '#35ddda' : '#c8fffa', -10);
-      st.swarmCd = spCd(id); AUDIO.play('unlock'); banner('Roj duchov!');
+    if (id === 'reap') { // žatva: švih kosou dookola, zraní všetkých v kruhu a za každého zasiahnutého sa rytierka vylieči
+      const hit = st.enemies.filter(e => !e.dead && !e.d.egg && Math.hypot(e.x - k.x, (e.y - k.y) / 0.7) < sp.R);
+      for (const e of hit) damage(e, 16 * pow);
+      k.hp = Math.min(kingMax(), k.hp + kingMax() * 0.04 * hit.length);
+      k.swing = 0.3; // prehrá švih kosou
+      st.reapFx.push({ x: k.x, y: k.y, R: sp.R, t: 0, max: 0.65, a0: (k.face8 || 0) * Math.PI / 4 });
+      for (let q = 0; q < 36; q++) { const a = q / 36 * 6.28; part(k.x + Math.cos(a) * sp.R * 0.8, k.y - 4 + Math.sin(a) * sp.R * 0.5, Math.cos(a) * 40 - Math.sin(a) * 30, Math.sin(a) * 26 + Math.cos(a) * 18 - 10, 0.5, ['#ffffff', '#aaffff', '#35ddda'][q % 3], 30); } // iskry odletujú v smere švihu
+      for (const e of hit) e.flash = 0.15;
+      for (const e of hit) for (let q = 0; q < 4; q++) part(e.x, e.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 25, 0.35, q % 2 ? '#35ddda' : '#c8fffa', 60);
+      st.reapCd = spCd(id); AUDIO.play('clang'); AUDIO.play('boom'); st.shake = Math.max(st.shake, 0.25);
+      return true;
+    }
+    if (id === 'oath') { // prísaha za hrobom: kým trvá, rana, ktorá by ju zabila, ju nechá stáť a chvíľu je nezraniteľná
+      k.oathT = sp.dur * dm; k.oathImm = sp.imm + spT('oath');
+      for (let q = 0; q < 18; q++) part(k.x + (Math.random() - 0.5) * 10, k.y - Math.random() * 16, (Math.random() - 0.5) * 10, -10 - Math.random() * 16, 0.6, q % 3 ? '#54406e' : '#35ddda', 0);
+      st.oathCd = spCd(id); AUDIO.play('upgrade'); banner('Prísaha za hrobom!');
+      return true;
+    }
+    if (id === 'banner') { // čierny prápor: zapichne sa na miesto, kto je pri ňom, dostáva menšie poškodenie
+      st.banners.push({ x, y, t: sp.dur * dm, max: sp.dur * dm, R: sp.R });
+      for (let q = 0; q < 16; q++) part(x + (Math.random() - 0.5) * 8, y, (Math.random() - 0.5) * 30, -8 - Math.random() * 16, 0.5, q % 2 ? '#6a4a30' : '#54406e', 60);
+      st.bannerCd = spCd(id); AUDIO.play('build');
+      return true;
+    }
+    if (id === 'swarm') { // roj duchov: z pána duchov vybehnú duchovia a každý sa sám vrhne na iného z najbližších nepriateľov
+      const pick = st.enemies.filter(e => !e.dead && !e.d.egg).sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y));
+      if (!pick.length) { AUDIO.play('deny'); hint('Nie je na koho poslať roj'); return false; }
+      const n = sp.n[Math.min(3, spT('swarm'))], tip = heroTip(k);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.28 + Math.random() * 0.3; (st.ghosts || (st.ghosts = [])).push({ x: k.x + Math.cos(a) * 5, y: k.y - 8 + Math.sin(a) * 3, t: GHOST_WAIT + GHOST_RISE, launch: 0.25, lvx: Math.cos(a) * 60, lvy: Math.sin(a) * 40 - 15, dmg: sp.dmg * pow, splash: sp.splash, big: true, tgt: pick[i % pick.length], trail: [] }); } // najprv sa rozletia do kruhu, potom sa vrhnú
+      for (let q = 0; q < 30; q++) { const a = q / 30 * 6.28; part(k.x + tip.x, k.y + tip.y, Math.cos(a) * 50, Math.sin(a) * 35 - 10, 0.5, ['#ffffff', '#aaffff', '#35ddda'][q % 3], -10); }
+      st.swarmCd = spCd(id); AUDIO.play('unlock'); st.shake = Math.max(st.shake, 0.12); banner('Roj duchov!');
       return true;
     }
     if (id === 'drain') { // vysatie duše: lúč z pazúra do najsilnejšieho nepriateľa v okolí – čo mu vezme, vráti hradu
@@ -4098,18 +4214,6 @@
       const dur = sp.dur * dm * (1 + 0.25 * spT('drain'));
       st.soulBeam = { tgt: t, t: dur, max: dur, dps: 9 * pow, seed: Math.random() * 6 };
       st.drainCd = spCd(id); AUDIO.play('unlock');
-      return true;
-    }
-    if (id === 'chains') { // reťaze duší: zo zeme vyrazia reťaze a pripútajú nepriateľov v kruhu (bossov a obrov kratšie)
-      const dur = sp.dur * dm, hit = st.enemies.filter(e => !e.dead && !e.d.fly && !e.d.egg && Math.hypot(e.x - x, (e.y - y) / 0.7) < sp.R);
-      for (const e of hit) {
-        const big = e.d.boss || e.d.giant || e.d.guardian || e.d.colossus ? 0.4 : 1, d = dur * big;
-        e.stunT = Math.max(e.stunT || 0, d);
-        st.chainFx.push({ e, t: d, max: d, a0: Math.random() * 6.28, x: e.x, y: e.y });
-      }
-      st.marks.push({ x, y, life: 0.6, max: 0.6, wave: sp.R, grave: true });
-      for (let q = 0; q < 24; q++) { const a = Math.random() * 6.28, r = Math.random() * sp.R; part(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7, 0, -10 - Math.random() * 20, 0.5, q % 3 ? '#35ddda' : '#a87a3a', 40); }
-      st.chainCd = spCd(id); AUDIO.play('build'); st.shake = Math.max(st.shake, 0.12);
       return true;
     }
     if (id === 'charge') { // nápor: vojvoda sa rozbehne k miestu (najďalej na dosah), nepriatelia na ceste odletia nabok
@@ -4378,8 +4482,12 @@
         u.hideT -= dt;
         if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 8, u.y - 4 - Math.random() * 10, (Math.random() - 0.5) * 6, -10, 0.5, Math.random() < 0.6 ? '#a86c38' : '#eee6cc', 0);
       }
+      if (u.oathT > 0) { u.oathT -= dt; if (Math.random() < dt * 5) part(u.x + (Math.random() - 0.5) * 8, u.y - 2 - Math.random() * 14, 0, -10, 0.5, Math.random() < 0.5 ? '#54406e' : '#35ddda', 0); } // prísaha za hrobom
+      if (u.immT > 0) { u.immT -= dt; if (Math.random() < dt * 14) part(u.x + (Math.random() - 0.5) * 10, u.y - Math.random() * 16, (Math.random() - 0.5) * 8, -16, 0.4, Math.random() < 0.5 ? '#aaffff' : '#35ddda', 0); } // nezraniteľná
       if (u.feastT > 0) { u.feastT -= dt; if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 10, u.y - 6 - Math.random() * 12, 0, -8, 0.5, Math.random() < 0.6 ? '#c81818' : '#ff6a50', 0); }
     }
+    for (const b of st.banners) b.t -= dt; st.banners = st.banners.filter(b => b.t > 0); // čierne prápory rytierky
+    for (const f of st.reapFx) f.t += dt; st.reapFx = st.reapFx.filter(f => f.t < f.max);
     for (const a of st.axes) {
       a.rot += dt * 22;
       const k = st.king;
@@ -4490,6 +4598,7 @@
     }
     st.soldiers = st.soldiers.filter(s => !s.dead);
     separateSoldiers();
+    separateFlyers(st.soldiers.filter(s => s.fly && !s.dead)); separateFlyers(st.enemies.filter(e => !e.dead && e.d.fly && !e.d.swarm)); // vtáky, netopiere a duchovia sa nezlejú do jedného bodu
     keepOutOfWalls();
     // kráľ
     const k = st.king;
@@ -4619,7 +4728,7 @@
     st.volleyT = Math.max(0, st.volleyT - dt);
     st.cryT = Math.max(0, st.cryT - dt); st.cryCd = Math.max(0, st.cryCd - dt);
     st.freezeCd = Math.max(0, st.freezeCd - dt); st.fireCd = Math.max(0, st.fireCd - dt); st.boltCd = Math.max(0, st.boltCd - dt);
-    for (const key of ['shieldCd', 'healCd', 'fwCd', 'tpCd', 'rageCd', 'roarCd', 'axeCd', 'curseCd', 'guardCd', 'dreadCd', 'totemCd', 'poisonCd', 'hexCd', 'chargeCd', 'hideCd', 'feastCd', 'swarmCd', 'drainCd', 'chainCd']) st[key] = Math.max(0, (st[key] || 0) - dt);
+    for (const key of ['shieldCd', 'healCd', 'fwCd', 'tpCd', 'rageCd', 'roarCd', 'axeCd', 'curseCd', 'guardCd', 'dreadCd', 'totemCd', 'poisonCd', 'hexCd', 'chargeCd', 'hideCd', 'feastCd', 'swarmCd', 'drainCd', 'reapCd', 'oathCd', 'bannerCd']) st[key] = Math.max(0, (st[key] || 0) - dt);
     updateShamanFx(dt);
     updateChiefFx(dt);
     for (const f of st.fallFx) { // padajúca ohnivá guľa s chvostom iskier
@@ -4854,7 +4963,6 @@
   }
   // omráčený: okolo hlavy krúžia hviezdičky (top = vrch postavy)
   function drawEnemyStun(e, top, time) {
-    if (e.chainT > 0) return; // pripútaný reťazami duší: namiesto hviezdičiek drží reťaze
     for (let i = 0; i < 3; i++) {
       const a = time * 5 + i * 2.094, sx = Math.round(e.x + Math.cos(a) * (e.w * 0.35 + 2)), sy = Math.round(top - 3 + Math.sin(a) * 2);
       g.fillStyle = PAL.K; g.fillRect(sx - 2, sy - 1, 5, 3); g.fillRect(sx - 1, sy - 2, 3, 5);
@@ -5126,7 +5234,9 @@
         shadow(left + (ft.x0 + ft.x1) / 2, Math.round(u.y - fr.h) + K8_PB + gr.y, Math.max(4, Math.min(10, Math.round((ft.x1 - ft.x0) / 2))));
       } else shadow(u.x, u.y, 5);
       cryAura(u, true, true);
-      g.drawImage(u.flash > 0 ? fr.f : fr.c, Math.round(u.x - fr.w / 2), Math.round(u.y - fr.h) + K8_PB, fr.w, fr.h); // pod chodidlami je miesto na zbraň (jemná kresba paladina: w×h v bodoch hry)
+      if (u.revived) { g.globalAlpha = 0.72 + 0.12 * Math.sin(performance.now() / 160); if (Math.random() < 0.3) part(u.x + (Math.random() - 0.5) * 10, u.y - Math.random() * 18, 0, -12, 0.5, Math.random() < 0.5 ? '#35ddda' : '#aaffff', -6); } // po návrate z hrobu je priesvitný a dymí z neho tyrkysová duša
+      g.drawImage(u.flash > 0 ? fr.f : fr.c, Math.round(u.x - fr.w / 2), Math.round(u.y - fr.h) + K8_PB, fr.w, fr.h);
+      g.globalAlpha = 1; // pod chodidlami je miesto na zbraň (jemná kresba paladina: w×h v bodoch hry)
       if (sprName === 'paladin') drawSmash(u);
       else if (heroDef().range) { if (!hero8(sprName).cast) drawCastFlare(u, hero8(sprName)[u.face8], heroDef().proj); } // čarodejka: oheň je v kresbe, bez oblúka meča
       else if (u.swing > 0 && !hero8(sprName).seq) drawSlash(u.x, u.y - (sprName === 'bearlord' ? 13 : 9), u.face8 * Math.PI / 4, 1 - u.swing / 0.3); // jazdec na medveďovi udiera zhora
@@ -5161,12 +5271,6 @@
   let slowmoT = 0;
   function drawDeadKing(k, time) {
     const set = hero8(heroDef().spr);
-    if (set && set.fall) { // pád z PixelLabu (hrobový kráľ): snímky za sebou, posledná ostane; potom vybledne
-      const fr = set.fall[Math.min(set.fall.length - 1, Math.floor(k.deadT / 0.15))], alpha = k.fadeT == null ? 1 : Math.max(0, 1 - k.fadeT / KING_FADE);
-      g.globalAlpha = alpha; shadow(k.x, k.y, 6);
-      g.drawImage(fr.c, Math.round(k.x - fr.w / 2), Math.round(k.y - fr.h) + K8_PB, fr.w, fr.h);
-      g.globalAlpha = 1; return;
-    }
     if (set && set.kneel) return drawKneelingKing(k, time, set);
     const k8 = !!set, fr = k8 ? set[6].idle : SPR[heroDef().spr][0], t = k.deadT; // padne vždy otočený na sever (k horde)
     const fall = Math.min(1, t / 0.45), drop = Math.round(4 * fall * fall);
@@ -7641,12 +7745,16 @@
     }
     for (const w of st.bells || []) objs.push({ y: -1e9, f: () => drawBellWave(w, performance.now()) }); // vlna zvona po zemi (pod stavbami a postavami)
     for (const s of st.soldiers) if (s.helper === 'chapel' && s.castT > 0 && !s.dead) objs.push({ y: 9988, f: () => drawNecroBeam(s, performance.now()) }); // lúč nekromanta
+    for (const b of st.banners || []) objs.push({ y: -1e9 + 1, f: () => drawBannerAura(b, performance.now()) }, { y: b.y, f: () => drawBanner(b, performance.now()) }); // čierny prápor: kruh na zemi, prápor medzi postavami
+    for (const f of st.reapFx || []) objs.push({ y: f.y + 1, f: () => drawReapFx(f) }); // oblúk žatvy
     if (st.soulBeam) objs.push({ y: 9988, f: () => drawSoulBeam(st.soulBeam, performance.now()) }); // lúč vysatia duše nad postavami
-    for (const c of st.chainFx || []) objs.push({ y: (c.e.dead ? c.y : c.e.y) + 0.1, f: () => drawChains(c, performance.now()) }); // reťaze pred pripútaným
     for (const h of st.ghosts || []) objs.push({ y: 9989, f: () => drawGhost(h, performance.now()) }); // duchovia padlých čiernych rytierov letia nad všetkým
     for (const c of st.curseFx || []) objs.push({ y: -1e9, f: () => drawCurseCircle(c, performance.now()) }); // kruh kliatby na zemi
     for (const e of st.enemies) if (e.curseT > 0 && !e.dead) objs.push({ y: e.y + 0.2, f: () => drawCurseMark(e, performance.now()) }); // znak nad prekliatym
-    for (const fx of st.drainFx || []) objs.push({ y: (fx.e.dead ? fx.y : fx.e.y) - 0.6, f: () => drawDrainGlow(fx, performance.now()) }); // žiara vysatia pod nepriateľom
+    for (const fx of st.drainFx || []) {
+      objs.push({ y: (!fx.e || fx.e.dead ? fx.y : fx.e.y) - 0.6, f: () => drawDrainGlow(fx, performance.now()) }); // žiara vysatia pod nepriateľom
+      if (fx.big) objs.push({ y: 9988, f: () => { const p = (performance.now() - fx.at) / 1000; if (p > DRAIN_GLOW) return; const e = fx.e, op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; drawSoulPull(fx, !e || e.dead ? fx.x : e.x, !e || e.dead ? fx.y : e.y, p, 1 - p / DRAIN_GLOW); g.globalAlpha = 1; g.globalCompositeOperation = op; } }); // prúd duše do dlane pána duchov nad všetkým
+    }
     for (const e of st.enemies) {
       objs.push({ y: e.d.fly ? 9990 : dpt(e), id: 1e5 + (e._id || (e._id = ++enemyN)), f: () => { sunk(e, () => drawEnemy(e, time)); if (e.healTgt && !e.healTgt.dead && foeSpr(e.d.spr) === 'monk' && !SPR.monk8) drawStaffGlow(e, time); } }); // letci (netopiere) sa kreslia ponad hradby a stavby
     for (const e of st.burrows || []) objs.push({ y: e.y - 0.5, f: () => drawBurrow(e, time) }); // vrtáre pod zemou
@@ -7869,6 +7977,7 @@
     chapel: { name: 'Krypta nekromanta', short: 'Krypta', desc: 'Vyšle nekromanta, ktorý chodí za vojskom a z padlých – nepriateľov aj vlastných vojakov – dvíha kostlivcov' },
     barracks: { name: 'Čierne mauzóleum', short: 'Mauzóleum', desc: 'Z hrobky vychádzajú prízrační rytieri alebo čierni kopijníci. Kto z nich padne, o chvíľu z neho vyletí duch a vrazí do najbližšieho nepriateľa' },
     range: { name: 'Kostená strelnica', short: 'Strelnica', desc: 'Vysiela kostlivcov s lukmi, ktorí sa držia za rytiermi a strieľajú z diaľky' },
+    falconry: { name: 'Kolumbárium', short: 'Duchovia', desc: 'Z výklenkov vylietajú duchovia – letia ponad hradby a lovia netopiere, šamanov a podkopníkov; strelci ich ľahko zostrelia' },
     pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
   };
   const ORC_NAMES = {
@@ -7988,6 +8097,7 @@
     if (SPR.oshaman8) ICONS.hero_oshaman = heroPortrait(SPR.oshaman8, 20);
     if (SPR.bearlord8) ICONS.hero_obear = heroPortrait(SPR.bearlord8, 20);
     if (SPR.uwraith8) ICONS.hero_uwraith = heroPortrait(SPR.uwraith8, 20);
+    if (SPR.udk8) ICONS.hero_udk = heroPortrait(SPR.udk8, 20);
     ICONS.u_knight = spriteURL(SPR.soldier[0], 3); ICONS.u_footArcher = spriteURL(SPR.footArcher[0], 3);
     unitIcons(); // jednotky, obliehacie stroje a portrét hrdinu podľa rasy
     $('icoHall').src = FINE_ICONS.hall;
@@ -8001,10 +8111,11 @@
       sp_totem: UI_ICONS.spellTotem, sp_poison: UI_ICONS.spellPoison, sp_hex: UI_ICONS.spellHex,
       sp_curse: UI_ICONS.spellCurse, sp_guard: UI_ICONS.spellGuard, sp_dread: UI_ICONS.spellDread,
       sp_charge: UI_ICONS.spellCharge, sp_hide: UI_ICONS.spellHide, sp_feast: UI_ICONS.spellFeast,
-      sp_swarm: UI_ICONS.spellSwarm, sp_drain: UI_ICONS.spellDrain, sp_chains: UI_ICONS.spellChains });
+      sp_swarm: UI_ICONS.spellSwarm, sp_drain: UI_ICONS.spellDrain, sp_undying: UI_ICONS.spellUndying,
+      sp_reap: UI_ICONS.spellReap, sp_oath: UI_ICONS.spellOath, sp_banner: UI_ICONS.spellBanner });
     const SPI = { volley: 'sp_volley', fireball: 'sp_fire', freeze: 'sp_frost', lightning: 'sp_bolt', warcry: 'sp_warcry', shield: 'sp_shield', heal: 'sp_heal', firewall: 'sp_firewall', teleport: 'sp_teleport',
       rage: 'sp_rage', roar: 'sp_roar', axe: 'sp_axe', curse: 'sp_curse', guard: 'sp_guard', dread: 'sp_dread', totem: 'sp_totem', poison: 'sp_poison', hex: 'sp_hex',
-      charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', chains: 'sp_chains' };
+      charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', undying: 'sp_undying', reap: 'sp_reap', oath: 'sp_oath', banner: 'sp_banner' };
     document.querySelectorAll('.spell').forEach(b => { b.querySelector('img').src = ICONS[SPI[b.dataset.spell]]; });
     ICONS.gem = spriteURL(SPR.gem[0], 4);
     ICONS.chest = spriteURL(SPR.chest[0], 4);
@@ -8831,7 +8942,7 @@
   const armyNear = (e, rad) => (st.king && !st.king.dead && Math.hypot(st.king.x - e.x, st.king.y - e.y) < rad) ||
     st.soldiers.some(u => !u.dead && Math.hypot(u.x - e.x, u.y - e.y) < rad);
   const armyName = k => ARMY[k].siege ? BUY[k].name : KTYPES[k] ? KTYPES[k].name
-    : { archer: isOrc() ? 'Goblin strelec' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : 'Sokol', monk: isOrc() ? 'Šaman' : 'Mních' }[k];
+    : { archer: isOrc() ? 'Goblin strelec' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : 'Sokol', monk: isOrc() ? 'Šaman' : 'Mních' }[k];
   const armyIcon = k => ARMY[k].siege ? ICONS['u_' + BUY[k].siege] : ICONS['u_' + k];
   const armyTech = k => ARMY[k].siege ? BUY[k].siege : k === 'gob' ? 'gobknife' : isOrc() ? ARMY[k].home : { spear: 'armory' }[k] || ARMY[k].home; // ľudia: kopijníci z kasární
   const armyOpen = k => ARMY[k].siege ? has(BUY[k].siege) : has(armyTech(k));

@@ -673,6 +673,7 @@ function initSprites() {
   Object.defineProperty(SPR, 'unec', { configurable: true, enumerable: true, get: () => [SPR.unec8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
+  if (typeof UDK_ART !== 'undefined') { lazySpr('udk8', buildDeathKnight8); Object.defineProperty(SPR, 'udk', { configurable: true, enumerable: true, get: () => [SPR.udk8[2].idle] }); } // rytierka smrti (hrdinka za nemŕtvych)
   if (typeof UWRAITH_ART !== 'undefined') { lazySpr('uwraith8', buildWraith8); Object.defineProperty(SPR, 'uwraith', { configurable: true, enumerable: true, get: () => [SPR.uwraith8[2].idle] }); } // pán duchov (hrdina za nemŕtvych)
   lazySpr('oshaman8', buildOrcShaman8); // šaman orkov (hrdina za orkov)
   Object.defineProperty(SPR, 'oshaman', { configurable: true, enumerable: true, get: () => [SPR.oshaman8[2].idle] });
@@ -686,6 +687,7 @@ function initSprites() {
   lazySpr('riderG8', () => buildArt8(RIDER_ART, PAL_GOLD_ARMOR, 5)); // zlaté brnenie (stajne 5. úrovne)
   lazySpr('rider8', () => buildArt8(RIDER_ART, null, 5)); // jazdec na koni v 8 smeroch z PixelLabu, jemná kresba (rider-art.js)
   if (typeof BAT_ART !== 'undefined') lazySpr('bat8', () => buildArt8(BAT_ART, null, 4)); // netopier v jemnej kresbe (bat-art.js, tools/bat_art.py): 8 smerov, run = 6 snímok mávania
+  if (typeof UGHOST_ART !== 'undefined') lazySpr('ughost8', () => buildArt8(UGHOST_ART, null, 4)); // duch nemŕtvych z PixelLabu (namiesto sokola): let 4 snímky, útok = napriahnutie, výpad so zábleskom, zahrabnutie, návrat
   lazySpr('falcon8', () => buildArt8(FALCON_ART, null, 4)); // sokol v jemnej kresbe (falcon-art.js z tools/falcon_art.py): 8 smerov, run = 6 snímok mávania, atk = strmhlav, pazúry, návrat
   lazySpr('craft8', () => buildArt8(CARPENTER_ART, null, 4)); // remeselník z dielne z PixelLabu, jemná kresba (carpenter-art.js); atk = 4 snímky úderu kladivom
   lazySpr('monk8', () => buildArt8(Object.assign({}, HEALER_ART, { rot: HEALER_ART.run.map(r => r[0]) }), null, 4)); // liečiteľ (mág z kostola) z PixelLabu, jemná kresba (healer-art.js); státie = prvá snímka chôdze (v rotáciách mal biely plášť), atk = 4 snímky kúzla len hore a dole
@@ -2094,7 +2096,6 @@ const buildUndeadKing8 = () => {
   const set = buildArt8(UKING_ART, null, 3.2);
   set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: vrchol, zásah, dokončenie; napriahnutie = 1. snímka
   for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze (rotácie z PixelLabu môžu mať iné farby)
-  if (typeof UKING_FALL !== 'undefined') set.fall = UKING_FALL.map(rows => { const s = buildSprite(rows, UKING_ART.pal); s.w /= 2; s.h /= 2; s.hd = true; return s; }); // pád (len smer dole)
   return set;
 };
 const buildChief8 = () => {
@@ -2189,10 +2190,25 @@ function buildOrcShamanArt8() {
   });
   return set;
 }
+// rytierka smrti z PixelLabu: útok = švih kosou (snímky 1–4: napriahnutie, kosa hore, švih s tyrkysovým oblúkom, dokončenie)
+function buildDeathKnight8() {
+  const set = buildArt8(UDK_ART, null, 3.2);
+  set.seq = [1, 2, 3]; set.seqT = 0.3; // počas švihu: kosa hore, švih, dokončenie; napriahnutie = 1. snímka
+  for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze (rotácie z PixelLabu majú inú mierku)
+  return set;
+}
 // pán duchov z PixelLabu: státie aj „útok“ = rotácie (útoky sú len efekty – strela duše z pazúra), pohyb = kĺzanie; pazúr = kam smeruje
 function buildWraith8() {
   const set = buildArt8(UWRAITH_ART, null, 3.4);
-  set.forEach((v, d) => { const a = d * Math.PI / 4; v.slash = v.idle; v.tip = { x: Math.round(Math.cos(a) * 7 * 2) / 2, y: Math.round((-14 + Math.sin(a) * 3) * 2) / 2 }; });
+  set.cast = true; set.seq = [1, 2, 3]; set.seqT = 0.26; // útok: pazúr dozadu (1. snímka), úder s veľkým zábleskom, doznenie, návrat
+  set.forEach((v, d) => {
+    v.slash = v.atk[1];
+    const fr = v.atk[1], W = fr.c.width, H = fr.c.height, k = W / fr.w, px = fr.px.data, fx = W / 2, fy = H - U8_PB * k;
+    let sx = 0, sy = 0, n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (px[i + 3] && y < fy - 9 * k && px[i] > 120 && px[i + 1] > 225 && px[i + 2] > 220) { sx += x; sy += y; n++; } } // svetlý záblesk v dlani (nie tyrkysové cípy plášťa dole)
+    if (!n) { const a = d * Math.PI / 4; sx = fx + Math.cos(a) * 7 * k; sy = fy + (-14 + Math.sin(a) * 3) * k; n = 1; }
+    v.tip = { x: (sx / n - fx) / k, y: (sy / n - fy) / k }; // odtiaľ vyletí strela duše
+  });
   return set;
 }
 const buildOrcShaman8 = () => {

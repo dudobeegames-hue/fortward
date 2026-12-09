@@ -437,20 +437,57 @@ const UI_ICONS = (() => {
     for (const [x, y] of [[18, 4], [18, 7], [19, 9], [25, 9]]) put(x, y, '#36322e'); // pazúry okolo
     for (let y = 20; y <= 25; y++) for (let x = 2; x <= 7; x++) { const r = Math.hypot(x - 4.5, y - 22.5); if (r < 2.8) put(x, y, r < 1.2 ? '#aaffff' : '#1e8a88'); } // vysávaný cieľ
   });
-  const spellChains = fine(28, 28, put => {
-    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, (y + 0.5 - 14) / 0.85); if (r < 12.5) put(x, y, r > 11.4 ? '#0e0e14' : '#24282e'); }
-    const ux = Math.SQRT1_2, uy = -Math.SQRT1_2; // smer reťaze: zľava zdola doprava hore
-    for (let i = 0; i < 4; i++) { // články: naplocho (ovál s dierou) a nabok (úzky pás) sa striedajú
-      const cx = 7 + i * 4.4 * ux, cy = 21 + i * 4.4 * uy, flat = i % 2 === 0;
-      for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
-        const dx = x + 0.5 - cx, dy = y + 0.5 - cy, a = dx * ux + dy * uy, b = -dx * uy + dy * ux; // a pozdĺž reťaze, b naprieč
-        if (flat) { const q = Math.hypot(a / 3.8, b / 2.9); if (q > 1.05) continue; put(x, y, q < 0.42 ? '#0e0e14' : q > 0.85 ? '#24201e' : b < 0 ? '#d8a050' : '#a87a3a'); }
-        else { if (Math.abs(a) > 3.2 || Math.abs(b) > 1.6) continue; put(x, y, Math.abs(b) > 1 || Math.abs(a) > 2.7 ? '#24201e' : b < 0 ? '#a87a3a' : '#6a4a20'); }
+  const spellUndying = fine(28, 28, put => { // návrat z hrobu: duch stúpa z rozkopaného hrobu, nad ním tyrkysový svit
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, (y + 0.5 - 14) / 0.85); if (r < 12.5) put(x, y, r > 11.4 ? '#0e0e14' : r > 8 ? '#16161e' : '#24282e'); }
+    for (let y = 20; y < 26; y++) for (let x = 4; x < 24; x++) { const dx = (x + 0.5 - 14) / 10, dy = (y + 0.5 - 22) / 3.2; if (dx * dx + dy * dy > 1) continue; put(x, y, dx * dx + dy * dy < 0.35 ? '#0e0e14' : y < 21 ? '#6a4a30' : '#4a3220'); } // jama v hline
+    for (let y = 12; y < 22; y++) for (let x = 19; x < 25; x++) { const top = y < 14 && (x === 19 || x === 24); if (top) continue; put(x, y, x === 19 || x === 24 || y === 12 ? '#24201e' : x < 22 ? '#6a645c' : '#4a4640'); } // náhrobok vpravo
+    put(21, 15, '#35ddda'); put(21, 16, '#35ddda'); put(22, 17, '#35ddda');
+    for (let i = 0; i < 6; i++) put(12 + (i % 2), 21 - i, i % 2 ? '#1e8a88' : '#35ddda'); // stopa duše z jamy
+    const H = 15, Wd = 12; // duch (zväčšený GH) stúpa nad jamou
+    for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) { const ch = GH[Math.min(10, Math.floor(r / 1.36))][Math.min(8, Math.floor(c / 1.36))]; if (ch !== '.') put(6 + c, 3 + r, GHC[ch]); }
+    for (const [x, y] of [[4, 8], [22, 6], [20, 3], [3, 15]]) put(x, y, '#aaffff'); // iskry
+  });
+  // schopnosti rytierky smrti: žatva (kosa s tyrkysovým oblúkom), prísaha za hrobom (náhrobok s korunou), čierny prápor
+  const disc = (put, a, b) => { for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, (y + 0.5 - 14) / 0.85); if (r < 12.5) put(x, y, r > 11.4 ? '#0e0e14' : r > 8 ? a : b); } };
+  const spellReap = fine(28, 28, put => {
+    disc(put, '#16161e', '#24282e');
+    for (let k = 0; k < 60; k++) { const t = Math.PI * 0.15 + k / 60 * Math.PI * 0.85, r = 10.5; put(Math.floor(14 + Math.cos(t) * r), Math.floor(14 + Math.sin(t) * r * 0.8), k < 15 ? '#1e8a88' : k < 40 ? '#35ddda' : '#c8fffa'); } // oblúk švihu dole
+    for (let i = 0; i <= 19; i++) { const x = Math.round(6 + i * 0.8), y = 24 - i; put(x, y, '#a87a3a'); put(x + 1, y, '#4a3220'); } // násada
+    const bl = new Map(); // čepeľ: hrubý oblúk od vrchu násady doľava a dole, zužuje sa k hrotu
+    for (let k = 0; k <= 80; k++) {
+      const f = k / 80, t = -1.1 - f * 1.15, th = 4.2 * (1 - f) + 0.6;
+      for (let d = 0; d <= th; d += 0.25) {
+        const R = 1 - d / 15, x = Math.floor(12 + Math.cos(t) * 15 * R), y = Math.floor(21 + Math.sin(t) * 15 * R);
+        const key = x + ',' + y, v = d < 0.4 ? 0 : d > th - 0.6 ? 2 : 1; if (!bl.has(key) || bl.get(key) < v) bl.set(key, v); // prednosť: tyrkysové ostrie, potom oceľ, obrys len na okraji
       }
     }
-    for (let y = 2; y < 12; y++) for (let x = 15; x < 26; x++) { const q = Math.hypot(x + 0.5 - 20.5, (y + 0.5 - 7) / 0.9); if (q > 4.6 || q < 2.6) continue; put(x, y, q > 4 || q < 3 ? '#24201e' : x < 20 ? '#d8a050' : '#a87a3a'); } // okov
-    for (const [x, y] of [[3, 25], [24, 22], [9, 5], [12, 13], [4, 15]]) put(x, y, '#35ddda'); // tyrkysový svit
-    put(19, 5, '#7aeee8'); put(5, 20, '#7aeee8');
+    for (const [key, v] of bl) { const [x, y] = key.split(',').map(Number); put(x, y, v === 0 ? '#0e0e14' : v === 2 ? '#7aeee8' : y < 7 ? '#d8d0bc' : '#a8a08c'); } // obrys, oceľ, tyrkysové ostrie
+    put(18, 6, '#d8a050'); put(19, 6, '#a87a3a'); put(18, 7, '#a87a3a'); // bronzové spojenie
+  });
+  const spellOath = fine(28, 28, put => {
+    disc(put, '#16161e', '#1a1a24');
+    for (let y = 9; y < 25; y++) for (let x = 7; x < 21; x++) { // náhrobok so zaobleným vrchom
+      const dx = (x + 0.5 - 14) / 7, dy = (y + 0.5 - 14) / 5; if (y < 14 && dx * dx + dy * dy > 1) continue;
+      const edge = x === 7 || x === 20 || y === 24 || (y < 14 && dx * dx + dy * dy > 0.7);
+      put(x, y, edge ? '#24201e' : x < 11 ? '#8a8478' : x < 17 ? '#6a645c' : '#4a4640');
+    }
+    for (const [x, y] of [[13, 14], [14, 15], [14, 16], [15, 17], [14, 18], [13, 19]]) put(x, y, '#35ddda'); // tyrkysová prasklina
+    for (let x = 9; x <= 19; x++) put(x, 7, x % 2 ? '#d8a050' : '#a87a3a'), put(x, 8, '#6a4a20'); // koruna: obruč
+    for (const x of [9, 12, 14, 16, 19]) { put(x, 6, '#d8a050'); put(x, 5, x === 14 ? '#d8a050' : '#a87a3a'); } // zuby koruny
+    put(14, 4, '#35ddda'); put(14, 7, '#35ddda');
+    for (let k = 0; k < 60; k++) { const t = k / 60 * 6.28; if (Math.sin(t) > 0.2) continue; put(Math.floor(14 + Math.cos(t) * 10.5), Math.floor(15 + Math.sin(t) * 9), k % 3 ? '#1e8a88' : '#7aeee8'); } // svit nad náhrobkom
+  });
+  const spellBanner = fine(28, 28, put => {
+    disc(put, '#16161e', '#24282e');
+    for (let y = 4; y < 25; y++) { put(8, y, '#0e0e14'); put(9, y, '#4a3220'); } // žrď
+    put(8, 3, '#a87a3a'); put(9, 3, '#d8a050'); put(9, 2, '#d8a050');
+    for (let x = 10; x < 23; x++) { // zástava so zubatým koncom, mierne sa vlní
+      const wv = Math.round(Math.sin(x * 0.6) * 0.8), len = x > 19 ? (x % 2 ? 9 : 11) : 12;
+      for (let y = 0; y < len; y++) put(x, 5 + wv + y, y === 0 ? '#6e5690' : y === len - 1 ? '#0e0e14' : x < 12 ? '#241a2e' : '#3a2a4c');
+    }
+    for (let y = 8; y <= 14; y++) put(15, y + Math.round(Math.sin(15 * 0.6) * 0.8), '#aaffff'); // runa
+    for (const [x, y] of [[13, 9], [17, 9], [14, 12], [16, 12]]) put(x, y + Math.round(Math.sin(x * 0.6) * 0.8), '#35ddda');
+    for (let x = 4; x < 14; x++) put(x, 25, '#1e8a88'); // svit pri päte
   });
   // schopnosti medvedieho vojvodu: nápor (medvedia hlava s prachovými čiarami), medvedia koža (kožušina so zlatou sponou), krvavá hostina (krvavá sekera)
   const spellCharge = outlined(17, 13, put => {
@@ -818,6 +855,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellChains, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
