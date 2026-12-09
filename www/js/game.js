@@ -984,10 +984,23 @@
   function keepFoesOutOfCamp() {
     if (!st.camp) return;
     for (const e of st.enemies) {
-      if (e.dead || e.d.fly) continue;
+      if (e.dead || e.d.fly || e.unstuck > 0) continue;
       const t = tileAt(e.x, e.y);
       if (!campWallFoe(t.c, t.r)) { e.okX = e.x; e.okY = e.y; }
       else if (e.okX != null) { e.x = e.okX; e.y = e.okY; e.kb = null; }
+    }
+  }
+  // poistka proti zaseknutiu hordy (v tábore, pri bráne, v tlačenici medzi hradbami tábora): kto sa 3 s nepohne o viac ako 2 body,
+  // hoci nebojuje, nebúra a nestojí na stráži, dostane iné miesto v rade (jx, jy) a na 1,5 s smie prejsť hradbou tábora
+  const STUCK_T = 3, UNSTUCK_T = 1.5;
+  function unstickFoes(dt) {
+    for (const e of st.enemies) {
+      if (e.dead || e.d.fly || e.d.egg) continue;
+      if (e.unstuck > 0) { e.unstuck -= dt; if (e.unstuck <= 0) { const t = tileAt(e.x, e.y); if (campWallFoe(t.c, t.r) && e.guard == null) e.unstuck = 0.3; } continue; } // nezastane uprostred hradby
+      const idle = enemyFights(e) || e.bash || e.entry || (e.guard && !e.foe && Math.hypot(e.x - e.guard.x, e.y - e.guard.y) < 8) || (e.stunT > 0) || (e.chainT > 0);
+      if (idle || e.stX == null || Math.hypot(e.x - e.stX, e.y - e.stY) > 2) { e.stX = e.x; e.stY = e.y; e.stT = 0; continue; }
+      if ((e.stT += dt) < STUCK_T) continue;
+      e.stT = 0; e.unstuck = UNSTUCK_T; e.jx = (Math.random() - 0.5) * 7; e.jy = (Math.random() - 0.5) * 5; e.kb = null;
     }
   }
   // najbližšie políčko, kadiaľ vojsko prejde (nie hradba ani radnica) – stred políčka, mierne pod stred ako stanovištia
@@ -3579,7 +3592,7 @@
   }
   function spawnArcher(b, extra, dx) {
     const c = bCenter(b), hp = archerHp(b);
-    st.soldiers.push({ home: b, archer: true, extra, gold: goldArmor(b), rage5: bloodRage(b), x: c.x + 1 + (dx || 0), y: tileY(b.r) + T + 1, hp, max: hp, dmg: archerDmg(b) * topMul(b), spd: 24, spr: 'footArcher', cd: 0.3, tgt: null, anim: 0, flash: 0, dead: false, slot: st.soldierN++ });
+    st.soldiers.push({ home: b, archer: true, extra, gold: goldArmor(b), rage5: bloodRage(b), x: c.x + 1 + (dx || 0), y: tileY(b.r) + T + 1, hp, max: hp, dmg: archerDmg(b) * topMul(b), spd: 24 * (0.9 + Math.random() * 0.2), spr: 'footArcher', cd: 0.3 + Math.random() * 0.5, tgt: null, anim: Math.random() * 4, jx: (Math.random() - 0.5) * 2.4, jy: (Math.random() - 0.5) * 1.6, flash: 0, dead: false, slot: st.soldierN++ });
     for (let k = 0; k < 4; k++) part(c.x, tileY(b.r) + T, (Math.random() - 0.5) * 20, -Math.random() * 10, 0.3, '#c6a272', 40);
   }
   // ---- formácie: lukostrelci stoja v rade vedľa seba, pešiaci pochodujú v šíkoch –
@@ -3765,7 +3778,7 @@
     u.aimT = null; // na koho mieri (natočí sa k nemu a napne luk)
     { // presun na miesto v rade (aj do strán): sklonený luk, otočí sa a ide normálnou chôdzou – nekĺže ani necúva so zameraným lukom;
       // kým sa celý rad presúva, ide stále (inak by striedal chôdzu a mierenie); drobné dorovnanie (pod 3 body) ostane pri mierení
-      const sl = u.fslot, d = sl ? Math.hypot(sl.x - u.x, sl.y - u.y) : 0;
+      const sl = u.fslot, d = sl ? Math.hypot(sl.x + (u.jx || 0) - u.x, sl.y + (u.jy || 0) - u.y) : 0;
       const lineMove = armyAttacks() && st.form && st.form.arcMove;
       u.retreat = lineMove ? u.retreat || d > 0.5 : d > (u.retreat ? 1.2 : 3); // koniec presunu nad hranicou pohybu (1) – inak by uviazol 0,8–1 bod od miesta v presune a nestrieľal
       // poistka: kto sa k miestu nedostane (hradba, tlačenica), po sekunde bez pokroku chvíľu stojí a strieľa
@@ -3805,8 +3818,13 @@
       for (const e of st.enemies) { if (e.dead || e.y <= st.form.arcY + 10) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d < td) { td = d; th = e; } }
       if (th) { u.retreat = false; moveKnight(u, th.x, th.y, (u.spd || 24) * waterMul(u), dt); return; }
     }
-    const sl = u.fslot;
-    if (!sl || Math.hypot(sl.x - u.x, sl.y - u.y) < 1) return;
+    const sl0 = u.fslot;
+    if (!sl0) return;
+    const sl = { x: sl0.x + (u.jx || 0), y: sl0.y + (u.jy || 0) }; // každý stojí trochu inak, rad nie je ako podľa pravítka
+    if (u._slx != null && Math.hypot(sl0.x - u._slx, sl0.y - u._sly) > 2) u.lag = 0.08 + Math.random() * 0.5; // rad sa posunul: každý zareaguje s iným oneskorením
+    u._slx = sl0.x; u._sly = sl0.y;
+    if (u.lag > 0) { u.lag -= dt; return; }
+    if (Math.hypot(sl.x - u.x, sl.y - u.y) < 1) return;
     if (!u.retreat && u.aimT) return;
     const sp = (u.spd || 24) * waterMul(u) * (u.swing > 0 ? 0.3 : 1);
     moveKnight(u, sl.x, sl.y, sp * (u.retreat ? 1 : backMul(u, sl.x, sl.y)), dt); // pri ústupe ide normálnou chôdzou
@@ -4536,6 +4554,7 @@
     separate();
     keepAshore(st.enemies);
     keepFoesOutOfCamp();
+    unstickFoes(dt);
     // budovy
     for (const b of st.blds) {
       b.flash = Math.max(0, b.flash - dt);
@@ -8999,7 +9018,7 @@
     // poistka: obranca na zemi nikdy neostane v hradbe (postrčenie, odhodenie) – vráti sa na posledné voľné miesto
     const cb = campBlocks();
     for (const e of st.enemies) {
-      if (e.dead || e.d.fly || !e.guard) continue;
+      if (e.dead || e.d.fly || !e.guard || e.unstuck > 0) continue;
       const t = tileAt(e.x, e.y);
       if (!cb[t.r * G.cols + t.c]) { e.okX = e.x; e.okY = e.y; }
       else if (e.okX != null) { e.x = e.okX; e.y = e.okY; e.kb = null; }
