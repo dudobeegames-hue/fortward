@@ -216,7 +216,7 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
         im = Image.new('RGBA', (W, H))
         vx = max(0, min(W - VW, tc - VW // 2))
         if N or S:
-            top = (FOOT + 2 - tower.height // 2 - 32 + 6 if tower is not None else 16 + FOOT - 56) if N else wy0 - 3   # bez vežičky tiež nie od vrchu sprite – inak prekryje strelca na políčku nad ním   # zhora kúsok pod polovicou vežičky vyššieho políčka (hradba vchádza do veže, nie ako vyššie poschodie)
+            top = (FOOT + 2 - min(tower.height // 2, 24) - 32 + 6 if tower is not None else 16 + FOOT - 56) if N else wy0 - 3   # bez vežičky tiež nie od vrchu sprite – inak prekryje strelca na políčku nad ním   # zhora kúsok pod polovicou vežičky vyššieho políčka (hradba vchádza do veže, nie ako vyššie poschodie)
             bot = H if S else wy1
             if tower is not None and m not in STR:        # pod vežičkou: zvislý úsek len od jej stredu (nevytŕča spod šikmých rohov)
                 tmid = FOOT + 2 - tower.height // 2
@@ -227,7 +227,7 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
                 ta = tower.split()[3]
                 tbot = [max([y for y in range(tower.height) if ta.getpixel((x, y))] or [tower.height - 1]) for x in range(tower.width)]
                 tx = tc - tower.width // 2
-                cut = [FOOT + 2 - tower.height + tbot[min(tower.width - 1, max(0, vx + bx - tx))] - tower.height // 2 + 6 - 32 for bx in range(VW)]
+                cut = [FOOT + 2 - tower.height + tbot[min(tower.width - 1, max(0, vx + bx - tx))] - min(tower.height // 2, 24) + 6 - 32 for bx in range(VW)]   # vysoká vežička (UWT4, UWT5): úsek siaha len po jej telo, okná ostanú vidno
                 top = max(0, min(cut))
             body = Image.new('RGBA', (VW, H))
             for y in range(top - ((top - FOOT + 56) % walk.height) - walk.height, bot, walk.height):   # chodník (dosky naprieč)

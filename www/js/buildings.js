@@ -1705,6 +1705,10 @@ function initBuildingSprites() {
   if (typeof UNDEAD_WALL_ART !== 'undefined') UNDEAD_WALL_ART.lv.forEach((lv, l) => { if (lv) USPR.wall[l] = lv.map((_, m) => artBuilding({ chars: UNDEAD_WALL_ART.chars, pal: UNDEAD_WALL_ART.pal, lv }, m, false)); }); // vlastné hradby nemŕtvych z PixelLabu (UW1, UW2…), vyššie úrovne zatiaľ ľudské
   const ug = WALL_ART.gate && WALL_ART.gate[0], ugSpr = rows => artBuilding({ chars: WALL_ART.chars, pal: uwPal, lv: [rows] }, 0);
   USPR.gateArt = BSPR.gateArt.slice(); if (ug) USPR.gateArt[0] = Object.assign(ugSpr(ug.rows), { flags: ug.flags, v: ug.v ? ugSpr(ug.v) : null });
+  if (typeof UNDEAD_WALL_ART !== 'undefined') (UNDEAD_WALL_ART.gate || []).forEach((gt, l) => { // vlastné brány nemŕtvych z PixelLabu (UG1, UG1B…)
+    const sp = rows => artBuilding({ chars: UNDEAD_WALL_ART.chars, pal: UNDEAD_WALL_ART.pal, lv: [rows] }, 0, false); // bez vejúcich zástav – strecha vežičky by sa vzala za zástavu a prefarbila na modrú
+    if (gt) USPR.gateArt[l] = Object.assign(sp(gt.rows), { flags: gt.flags, v: gt.v ? sp(gt.v) : null });
+  });
   // orkské podoby stavieb hráča: budovy hordy, ktoré už poznáme z tábora, plus palisáda, brána a jedový kotol
   Object.assign(OBSPR, {
     hall: [1, 2, 3, 4, 5].map(l => typeof ORC_CASTLE_ART !== 'undefined' && ORC_CASTLE_ART.lv[l - 1] ? artBuilding(ORC_CASTLE_ART, l - 1, 'ownFlag') : makeOrcKeep(l)), // pevnosť z PixelLabu (orc-castle-art.js), chýbajúce úrovne stará kresba
