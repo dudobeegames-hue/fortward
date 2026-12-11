@@ -1702,6 +1702,7 @@ function initBuildingSprites() {
     '#4a1612': '#1a1614', '#6c2018': '#2e2e34', '#8c2c1c': '#44444a', '#b03c24': '#5a5a60', '#3e3b44': '#2e2e34', '#636167': '#5a5a60', '#3c64c8': '#35ddda', '#22337a': '#1e8a88' };
   const uwPal = WALL_ART.pal.map(c => UNDEAD_WALL_PAL[c] || c);
   USPR.wall = BSPR.wall.slice(); if (WALL_ART.lv[0]) USPR.wall[0] = WALL_ART.lv[0].map((_, m) => artBuilding({ chars: WALL_ART.chars, pal: uwPal, lv: WALL_ART.lv[0] }, m, false));
+  if (typeof UNDEAD_WALL_ART !== 'undefined') UNDEAD_WALL_ART.lv.forEach((lv, l) => { if (lv) USPR.wall[l] = lv.map((_, m) => artBuilding({ chars: UNDEAD_WALL_ART.chars, pal: UNDEAD_WALL_ART.pal, lv }, m, false)); }); // vlastné hradby nemŕtvych z PixelLabu (UW1, UW2…), vyššie úrovne zatiaľ ľudské
   const ug = WALL_ART.gate && WALL_ART.gate[0], ugSpr = rows => artBuilding({ chars: WALL_ART.chars, pal: uwPal, lv: [rows] }, 0);
   USPR.gateArt = BSPR.gateArt.slice(); if (ug) USPR.gateArt[0] = Object.assign(ugSpr(ug.rows), { flags: ug.flags, v: ug.v ? ugSpr(ug.v) : null });
   // orkské podoby stavieb hráča: budovy hordy, ktoré už poznáme z tábora, plus palisáda, brána a jedový kotol

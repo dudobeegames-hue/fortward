@@ -74,4 +74,5 @@ def main():
     print('%s: %d úrovní, %d farieb' % (name, len(levels), len(pal)))
 
 
-main()
+if __name__ == "__main__":
+    main()

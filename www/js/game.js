@@ -3464,11 +3464,20 @@
   const WALL_FRONT_PX = 36; // riadok hrotov / zubov predného radu v sprite hradby (jemná kresba; pixellab2walls.py: FOOT − výška vzorky + čelo)
   const wallMask = b => (joinsV(b.c, b.r - 1) ? 1 : 0) | (joins(b.c + 1, b.r) ? 2 : 0) | (joinsV(b.c, b.r + 1) ? 4 : 0) | (joins(b.c - 1, b.r) ? 8 : 0);
   const wallNoTower = b => { const m = wallMask(b); return m === 5 || m === 10 || m === 7 || m === 11 || m === 13 || m === 14 || m === 15; }; // strelec smie na rovný úsek, T-spoj a kríženie; nie na rohy a konce s vežičkou
+  const UNDEAD_WALL_DROP = [0, 1, 1, 1, 1]; // nemŕtvi: strelec na vodorovnej hradbe o kus nižšie (UW2, UW3: vysoký zadný múr – inak stojí na ňom, nie na chodníku)
+  const wallDrop = wl => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && UNDEAD_WALL_ART.lv[wl] ? UNDEAD_WALL_DROP[wl] || 0 : 0;
+  const wallVCxC = new Map(); // stred zvislého úseku hradby v bodoch podľa kresby (nemŕtvi: širšia vežička posunie úsek ďalej k okraju políčka)
+  function wallVCx(wl, sd) {
+    const a = wallArtOf(), lv = a && a.lv && a.lv[wallArtLv(wl)], key = (a === WALL_ART ? 'h' : a === (typeof ORC_WALL_ART !== 'undefined' && ORC_WALL_ART) ? 'o' : 'u') + wl + ':' + sd;
+    if (!lv) return sd === 1 ? 7 : sd === 2 ? 9 : 8;
+    if (!wallVCxC.has(key)) { let x0 = 99, x1 = -1; for (const r of lv[5 + 16 * sd]) for (let x = 0; x < r.length; x++) if (r[x] !== '.') { if (x < x0) x0 = x; if (x > x1) x1 = x; } wallVCxC.set(key, x1 < 0 ? 8 : (x0 + x1 + 1) / 4); }
+    return wallVCxC.get(key);
+  }
   function wallFoot(b) {
     const m = wallMask(b);
     const vert = (m & 5) && !(m & 10), sd = wallSide(b.c), x0 = tileX(b.c), y0 = tileY(b.r);
-    const dy = (WALL_FRONT_PX - wallFrontPx(Math.max(1, Math.min(5, b.lvl)) - 1)) / 2; // vyššia palisáda: chodník vyššie
-    return vert ? { x: x0 + (sd === 1 ? 7 : sd === 2 ? 9 : 8), y: y0 + 10, vert } : { x: x0 + T / 2, y: y0 + 8 - dy, vert }; // vodorovná: päta za predným cimburím (nohy skryje)
+    const dy = (WALL_FRONT_PX - wallFrontRel(Math.max(1, Math.min(5, b.lvl)) - 1)) / 2; // vyššia palisáda: chodník vyššie
+    return vert ? { x: x0 + wallVCx(Math.max(1, Math.min(5, b.lvl)) - 1, sd), y: y0 + 10, vert } : { x: x0 + T / 2, y: y0 + 8 - dy + wallDrop(Math.max(1, Math.min(5, b.lvl)) - 1), vert }; // vodorovná: päta za predným cimburím (nohy skryje)
   }
   // ľudský lukostrelec na hrubej hradbe kreslený sadou z PixelLabu v 8 smeroch (inak null)
   const archer8 = () => isOrc() ? SPR.garcher8 : isUndead() ? SPR.uarcher8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin, za nemŕtvych kostlivec z PixelLabu)
@@ -5427,12 +5436,12 @@
       wallImg(x, ws, (cw - ws.w) / 2, y0);
       if (o.gate && !ga) x.drawImage(gatesOf()[lv - 1].c, 0, y0 - 15);
       else if (a8) {
-        x.drawImage(a8.c, Math.round(T / 2 - a8.w / 2), y0 + 8 - (WALL_FRONT_PX - wallFrontPx(lv - 1)) / 2 - a8.h + U8_PB, a8.w, a8.h);
+        x.drawImage(a8.c, Math.round(T / 2 - a8.w / 2), y0 + 8 - (WALL_FRONT_PX - wallFrontRel(lv - 1)) / 2 - a8.h + U8_PB, a8.w, a8.h);
         const yr = wallFrontPx(lv - 1); x.drawImage(ws.c, 0, yr, ws.c.width, ws.c.height - yr, 0, y0 + 18 - ws.h + yr / 2, ws.w, (ws.c.height - yr) / 2); // predné cimburie cez nohy ako v hre
         if (u.lvl > 1) pxText(x, String(u.lvl), 1, y0 - 8, '#88b4ff');
       } else if (u) {
         const us = SPR[raceSpr(WUNIT[u.type].spr)][0];
-        if (thk) x.drawImage(us.c, 0, 0, us.c.width, us.c.height, Math.round(T / 2 - us.w / 2), y0 + 3 - (WALL_FRONT_PX - wallFrontPx(lv - 1)) / 2 - us.h, us.w, us.h);
+        if (thk) x.drawImage(us.c, 0, 0, us.c.width, us.c.height, Math.round(T / 2 - us.w / 2), y0 + 3 - (WALL_FRONT_PX - wallFrontRel(lv - 1)) / 2 - us.h, us.w, us.h);
         else x.drawImage(us.c, 0, 0, us.w, 11, 1, y0 - 9, us.w, 11);
         if (u.lvl > 1) pxText(x, String(u.lvl), 1, y0 - 8, '#88b4ff');
       }
@@ -5813,9 +5822,13 @@
   }
   // hradba na políčku (x, y): spodok 2 body pod políčkom, jemná kresba je vyššia ako stará (24 bodov)
   // strana od hradu pre zvislý úsek hradby: 1 = vľavo (úsek pri ľavom okraji políčka), 2 = vpravo (pri pravom), 0 = nad/pod hradom (v strede)
-  const wallArtOf = () => BUILD_RACE === 'orc' ? (typeof ORC_WALL_ART !== 'undefined' ? ORC_WALL_ART : null) : (typeof WALL_ART !== 'undefined' ? WALL_ART : null);
+  let uwMix = null; // nemŕtvi: údaje hradieb (hrúbka, riadok čela) po úrovniach – vlastné z undead-wall-art.js, chýbajúce ľudské
+  const undeadWallArt = () => uwMix || (uwMix = { pad: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] ? UNDEAD_WALL_ART.pad || 0 : 0), lv: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] || WALL_ART.lv[l]), thick: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] ? UNDEAD_WALL_ART.thick[l] : WALL_ART.thick && WALL_ART.thick[l]), front: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] ? UNDEAD_WALL_ART.front[l] : WALL_ART.front && WALL_ART.front[l]) });
+  const wallArtOf = () => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? undeadWallArt() : BUILD_RACE === 'orc' ? (typeof ORC_WALL_ART !== 'undefined' ? ORC_WALL_ART : null) : (typeof WALL_ART !== 'undefined' ? WALL_ART : null);
   const wallArtLv = wl => BUILD_RACE === 'orc' ? orcWallArtIdx(wl) : wl; // za orkov 3 podoby hradieb na 5 úrovní
   const wallThick = wl => { const a = wallArtOf(); return a && a.thick && a.thick[wallArtLv(wl)]; }; // hradba s ochodzou (strelec na nej stojí celý)
+  const wallPad = wl => { const a = wallArtOf(), p = a && a.pad; return Array.isArray(p) ? p[wallArtLv(wl)] || 0 : p || 0; }; // riadky navyše nad rámom 64 px (vysoká vežička UWT4)
+  const wallFrontRel = wl => wallFrontPx(wl) - wallPad(wl); // riadok čela v ráme 64 px (poloha strelca)
   const wallFrontPx = wl => { const a = wallArtOf(); return (a && a.front && a.front[wallArtLv(wl)]) || WALL_FRONT_PX; }; // orkská palisáda je vyššia – chodník vyššie
   const wallSide = c =>c < G.hc0 ? 1 : c > G.hc0 + 2 ? 2 : 0;
   const wallImg = (ctx, spr, x, y) => ctx.drawImage(spr.c, x, y + 18 - spr.h, spr.w, spr.h);

@@ -27,7 +27,10 @@ def sample(path):
     im = Image.open(sorted(glob.glob(os.path.join(ROOT, path)))[0]).convert('RGBA')
     im = im.crop(im.split()[3].getbbox())
     assert im.width == 32, 'vzorka hradby má mať šírku jedného políčka (32 px), má %d' % im.width
-    return im
+    a = im.split()[3]
+    bot = im.height
+    while os.path.basename(path).upper().startswith("UW") and bot > 1 and sum(1 for x in range(32) if a.getpixel((x, bot - 1))) < 16: bot -= 1   # (len nemŕtvi) päta = spodok múru; úzky výbežok piliera pod ním (UW3) sa odreže, inak by bola celá hradba vyššie
+    return im.crop((0, 0, 32, bot))
 
 
 def log_strip(s, w=7):
@@ -108,8 +111,16 @@ def thick_rows(s):
     uni = lambda y: Counter(s.getpixel((x, y))[:3] for x in range(32)).most_common(1)[0][1]
     rail = next(y for y in range(s.height) if full(y) and uni(y) >= 24)      # pás pod hrotmi / zubmi zadnej steny (plný, jednej farby – tmavý aj zlatý)
     walk0 = rail + 1
-    ink = lambda y: sum(1 for x in range(32) if a.getpixel((x, y)) and sum(s.getpixel((x, y))[:3]) <= 64)
+    ink = lambda y: sum(1 for x in range(32) if a.getpixel((x, y)) and sum(s.getpixel((x, y))[:3]) <= 75)  # obrys: ľudia #1c140e, nemŕtvi #1a1614 / #16161a
     face = next(y for y in range(walk0 + 2, s.height) if ink(y) >= 6)       # prvý riadok hrotov / zubov čela (obrysová farba; tmavý kameň chodníka sa nepočíta)
+    band = lambda y: full(y) and uni(y) >= 24 and ink(y) < 6                 # riadok chodníka: plný, prevažne jednej farby (UW3 má tmavé škvrny), nie obrys
+    for y0 in range(walk0, s.height - 3):                                    # kamenný chodník nemŕtvych (UW2): pás ≥ 3 takých riadkov až pod zadným múrom – vzorka má aj obrysový riadok nad zadným múrom, ktorý by sa vzal za zábradlie
+        if all(band(y) for y in range(y0, y0 + 3)) and not band(y0 - 1):
+            if y0 > walk0 + 1:
+                y1 = y0
+                while y1 < s.height and band(y1): y1 += 1
+                return y0 - 1, y0, y1
+            break
     return rail, walk0, face
 
 
@@ -171,8 +182,9 @@ def vmerlons(s, h):
     """zvislý rad zubov cimburia (kamenné hradby): zub zo zadného radu vzorky, za ním medzera"""
     rail = thick_rows(s)[0]
     a = s.split()[3]
-    x0 = next(x for x in range(32) if a.getpixel((x, 1)) and (x == 0 or not a.getpixel((x - 1, 1))))
-    x1 = next(x for x in range(x0, 32) if not a.getpixel((x, 1)))
+    my = next((y for y in (1, 0, 2) if any(not a.getpixel((x, y)) for x in range(1, 31))), 1)   # riadok s medzerami medzi zubmi (UW3 má medzery v riadku 1 zaplnené tmavou)
+    x0 = next(x for x in range(32) if a.getpixel((x, my)) and (x == 0 or not a.getpixel((x - 1, my))))
+    x1 = next(x for x in range(x0, 32) if not a.getpixel((x, my)))
     mw = x1 - x0
     mer = s.crop((x0, 0, x1, rail))
     if mw != 6: mer = mer.resize((6, rail), Image.NEAREST)
@@ -204,7 +216,7 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
         im = Image.new('RGBA', (W, H))
         vx = max(0, min(W - VW, tc - VW // 2))
         if N or S:
-            top = (FOOT + 2 - tower.height // 2 - 32 + 6 if tower is not None else 16) if N else wy0 - 3   # bez vežičky tiež nie od vrchu sprite – inak prekryje strelca na políčku nad ním   # zhora kúsok pod polovicou vežičky vyššieho políčka (hradba vchádza do veže, nie ako vyššie poschodie)
+            top = (FOOT + 2 - tower.height // 2 - 32 + 6 if tower is not None else 16 + FOOT - 56) if N else wy0 - 3   # bez vežičky tiež nie od vrchu sprite – inak prekryje strelca na políčku nad ním   # zhora kúsok pod polovicou vežičky vyššieho políčka (hradba vchádza do veže, nie ako vyššie poschodie)
             bot = H if S else wy1
             if tower is not None and m not in STR:        # pod vežičkou: zvislý úsek len od jej stredu (nevytŕča spod šikmých rohov)
                 tmid = FOOT + 2 - tower.height // 2
@@ -218,7 +230,7 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
                 cut = [FOOT + 2 - tower.height + tbot[min(tower.width - 1, max(0, vx + bx - tx))] - tower.height // 2 + 6 - 32 for bx in range(VW)]
                 top = max(0, min(cut))
             body = Image.new('RGBA', (VW, H))
-            for y in range(top - (top % walk.height) - walk.height, bot, walk.height):   # chodník (dosky naprieč)
+            for y in range(top - ((top - FOOT + 56) % walk.height) - walk.height, bot, walk.height):   # chodník (dosky naprieč)
                 body.alpha_composite(vwalk.crop((2, 0, 2 + VW, walk.height)), (0, y))
             body = body.crop((0, 0, VW, H))
             clip = Image.new('RGBA', (VW, H)); clip.alpha_composite(body.crop((0, top, VW, bot)), (0, top))
@@ -276,13 +288,26 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
 
 
 def main():
-    out, name, paths = sys.argv[1], sys.argv[2], sys.argv[3:]
+    global H, FOOT, TILE_TOP
+    pad = 0
+    if '--pad' in sys.argv:                                  # vyšší rám (riadky navyše hore) pre vysoké vežičky – UWT4 má 61 px; game.js odčíta 'pad' pri polohe strelca
+        i = sys.argv.index('--pad'); pad = int(sys.argv[i + 1]); del sys.argv[i:i + 2]
+        H, FOOT, TILE_TOP = H + pad, FOOT + pad, TILE_TOP + pad
+    argv = [a for a in sys.argv[1:] if a != '--snap16']
+    snap = '--snap16' in sys.argv  # farby sa zaokrúhlia na 16 úrovní s odtieňom ako hrad (pixellab2obj --snap16), inak ich hra zaokrúhli po kanáloch a posunie odtieň
+    out, name, paths = argv[0], argv[1], argv[2:]
     pal, levels, thick, gates, front = [], [], [], [], []
     for p in paths:
         rows_lv = []
         bn = os.path.basename(p)
-        pre = bn[0] if bn[:2].upper() == 'OW' else ''      # OW1.png = orkská hradba: vežička OWT1.png, brány OG1.png …
+        pre = bn[0] if bn[:2].upper() in ('OW', 'UW') else ''      # OW1.png = orkská hradba: vežička OWT1.png, brány OG1.png …; UW1.png = nemŕtvi (UWT1, UG1)
         core = bn[len(pre):]
+        global OUT
+        OUT = (0x1c, 0x14, 0x0e, 255)                         # obrys domaľovaných dielov: ľudia a orkovia hnedý
+        if pre.upper() == 'U':                                # nemŕtvi: najčastejšia tmavá farba obrázka (obrys ako na citadele, nie hnedý ľudský)
+            from collections import Counter
+            dk = Counter(c[:3] for c in Image.open(os.path.join(ROOT, p)).convert('RGBA').getdata() if c[3] >= 128 and sum(c[:3]) <= 75)
+            if dk: OUT = dk.most_common(1)[0][0] + (255,)
         thick.append(1 if core.upper().startswith('W') else 0)
         tw = None
         if thick[-1]:                                         # k W1.png vežička WT1.png (roh a koniec hradby), ak je
@@ -363,12 +388,15 @@ def main():
             print('%s: brána, vlajočky %s' % (gp, gates[-1]['flags']))
         else:
             gates.append(None)
+    if snap:
+        from pixellab2obj import snap16
+        pal = [snap16(c) for c in pal]  # znaky ostanú, len farby sa zaokrúhlia
     js = ["'use strict';",
           '// %s: hradby z PixelLabu, jemná kresba. Vygenerované: tools/pixellab2walls.py – ručne neupravovať.' % name,
           '// lv[úroveň][maska susedov N=1 E=2 S=4 W=8 + 16 × strana] = riadky znakov (znak = index v pal, \'.\' = priehľadné);',
           '// strana 0 = zvislý úsek v strede políčka, 1 = pri ľavom okraji (vľavo od hradu), 2 = pri pravom okraji (vpravo od hradu)',
           '// gate[úroveň] = {rows: brána v ráme hradby, v: tá istá brána zboku na zvislú hradbu (ak je), flags: [[x, y] vrcholy pre vlajočky v px]} alebo null',
-          'const %s = %s;' % (name, json.dumps({'chars': ''.join(CHARS[:len(pal)]), 'pal': pal, 'thick': thick, 'front': front, 'gate': gates, 'lv': levels}, separators=(',', ':')).replace('],[', '],\n[')), '']
+          'const %s = %s;' % (name, json.dumps({'chars': ''.join(CHARS[:len(pal)]), 'pal': pal, 'pad': pad, 'thick': thick, 'front': front, 'gate': gates, 'lv': levels}, separators=(',', ':')).replace('],[', '],\n[')), '']
     open(os.path.join(ROOT, out), 'w', encoding='utf8').write('\n'.join(js))
     print('%s: %d úrovní, %d farieb' % (name, len(levels), len(pal)))
 
