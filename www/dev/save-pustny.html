@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Púštny ľud – všetko odomknuté</title>
+<style>
+  body { margin: 0; padding: 24px 18px; background: #15110d; color: #eee; font: 16px/1.45 Rubik, system-ui, sans-serif; max-width: 520px; }
+  h1 { color: #f8d048; font-size: 22px; margin: 0 0 10px; }
+  button { font: inherit; padding: 8px 14px; margin: 6px 8px 0 0; border-radius: 8px; border: 2px solid #000; background: #3c9a3c; color: #fff; cursor: pointer; }
+  button.taken { background: #a8642a; }
+  button.gray { background: #6a6a78; }
+  .row { margin: 4px 0; }
+  .warn { color: #ffb070; }
+</style>
+</head>
+<body>
+<h1>Púštny ľud – všetko odomknuté</h1>
+<p>Zapíše do vybranej pozície hru za Púštny ľud, v ktorej sú dobyté všetky misie 1–58 (každá s 3 medenými hviezdami), videné všetky územia,
+  vyskúmané všetko vo výskume, kráľ na úrovni 10 a 50 000 zlatiek v truhlici. Ostatných pozícií, gemov ani kúpených hrdinov sa to nedotkne.</p>
+<div id="slots"></div>
+<p id="ask" class="warn"></p>
+<script>
+  const MISSIONS = 58, SLOTS = 8;
+  const RESEARCH = ['hall1', 'tower1', 'wall1', 'pit1', 'wallArcher', 'paving', 'mine1', 'barracks1', 'hall2', 'tower2', 'pitch2', 'wall2', 'mine2', 'workshop1', 'pit2', 'barracks2', 'range1', 'hall3', 'tower3', 'pitch3', 'mage3', 'wall3', 'firepit1', 'pit3', 'barracks3', 'range2', 'hedge', 'mine3', 'workshop2', 'chapel1', 'siegeRam', 'spear', 'stables1', 'hall4', 'tower4', 'pitch4', 'mage4', 'ice', 'wall4', 'pit4', 'firepit2', 'barracks4', 'stables2', 'stables3', 'range3', 'range4', 'falconry1', 'falconry2', 'falconry3', 'mine4', 'workshop3', 'chapel2', 'siegeCat', 'hall5', 'tower5', 'pitch5', 'mage5', 'ballista1', 'wall5', 'pit5', 'firepit3', 'barracks5', 'range5', 'stables4', 'stables5', 'falconry4', 'falconry5', 'mine5', 'workshop4', 'chapel3'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const keysOf = n => Object.keys(localStorage).filter(k => k.startsWith('fortward.s' + n + '.'));
+  const infoOf = n => { try { return JSON.parse(localStorage.getItem('fortward.s' + n + '.race')) + ', odomknutá misia ' + (localStorage.getItem('fortward.s' + n + '.unlocked') || 1); } catch (e) { return 'rozohraná hra'; } };
+  function write(n) {
+    const P = 'fortward.s' + n + '.';
+    for (const k of keysOf(n)) localStorage.removeItem(k); // stará pozícia celá preč (aby sa nemiešali staré údaje)
+    const set = (k, v) => localStorage.setItem(P + k, JSON.stringify(v));
+    set('race', 'Púštny ľud');
+    localStorage.setItem(P + 'unlocked', String(MISSIONS + 1));
+    set('stars', Array.from({ length: MISSIONS }, () => [3, 0, 0]));
+    set('lands', ['dune', 'home', 'isles', 'long', 'north', 'ash', 'swarm']); // púštni začínajú na Piesočnom ostrove
+    set('research', RESEARCH);
+    set('chest', 50000);
+    set('introSeen', true);
+    set('hero', 'king');
+    set('king', { lvl: 10 });
+    localStorage.setItem('fortward.slotsReady', '1');
+    location.href = '../index.html';
+  }
+  const box = document.getElementById('slots'), ask = document.getElementById('ask');
+  for (let n = 1; n <= SLOTS; n++) {
+    const used = keysOf(n).length > 0, row = document.createElement('div'), b = document.createElement('button');
+    row.className = 'row';
+    b.textContent = ROMAN[n - 1] + '. pozícia – ' + (used ? infoOf(n) : 'prázdna');
+    if (used) b.className = 'taken';
+    b.onclick = () => {
+      if (!used) return write(n);
+      ask.innerHTML = 'Pozícia ' + ROMAN[n - 1] + ' je obsadená (' + infoOf(n) + '). Prepísaním sa stratí. ';
+      const y = document.createElement('button'); y.textContent = 'Prepísať'; y.onclick = () => write(n);
+      const no = document.createElement('button'); no.className = 'gray'; no.textContent = 'Nechať tak'; no.onclick = () => { ask.innerHTML = ''; };
+      ask.append(y, no);
+    };
+    row.appendChild(b); box.appendChild(row);
+  }
+</script>
+</body>
+</html>

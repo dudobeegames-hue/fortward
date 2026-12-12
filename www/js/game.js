@@ -357,7 +357,7 @@
   };
   const HERO_IDS = Object.keys(HEROES);
   // hrdinovia rasy hráča: za ľudí kráľ, paladin a čarodejka, za orkov náčelník (na mieste kráľa) a orkskí hrdinovia
-  const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : 'human'));
+  const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : 'human'));
   const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {}, abx: {} }); // attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
   const kingMeta = newHeroMeta(); // vždy údaje práve nasadeného hrdinu (st.hero); ostatní sú uložení každý zvlášť
   const heroDef = () => HEROES[st.hero] || HEROES.king;
@@ -584,7 +584,7 @@
   ];
   const RES = []; // všetky položky: { id, kind, lvl, cost, opt, c (karta 1–5) }
   RES_DEF.forEach((card, ci) => card.forEach(([kind, lvl, cost, opt, race]) => RES.push({ id: kind + (lvl || ''), kind, lvl, cost, opt: !!opt, c: ci + 1, race })));
-  const resOn = r => !r.race || r.race.split('|').includes(landRace()); // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
+  const resOn = r => !r.race || r.race.split('|').includes(isDesert() ? 'human' : landRace()); // púštni stavajú ako ľudia, majú teda ľudské výskumy // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
   const RES_BY = Object.fromEntries(RES.map(r => [r.id, r]));
   st.res = new Set(); // vyskúmané (kúpené) položky; zadarmo (cena 0) platia vždy
   const resHas = id => !!RES_BY[id] && (RES_BY[id].cost === 0 || st.res.has(id));
@@ -794,7 +794,8 @@
   const mapViewBottom = () => mapCamMax() + H - mapBarH() * DPR / S; // najnižší viditeľný riadok mapy (pri posunutí nadol)
   const isOrc = () => st.race === 'Orkovia';
   const isUndead = () => st.race === 'Nemŕtvi'; // nemŕtvi: zatiaľ stavajú a bojujú ako ľudia, vlastná je citadela a duchová veža
-  const landRace = () => isOrc() ? 'orc' : isUndead() ? 'undead' : 'human'; // rasa vlastného územia (začína sa na ňom)
+  const isDesert = () => st.race === 'Púštny ľud'; // púštni (2026-12-12): stavajú a bojujú ako ľudia, vlastný je chrám slnka a púštne jednotky
+  const landRace = () => isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : 'human'; // rasa vlastného územia (začína sa na ňom)
   // územie, ktorého mapa je práve zobrazená (st.land); poradie území aj čísla misií závisia od rasy hráča (orderLands vo world.js)
   const curLand = () => landById(st.land) || LANDS[0];
   const nodeOf = m => m - curLand().first;    // index uzla (provincie) mapy pre misiu m
@@ -820,7 +821,8 @@
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
   const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', falcon: 'ughost', craft: 'ugrave', monk: 'unec', monkCast: 'unec', siegeRam: 'uSiegeRam', siegeCat: 'uSiegeCat' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
-  const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || k;
+  const DESERT_PLAY_SPR = { soldier: 'desertwar', knight: 'desertwar', spear: 'dualblade', footArcher: 'rifleman', archer: 'rifleman' }; // púštni: zatiaľ traja z PixelLabu, ostatné ako ľudia
+  const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || (isDesert() && DESERT_PLAY_SPR[k] && SPR[DESERT_PLAY_SPR[k] + '8'] && DESERT_PLAY_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
   // stará hrubá kresba (hknight, captain, warlord, orcKing, bear, sapper) sa už nepoužíva: bossov hrajú hrdinovia a zlatí vojaci v jemnej kresbe
@@ -3499,7 +3501,7 @@
     return vert ? { x: x0 + wallVCx(Math.max(1, Math.min(5, b.lvl)) - 1, sd), y: y0 + 10, vert } : { x: x0 + T / 2, y: y0 + 8 - dy + wallDrop(Math.max(1, Math.min(5, b.lvl)) - 1), vert }; // vodorovná: päta za predným cimburím (nohy skryje)
   }
   // ľudský lukostrelec na hrubej hradbe kreslený sadou z PixelLabu v 8 smeroch (inak null)
-  const archer8 = () => isOrc() ? SPR.garcher8 : isUndead() ? SPR.uarcher8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin, za nemŕtvych kostlivec z PixelLabu)
+  const archer8 = () => isOrc() ? SPR.garcher8 : isUndead() ? SPR.uarcher8 : isDesert() && SPR.rifleman8 ? SPR.rifleman8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin, za nemŕtvych kostlivec z PixelLabu)
   const wallArcher8 = (b, wl) => b.unit && b.unit.type === 'archer' && wallThick(wl) && archer8() || null;
   function fireWallUnit(b) {
     const u = b.unit, d = WUNIT[u.type], c = bCenter(b), wl = Math.max(1, Math.min(5, b.lvl)) - 1;
@@ -6507,11 +6509,12 @@
   // látka s obrysom, ktorá sa plynulo vlní (svetlejšia, kde stúpa), vykrojený koniec; ľudia modrá, orkovia oranžová
   const MAP_FLAG_COL = { human: ['#162050', '#2e4a9a', '#3c64c8', '#6a8ee0', '#a8c4f8'], orc: ['#5a2408', '#a84a10', '#e87818', '#f8b048', '#ffd890'],
     undead: ['#0a3a3a', '#1e8a88', '#35ddda', '#7aeee8', '#c8fffa'], // nemŕtvi: tyrkysová zástava
+    desert: ['#5a3a08', '#a87a14', '#e0b028', '#f4d060', '#fff0a8'], // púštni: zlatá zástava
     swarm: ['#360e10', '#621c1e', '#8e2c2c', '#b84a46', '#de8a84'] }; // červená zástava osád v moci roja
   function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
     const dot = (fx, fy, col) => { g.fillStyle = col; g.fillRect(fx * u, fy * u, u, u); };
-    const C = cols || MAP_FLAG_COL[isOrc() ? 'orc' : isUndead() ? 'undead' : 'human'], CW = 11, CH = 6;
+    const C = cols || MAP_FLAG_COL[landRace()], CW = 11, CH = 6;
     for (let k = 2; k < 16; k++) { dot(X - 1, Y + k, PAL.K); dot(X, Y + k, '#9a9eac'); dot(X + 1, Y + k, '#4a4e60'); dot(X + 2, Y + k, PAL.K); } // stožiar
     dot(X, Y, '#fff070'); dot(X + 1, Y, '#f8d048'); dot(X, Y + 1, '#f8d048'); dot(X + 1, Y + 1, '#b88420'); // hlavica
     const off = c => Math.round(Math.sin(time * 6 + ph - c * 0.55) * 1.3 * Math.min(1, c / 4)); // pri stožiari sa látka nehýbe
@@ -6771,7 +6774,7 @@
     if (pa || st.mapAnim) return; // nový región začne pulzovať až po prefarbení dobytého a vyšliapaní chodníka
     for (let i = 0; i < island.nodes.length; i++) {
       if (missionAt(i) !== st.unlocked || (pa && pa.i === i)) continue; // pulzuje aj misia 1, hoci jej provincia už je hráča
-      const D = blinkData(i), d = D.id.data, [r, gg, b] = PROV_COL[isOrc() ? 'red' : 'blue'];
+      const D = blinkData(i), d = D.id.data, [r, gg, b] = (isDesert() ? [240, 196, 60] : PROV_COL[isOrc() ? 'red' : 'blue']);
       const br = 0.5 - 0.5 * Math.cos(time * 1.7), breath = br * br * (3 - 2 * br); // plynulé dýchanie (ease in-out), celý okraj naraz
       d.fill(0);
       for (let n = 0; n < D.pts.length; n += 2) {
@@ -6979,7 +6982,7 @@
   // (ľudia bledomodrí, orkovia oranžoví); nehýbe sa – bez vĺn, lodí a ohňov. Hráč ju prepína ikonkou vľavo dole ----
   let mapStyle = 'live'; // každá nová aj načítaná hra začína živou mapou; námornícka platí len do ďalšieho načítania
   // rasa, ktorá provinciu drží (nie strana hráča): za orkov je „horda“ protivník, teda ľudia
-  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : curLand().race === 'undead' ? 'undead' : 'human') : myRace();
+  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : curLand().race === 'undead' ? 'undead' : curLand().race === 'desert' ? 'desert' : 'human') : myRace();
   // tóny papierovej mapy (od tieňa k svetlu) – všetko sa kreslí po bodoch a ditheruje (Bayer 4×4) do týchto rámp
   const PR = Object.fromEntries(Object.entries({
     paper:  ['#4a3420', '#664a2c', '#84653c', '#a2804e', '#bc9a62', '#d0b276', '#dfc68c', '#ead6a2', '#f3e4b8'],
@@ -8070,12 +8073,14 @@
   const ORC_UNITS = { king: { name: 'Náčelník', spr: 'chief', desc: 'Surový vodca hordy, sekerou zasiahne celú skupinu.', powers: ['rage', 'roar', 'axe'] },
     kt: { knight: 'Ork', spear: 'Surovec', rider: 'Vlčí jazdec', gob: 'Goblin' }, plural: { knight: 'Orkovia', rider: 'Vlčí jazdci', spear: 'Surovci', gob: 'Goblini' } };
   const UNDEAD_UNITS = { king: { name: 'Hrobový kráľ', spr: 'uking', desc: 'Padlý kráľ vstal z hrobky, obojručným mečom zasiahne celú skupinu.', powers: ['curse', 'guard', 'dread'] }, kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Prízračný rytier', spear: 'Čierny kopijník', rider: 'Kostený jazdec' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Prízrační rytieri', spear: 'Čierni kopijníci', rider: 'Kostení jazdci' }) }; // kliatby, oživovanie, strach
+  const DESERT_UNITS = { king: { name: 'Vodca karavány', spr: 'king', desc: 'Vodca kočovných kmeňov púšte, mečom zasiahne celú skupinu.', powers: HUMAN_UNITS.king.powers }, // zatiaľ v podobe kráľa
+    kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Púštny bojovník', spear: 'Dvojčepeľník' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Púštni bojovníci', spear: 'Dvojčepeľníci' }) };
   let previewRace = null;
   // novinky misie v rase hráča (za orkov iné poradie veží a orkské mená stavieb)
   const unlockName = u => (BUILD[u.id] && (BUILD_RACE === 'orc' || (isUndead() && UNDEAD_NAMES[u.id]))) ? BUILD[u.id].name : u.name;
   function applyRace() {
     BUILD_RACE = isOrc() ? 'orc' : 'human';
-    PLAY_RACE = isUndead() ? 'undead' : BUILD_RACE;
+    PLAY_RACE = isUndead() ? 'undead' : isDesert() ? 'desert' : BUILD_RACE;
     UNLOCK_RACE = BUILD_RACE;
     if (LANDS[0].race !== landRace()) { // vlastné územie rasy ide prvé; mapa sa otvorí na ňom (loadSlot potom vyberie územie podľa postupu)
       orderLands(landRace()); worldMis = null; worldGeom = null; swarmOrd = null;
@@ -8084,7 +8089,8 @@
     }
     document.body.classList.toggle('orcs', isOrc()); // rozhranie v rase hráča (napr. oranžový neón noviniek)
     document.body.classList.toggle('undead', isUndead()); // nemŕtvi: tyrkysové okná a neón
-    const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : HUMAN_UNITS;
+    document.body.classList.toggle('desert', isDesert());
+    const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : isDesert() ? DESERT_UNITS : HUMAN_UNITS;
     Object.assign(HEROES.king, U.king);
     for (const k in KTYPES) KTYPES[k].name = U.kt[k];
     Object.assign(UNIT_PLURAL, U.plural);
@@ -8135,7 +8141,7 @@
     return spriteURL({ c: t, w: t.width, h: t.height }, 2);
   }
   function unitIcons() {
-    const sp = k => SPR[raceSpr(k)][0];
+    const sp = k => (SPR[raceSpr(k)] || SPR[k])[0]; // púštne sady majú len 8 smerov (bez starej kresby)
     ICONS.u_knight = unitIcon('soldier'); ICONS.u_footArcher = unitIcon('footArcher');
     ICONS.u_archer = ICONS.u_footArcher; ICONS.u_crossbow = spriteURL(sp('knight'), 3); // lukostrelec (vojsko aj na hradbách) = ten istý z PixelLabu ako na bojisku
     ICONS.u_spear = unitIcon('spear'); ICONS.u_gob = unitIcon('gobknife'); ICONS.u_rider = unitIcon('rider'); ICONS.u_monk = unitIcon('monk'); ICONS.u_craft = unitIcon('craft'); // aj oddiely pri útoku na hrad
@@ -10016,7 +10022,7 @@
     { name: 'Orkovia',    key: 'orkovia',   state: 'open',            desc: 'Surová sila a nekonečné hordy.',                 perks: ['sila', 'hordy', 'besnenie'] },
     { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'open',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
     { name: 'Elfovia',    key: 'elfovia',   state: 'gem', price: 500, desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
-    { name: 'Púštny ľud', key: 'pustny',    state: 'gem', price: 500, desc: 'Jazdci púšte, šable a spaľujúce slnko.',         perks: ['jazda', 'šable', 'oázy'] },
+    { name: 'Púštny ľud', key: 'pustny',    state: 'open',            desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
     { name: 'Severania',  key: 'severania', state: 'gem', price: 500, desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },
   ];
   const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [26, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)

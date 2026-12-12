@@ -499,6 +499,7 @@ function initOrcSprites() {
   // piesoční ľudia z PixelLabu, jemná kresba: dunový šabliar so štítom (desertwar-art.js) a bojovník s dvoma čepeľami (dualblade-art.js)
   lazySpr('desertwar8', () => buildArt8(DESERTWAR_ART, null, 3));
   lazySpr('dualblade8', () => buildArt8(DUALBLADE_ART, null, 3));
+  for (const k of ['desertwar', 'dualblade', 'rifleman']) if (!(k in SPR)) Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] }); // jednotky púštnych hráča (ikony, náhľady)
   // kostlivec nemŕtvych z PixelLabu (skeleton-art.js): vstáva z mŕtvej zeme kostnice; státie = 1. snímka chôdze (rotácie môžu mať iné farby), útok zatiaľ nemá
   lazySpr('skel8', () => { if (typeof SKELETON_ART === 'undefined') return null; const set = buildArt8(SKELETON_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; });
   // púštny strelec s puškou s rozšírenou hlavňou (rifleman-art.js): atk = mierenie, výstrel so zábleskom, spätný ráz, sklopenie

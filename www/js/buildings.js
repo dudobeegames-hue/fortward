@@ -31,9 +31,9 @@ function artBuilding(art, i, anim, inf) {
   const rows = art.lv[i], c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
   const x = c.getContext('2d'), id = x.createImageData(c.width, c.height), cols = art.pal.map(hexRGB);
   rows.forEach((r, y) => { for (let k = 0; k < r.length; k++) { if (r[k] === '.') continue; const col = cols[art.chars.indexOf(r[k])], o = (y * c.width + k) * 4; id.data[o] = col[0]; id.data[o + 1] = col[1]; id.data[o + 2] = col[2]; id.data[o + 3] = 255; } });
-  if (inf) infRecolor(id, inf, INF_BLD_RAMP);
+  if (inf && inf !== 'desert') infRecolor(id, inf, INF_BLD_RAMP); // púštne stavby sú celé zlaté: v moci roja len červené vlajky
   if (anim === 'ice') recolorFlame(id, ICE_RAMP, i < 4); // úrovne 1–4: aj žiara pod strechou a okná; na 5. je tá istá farba v zlatých ozdobách
-  const frames = anim === 'fire' ? fireFrames(id) : anim === 'orcFire' ? fireFrames(id, ORC_FIRE_RAMP) : anim === 'ice' ? fireFrames(id, ICE_RAMP) : anim === false ? null : flagFrames(id, inf ? INF_FLAG : anim !== 'ownFlag'); // zástavy sa prefarbia v id, preto pred vykreslením
+  const frames = art.pennants && anim === 'ownFlag' ? pennantFrames(id, art.pennants[i] || [], inf ? INF_FLAG : null, art.pennantSize) : anim === 'fire' ? fireFrames(id) : anim === 'orcFire' ? fireFrames(id, ORC_FIRE_RAMP) : anim === 'ice' ? fireFrames(id, ICE_RAMP) : anim === false ? null : flagFrames(id, inf ? INF_FLAG : anim !== 'ownFlag'); // zástavy sa prefarbia v id, preto pred vykreslením
   x.putImageData(id, 0, 0);
   return lazyVariants({ c, w: c.width / 2, h: c.height / 2, hd: true, frames, noShadow: frames && frames.noShadow, fps: anim === 'fire' || anim === 'ice' || anim === 'orcFire' ? 9 : 5, px: id, src: [art, i, anim] }); // px: pixely na záblesk a siluetu bez čítania z plátna
 }
@@ -127,6 +127,33 @@ function flagFrames(id, recolor = true) { // recolor = true: modrá FLAG_BLUE, a
       }
       for (const [cx, cy, col] of moved) if (cy >= 0 && cy < h) o.set(col, (cy * w + cx) * 4);
     }
+    c.getContext('2d').putImageData(out, 0, 0);
+    return c;
+  });
+  frames.noShadow = noShadow;
+  return frames;
+}
+// trojuholníkové zástavy (púštny chrám): nakreslené zástavy z PixelLabu sa zmažú a na ich žrdiach veje väčšia zástavka v 4 snímkach.
+// spots: [x, y, smer] v pixeloch kresby (vrch žrde, smer 1 = doprava, -1 = doľava); col = farba nakazenej stavby (inak zlatá)
+const PENNANT_GOLD = ['#2a1a0e', '#8a6a1a', '#d8a830', '#f0c848', '#fff2b0'].map(hexRGB);
+function pennantFrames(id, spots, col, size) { // size = [dĺžka, výška] zástavky (predvolene 11 × 6, veže menšie)
+  const w = id.width, h = id.height, d = id.data, [L, H] = size || [11, 6];
+  const ramp = col ? [PENNANT_GOLD[0], col.map(v => v * 0.6 | 0), col, col.map(v => Math.min(255, v * 1.25 | 0)), col.map(v => Math.min(255, v * 1.5 | 0))] : PENNANT_GOLD;
+  for (const [px, py, dir] of spots) for (let yy = py; yy < py + 6; yy++) for (let k = -7; k <= 7; k++) { const x = px + k; if (!k) continue; if (x >= 0 && x < w && yy >= 0 && yy < h) d[(yy * w + x) * 4 + 3] = 0; } // pôvodná látka preč z oboch strán žrde (PixelLab ju mal aj doľava, všetky zástavy vejú doprava)
+  const noShadow = new Set();
+  const frames = [0, 1, 2, 3].map(f => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const out = new ImageData(new Uint8ClampedArray(d), w, h), o = out.data, fill = new Map();
+    for (const [px, py, dir] of spots) {
+      for (let k = 1; k <= L; k++) {
+        const t = k / L, half = (H / 2) * (1 - t * 0.92), dy = Math.sin(f * Math.PI / 2 - k * 0.55) * 1.6 * t, cy = py + H / 2 + dy;
+        const y0 = Math.round(cy - half), y1 = Math.max(y0, Math.round(cy + half) - 1), x = px + dir * k;
+        for (let y = y0; y <= y1; y++) fill.set(y * w + x, y === y0 ? 4 : y === y1 && y1 > y0 ? 1 : (k + f) % 4 === 0 ? 3 : 2); // svetlý horný okraj, tmavší spodok, vlna svetla
+      }
+    }
+    const put = (k, ci) => { if (k >= 0 && k < w * h) { o.set(ramp[ci], k * 4); o[k * 4 + 3] = 255; noShadow.add(k); } };
+    for (const k of fill.keys()) for (const n of [k - 1, k + 1, k - w, k + w]) if (!fill.has(n) && Math.abs((n % w) - (k % w)) <= 1) put(n, 0); // obrys
+    for (const [k, ci] of fill) put(k, ci);
     c.getContext('2d').putImageData(out, 0, 0);
     return c;
   });
@@ -1718,7 +1745,9 @@ function initBuildingSprites() {
     barracks: BSPR.orcBarracks, range: BSPR.goblinRange, stables: BSPR.wolfPen, armory: BSPR.brutePit, falconry: BSPR.batCave[0],
     chapel: BSPR.shamanHut[0], workshop: BSPR.orcTent,
   });
-  // púštny hrad z PixelLabu (desert-castle-art.js, 5 úrovní: hlinená pevnosť → sultánov palác), zlatá trojuholníková zástava veje
+  // púštny hrad z PixelLabu (desert-castle-art.js, 5 úrovní: kočovný tábor → zlatý chrám slnka, 2026-12-12), zlatá trojuholníková zástava veje
+  if (typeof DESERT_CASTLE_ART !== 'undefined') DESERT_CASTLE_ART.pennants = [ // vrchy žrdí v kresbe (1 / 2 / 2 / 2 / 4 zástavy); na 1. úrovni zástavka pod hlavou šakala
+    [[55, 9, 1]], [[32, 21, 1], [77, 21, 1]], [[44, 1, 1], [65, 1, 1]], [[44, 1, 1], [65, 1, 1]], [[44, 1, 1], [65, 1, 1], [30, 17, 1], [79, 17, 1]]];
   if (typeof DESERT_CASTLE_ART !== 'undefined') DSPR.hall = DESERT_CASTLE_ART.lv.map((_, i) => artBuilding(DESERT_CASTLE_ART, i, 'ownFlag'));
   // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
   if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
@@ -1734,6 +1763,8 @@ function initBuildingSprites() {
   if (typeof UNDEAD_STABLES_ART !== 'undefined') USPR.stables = artBuilding(UNDEAD_STABLES_ART, 0, false); // kostené stajne
   if (typeof UNDEAD_FALCONRY_ART !== 'undefined') USPR.falconry = artBuilding(UNDEAD_FALCONRY_ART, 0, false); // kolumbárium (duchovia namiesto sokolov)
   if (typeof UNDEAD_WORKSHOP_ART !== 'undefined') USPR.workshop = artBuilding(UNDEAD_WORKSHOP_ART, 0, false); // hrobárska dielňa
+  // púštna luková veža z PixelLabu (desert-archer-art.js, 5 úrovní: drevená strážna veža kočovníkov → biela a zlatá veža chrámu slnka), zlatá trojuholníková zástavka veje na žrdi
+  if (typeof DESERT_ARCHER_ART !== 'undefined') { Object.assign(DESERT_ARCHER_ART, { pennants: [[[22, 0, 1]], [[22, 1, 1]], [[22, 0, 1]], [[22, 0, 1]], [[22, 0, 1]]], pennantSize: [9, 5] }); DSPR.tower = DESERT_ARCHER_ART.lv.map((_, i) => artBuilding(DESERT_ARCHER_ART, i, 'ownFlag')); }
   if (typeof UNDEAD_ARCHER_ART !== 'undefined') USPR.tower = UNDEAD_ARCHER_ART.lv.map((_, i) => artBuilding(UNDEAD_ARCHER_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);
@@ -1787,6 +1818,6 @@ const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : PLAY_RACE === 'undead'
 const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : BSPR.gatehouse;
 const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : ((PLAY_RACE === 'undead' && USPR.gateArt) || BSPR.gateArt || [])[wl] || null; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
 function bsprOf(kind, lvl) {
-  const v = (PLAY_RACE === 'undead' && USPR[kind]) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
+  const v = (PLAY_RACE === 'undead' && USPR[kind]) || (PLAY_RACE === 'desert' && DSPR[kind]) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
   return Array.isArray(v) ? v[Math.max(1, Math.min(5, lvl || 1)) - 1] : v;
 }
