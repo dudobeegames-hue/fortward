@@ -32,7 +32,7 @@ const CAMP_PIECES = {
     tower:     { role: 'tower',   name: 'Orkská veža',     spr: o => (OBSPR.tower && OBSPR.tower[campLvl(o)]) || BSPR.orcTower[campLvl(o)], lvlArt: true },
     mage:      { role: 'tower',   name: 'Ohnivý totem',    spr: o => OBSPR.mage[campLvl(o)], lvlArt: true },
     icetower:  { role: 'tower',   name: 'Jedový kotol',    spr: o => OBSPR.icetower[campLvl(o)], lvlArt: true },
-    ballista:  { role: 'bombard', name: 'Trebuchet',       spr: o => BSPR.orcTrebuchet[o.fired > 0 ? 1 : 0], fixed: true }, // nevylepšuje sa (ako v hre)
+    ballista:  { role: 'bombard', name: 'Trebuchet',       spr: o => campTreb(o), fixed: true }, // nevylepšuje sa (ako v hre)
     mine:      { role: 'support', name: 'Zlatá baňa',      spr: () => OBSPR.mine || BSPR.mine }, // orkská baňa z PixelLabu
     pit:       { role: 'trap',    name: 'Jama s ostňami',  spr: () => BSPR.pit },
     firepit:   { role: 'trap',    name: 'Ohnivá jama',     spr: () => BSPR.firepit },
@@ -50,6 +50,7 @@ const CAMP_PIECES = {
     falconry: { role: 'spawn', unit: 'bat', label: 'sokoly', name: 'Sokoliareň', spr: () => BSPR.falconry },
     tower:    { role: 'tower',   name: 'Strážna veža',    spr: o => BSPR.tower[campLvl(o)], lvlArt: true },
     mage:     { role: 'tower',   name: 'Ohnivá veža',       spr: o => BSPR.mage[campLvl(o)], lvlArt: true },
+    pitch:    { role: 'tower',   name: 'Smolná veža',     spr: o => (BSPR.pitch || BSPR.tower)[campLvl(o)], lvlArt: true }, // smolná veža z PixelLabu (len ľudia, ako v hre)
     ballista: { role: 'bombard', name: 'Balista',         spr: o => BSPR.ballista[campLvl(o)], lvlArt: true },
     chapel:   { role: 'support', name: 'Kaplnka',         spr: () => BSPR.chapel }, // kaplnka hordu nelieči (len budova dediny)
     workshop: { role: 'support', name: 'Dielňa remeselníka', spr: () => BSPR.workshop }, // remeselníci s prachom zrušení – dielňa nikoho nevysiela
@@ -80,6 +81,14 @@ const CAMP_PIECES = {
   },
 };
 const campSize = pc => pc.size || [1, 1];
+// trebuchet tábora orkov: kresba z PixelLabu ako u hráča (otočený k hráčovi), pri výstrele (fired 0.8 → 0) protiváha padne a rameno vymrští
+function campTreb(o) {
+  const F = typeof OBSPR !== 'undefined' && OBSPR.trebFrames;
+  if (!F) return BSPR.orcTrebuchet[o.fired > 0 ? 1 : 0]; // stará kresba, keby kresba z PixelLabu chýbala
+  if (!(o.fired > 0)) return F[0];
+  const e = 0.8 - o.fired;
+  return F[e < 0.1 ? 1 : e < 0.2 ? 2 : o.fired > 0.3 ? 3 : o.fired > 0.15 ? 2 : 1];
+}
 // druhy jednotiek, ktoré liaheň vypúšťa: q.u = zvolený v editore (opts), inak všetky druhy budovy
 const campUnits = (pc, q) => q && q.u && pc.opts && pc.opts[q.u] ? [q.u] : [].concat(pc.unit || []);
 const campUnitLabel = (pc, q) => pc.opts ? campUnits(pc, q).map(u => pc.opts[u]).join(', ') : pc.label;
@@ -106,7 +115,7 @@ function campClearRects(list, G) {
 }
 // hradby a brány sa spájajú ako v hre: so susednými hradbami, bránami a vežami (na radnicu či pevnosť len z boku);
 // (obe rasy majú hradbu wall a bránu gatehouse)
-const CAMP_JOIN = { wall: 1, gatehouse: 1, tower: 1, mage: 1, icetower: 1, ballista: 1, hall: 1 };
+const CAMP_JOIN = { wall: 1, gatehouse: 1, tower: 1, mage: 1, icetower: 1, pitch: 1, ballista: 1, hall: 1 };
 const CAMP_WALLS = { wall: 1, gatehouse: 1 }; // tieto potrebujú masku spojení
 // list = stavby hradu ({k|kind, c, r}); vráti masku spojení 1 hore, 2 vpravo, 4 dole, 8 vľavo
 const campKindOf = o => o.k || o.kind;

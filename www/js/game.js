@@ -1345,7 +1345,7 @@
         let u = null; // pri útoku na hrad mieri na najbližší oddiel vojska
         if (isAssault()) for (const q of st.soldiers) if (!q.dead && !q.fly && (!u || Math.hypot(q.x - o.x, q.y - o.y) < Math.hypot(u.x - o.x, u.y - o.y))) u = q;
         if (u) b = null;
-        const tx = u ? u.x : b ? bCenter(b).x : G.hallCx + (Math.random() - 0.5) * 20, ty = u ? u.y : b ? tileY(b.r) + 8 : G.hallTop + 6, sx = o.x, sy = o.y - 14;
+        const tx = u ? u.x : b ? bCenter(b).x : G.hallCx + (Math.random() - 0.5) * 20, ty = u ? u.y : b ? tileY(b.r) + 8 : G.hallTop + 6, sx = o.x, sy = o.y - (o.kind === 'ballista' && OBSPR.trebFrames && campRace() === 'orc' ? 34 : 14); // trebuchet z PixelLabu je vysoký – balvan vyletí z vrchu ramena
         C.rocks.push({ sx, sy, x: sx, y: sy, gy: sy, tx, ty, t: 0, dur: 1.4 + Math.hypot(tx - sx, ty - sy) / 240, h: 50, tgt: u ? null : b || HALL, dmg: 26 * pw * campPowMul(o.lvl) });
         o.fired = 0.8; AUDIO.play('clang');
       } else if (o.role === 'tower' && o.cd <= 0) { // šíp na najbližšiu jednotku hráča v dosahu
