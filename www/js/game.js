@@ -819,7 +819,7 @@
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
-  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', falcon: 'ughost', craft: 'ugrave', monk: 'unec', monkCast: 'unec' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
+  const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', falcon: 'ughost', craft: 'ugrave', monk: 'unec', monkCast: 'unec', siegeRam: 'uSiegeRam', siegeCat: 'uSiegeCat' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
   const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
@@ -1399,8 +1399,8 @@
   // katapult: balvan na bod; campT = stavba tábora, ktorú má zasiahnuť
   function catRock(u, tx, ty, dmg, campT) {
     u.aimP = { x: tx, y: ty }; // natočí sa k cieľu
-    const sx = u.x, sy = u.y - 12, dist = Math.hypot(tx - sx, ty - sy);
-    st.proj.push({ k: 'rock', arc: true, sx, sy, x: sx, y: sy, tx, ty, t: 0, dur: Math.max(0.5, dist / 120), h: 14 + dist * 0.25, dmg, splash: 20, campT, siege: true, fire: isOrc() }); // orkský vrhač hádže sud horiacej smoly
+    const sx = u.x, sy = u.y - (isUndead() ? 17 : 12), dist = Math.hypot(tx - sx, ty - sy); // lebka vyletí z lyžice lebkometu (vyššie ako balvan z katapultu)
+    st.proj.push({ k: 'rock', arc: true, sx, sy, x: sx, y: sy, tx, ty, t: 0, dur: Math.max(0.5, dist / 120), h: 14 + dist * 0.25, dmg, splash: 20, campT, siege: true, fire: isOrc(), skull: isUndead() }); // orkský vrhač hádže sud horiacej smoly, lebkomet nemŕtvych lebku v tyrkysovom ohni
     u.cd = SIEGE.cat.cd; u.fired = 1.0; AUDIO.play('bolt');
   }
   // úder baranidla: kmeň sa napriahne a vyrazí, náraz (hit) padne RAM_HIT pred koncom
@@ -2612,6 +2612,15 @@
       const dk = isUndead() && !u.skel && !u.helper && (u.ktype === 'knight' || u.ktype === 'spear'); // čierny rytier či kopijník z mauzólea
       for (let k = 0; k < 8; k++) part(u.x, u.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 40, 0.5, u.skel ? ['#d8ccb0', '#a8a08c', '#35ddda'][k % 3] : dk ? ['#2a2a36', '#54406e', '#35ddda'][k % 3] : ['#3c64c8', '#bcc0cc', '#e84838'][k % 3], 120); // kostlivec sa rozpadne na kosti
       if (!u.skel && !u.helper && !u.siege && !u.fly) addCorpse(u.x, u.y);
+      if ((u.siege === 'ram' || u.siege === 'cat') && isUndead()) { // kostený baran či lebkomet: z rozbitého voza sa vyhrabú 3 kostlivci a chvíľu bojujú ďalej (zelené oživovanie)
+        const hp = OSSUARY.hp * 1.2;
+        for (let i = 0; i < 3; i++) {
+          const a = i / 3 * Math.PI * 2 + 0.5, x0 = u.x + Math.cos(a) * 7, y0 = u.y + Math.sin(a) * 4;
+          st.soldiers.push({ skel: true, grave: true, riseT: OSSUARY.rise + i * 0.1, lifeT: 15, x: x0, y: y0, hp, max: hp, dmg: OSSUARY.dmg, spd: OSSUARY.spd, cd: 0.6, tgt: null, anim: 0, flash: 0, swing: 0, dead: false, slot: st.soldierN++ });
+          for (let q = 0; q < 8; q++) part(x0 + (Math.random() - 0.5) * 8, y0 - Math.random() * 2, (Math.random() - 0.5) * 10, -6 - Math.random() * 12, 0.6, ['#6aff5a', '#2fae3c', '#6a4a30', '#c8ffb0'][q % 4], -8);
+        }
+        for (let k = 0; k < 14; k++) part(u.x + (Math.random() - 0.5) * 14, u.y - 4 - Math.random() * 6, (Math.random() - 0.5) * 50, -Math.random() * 40, 0.7, ['#d8ccb0', '#4a3220', '#3a2a4c', '#6a4a30'][k % 4], 110); // trosky: kosti, drevo, fialová strecha
+      }
       if (dk) (st.ghosts || (st.ghosts = [])).push({ x: u.x, y: u.y, t: 0, dmg: (u.dmg || 10) * GHOST_DMG, tgt: null, trail: [] }); // o 2 s z neho vyletí duch
     }
   }
@@ -4789,6 +4798,11 @@
   }
   function impact0(p) {
     if (p.campT) { hitCamp(p.campT, p.dmg); if (p.k !== 'rock') return; } // šíp či balvan do stavby tábora (balvan zraní aj hordu okolo)
+    if (p.k === 'rock' && p.skull) { // lebka z lebkometu: na zemi chvíľu horí tyrkysový oheň (páli hordu), zasiahnutá stavba tábora horí tyrkysovo
+      (st.pitchFires || (st.pitchFires = [])).push({ teal: true, x: p.tx, y: p.ty + 3, w: 18, t: 3, t0: 3, dps: p.dmg * 0.15, spots: [-5, 0, 5].map(dx => ({ dx: dx + (Math.random() - 0.5) * 3, dy: (Math.random() - 0.5) * 3, ph: Math.random() * 7 })) });
+      if (p.campT && p.campT.hp > 0) { if (!(p.campT.burnT > 0)) p.campT.fireSpots = null; p.campT.burnT = 3.5; p.campT.burnT0 = 3.5; p.campT.burnDps = p.dmg * 0.1; p.campT.burnTeal = true; }
+      for (let k = 0; k < 16; k++) { const a = Math.random() * 6.28, sp = 15 + Math.random() * 35; part(p.tx, p.ty, Math.cos(a) * sp, Math.sin(a) * sp - 18, 0.45 + Math.random() * 0.3, ['#e8fffc', '#35ddda', '#1e9a98', '#d8ccb0'][k % 4], 60); } // tyrkysové iskry a úlomky lebky
+    }
     if (p.k === 'rock' && p.fire) { // sud smoly z orkského vrhača: na zemi ostane horiaca smola (páli hordu), zasiahnutá stavba tábora chvíľu horí
       (st.pitchFires || (st.pitchFires = [])).push({ x: p.tx, y: p.ty + 3, w: 22, t: 3.5, t0: 3.5, dps: p.dmg * 0.18, spots: [-7, 0, 7].map(dx => ({ dx: dx + (Math.random() - 0.5) * 3, dy: (Math.random() - 0.5) * 3, ph: Math.random() * 7 })) });
       if (p.campT && p.campT.hp > 0) { if (!(p.campT.burnT > 0)) p.campT.fireSpots = null; p.campT.burnT = 4; p.campT.burnT0 = 4; p.campT.burnDps = p.dmg * 0.12; }
@@ -6157,7 +6171,7 @@
     big: FIRE_BIG_ART.lv.map((_, i) => artBuilding(FIRE_BIG_ART, i, false)), small: FIRE_SMALL_ART.lv.map((_, i) => artBuilding(FIRE_SMALL_ART, i, false)) }));
   // horiaca stavba: veľký oheň v hornej časti stavby a dva malé pri jej spodku, každý v inej fáze; na začiatku sa rozhorí, na konci dohasne
   function drawBurning(o, sp, time) {
-    const F = fireFrames(); if (!F) return;
+    const F = o.burnTeal ? tealFrames() : fireFrames(); if (!F) return; // lebka z lebkometu zapáli stavbu tyrkysovo
     if (!o.fireSpots) { const w = sp.w; o.fireSpots = [{ dx: (Math.random() - 0.5) * w * 0.25, dy: -sp.h * 0.45, big: true, ph: Math.random() * 7 },
       { dx: -w * 0.3, dy: -2, ph: Math.random() * 7 }, { dx: w * 0.28, dy: -1, ph: Math.random() * 7 }]; o.burnT0 = o.burnT; }
     g.globalAlpha = Math.min(1, o.burnT / 0.6, ((o.burnT0 || 4) - o.burnT) / 0.25 + 0.2);
@@ -6243,6 +6257,16 @@
       g.fillStyle = '#848490'; g.fillRect(x - 2, y - 2, 3, 3);
       g.fillStyle = '#c0c0c8'; g.fillRect(x - 1, y - 1, 1, 1);
       g.fillStyle = '#3c3846'; g.fillRect(x + 1, y + 1, 2, 1); g.fillRect(x + 2, y, 1, 2);
+      return;
+    }
+    if (p.k === 'rock' && p.skull) { // horiaca lebka z lebkometu (jemná kresba po pol bode): kosť, tyrkysové oči, nad ňou tyrkysový plameň, tieň na zemi
+      g.fillStyle = 'rgba(10,8,6,0.35)'; g.fillRect(r(p.x) - 1, r(p.gy), 3, 1);
+      const x = Math.round(p.x * 2) / 2, y = Math.round(p.y * 2) / 2, fl = Math.floor(performance.now() / 80) % 2 * 0.5;
+      fpx(x - 2, y - 2, PAL.K, 4, 3); fpx(x - 1.5, y + 1, PAL.K, 3, 1);
+      fpx(x - 1.5, y - 1.5, '#d8ccb0', 3, 2); fpx(x - 1, y + 0.5, '#b8a888', 2, 0.5); fpx(x - 1.5, y - 1.5, '#e8e0cc', 1, 0.5);
+      fpx(x - 1, y - 0.5, '#35ddda', 0.5, 0.5); fpx(x + 0.5, y - 0.5, '#35ddda', 0.5, 0.5);
+      fpx(x - 1.5, y - 3 - fl, '#1e9a98', 3, 1); fpx(x - 1, y - 3.5 - fl, '#35ddda', 2, 1); fpx(x - 0.5, y - 4 - fl, '#8af4ee', 1, 0.5); fpx(x - 0.5, y - 4.5 - fl, '#e8fffc', 0.5, 0.5);
+      if (Math.random() < 0.5) part(p.x, p.y - 3, (Math.random() - 0.5) * 8, -6, 0.35, Math.random() < 0.5 ? '#35ddda' : '#3e3e4c', -2);
       return;
     }
     if (p.k === 'rock' && p.fire) { // sud horiacej smoly: tmavý sud s obručou, na ňom plameň po pol bode, tieň na zemi
@@ -7812,8 +7836,8 @@
       } });
       for (const r of st.camp.rocks) objs.push({ y: 9999, f: () => drawRock(r) });
     }
-    for (const pf of st.pitchFires || []) objs.push({ y: pf.y, f: () => { // horiaca smola: malé plamene z PixelLabu, rozhoria sa a dohasnú
-      const F = fireFrames(); if (!F) return;
+    for (const pf of st.pitchFires || []) objs.push({ y: pf.y, f: () => { // horiaca smola: malé plamene z PixelLabu, rozhoria sa a dohasnú (po lebke z lebkometu tyrkysové)
+      const F = pf.teal ? tealFrames() : fireFrames(); if (!F) return;
       g.globalAlpha = Math.min(1, pf.t / 0.6, (pf.t0 - pf.t) / 0.2 + 0.2);
       for (const s of pf.spots) { const f = F.small[Math.floor(time * 10 + s.ph) % F.small.length]; g.drawImage(f.c, h2(pf.x + s.dx - f.w / 2), h2(pf.y + s.dy - f.h), f.w, f.h); }
       g.globalAlpha = 1;
@@ -8947,8 +8971,8 @@
   // obliehacie stroje: kupujú sa počas stavby v záložke Stroje, čakajú pri radnici
   // a vyrazia so začiatkom vlny; naraz najviac 2 z každého druhu (aj s tými, čo už sú na bojisku)
   const BUY = {
-    ram:   { cost: 90,  siege: 'siegeRam',   name: 'Baranidlo',     plural: 'baranidlá' },
-    cat:   { cost: 120, siege: 'siegeCat',   name: 'Voz. katapult', plural: 'katapulty' },
+    ram:   { cost: 90,  siege: 'siegeRam',   get name() { return isUndead() ? 'Kostený baran' : 'Baranidlo'; }, get plural() { return isUndead() ? 'kostené barany' : 'baranidlá'; } }, // nemŕtvi: kostený baran ide sám (undead-ram-art.js)
+    cat:   { cost: 120, siege: 'siegeCat',   get name() { return isUndead() ? 'Lebkomet' : 'Voz. katapult'; }, get plural() { return isUndead() ? 'lebkomety' : 'katapulty'; } }, // nemŕtvi: lebkomet hádže horiace lebky (undead-catapult-art.js)
   };
   const SIEGE_MAX = 2;
   // ---- útok na hrad: posledná misia ostrova (za ľudí aj za orkov) ----
