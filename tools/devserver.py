@@ -49,7 +49,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                      '// Fortward – hrady (tábory) protivníka pre misie 6–10. Súbor zapisuje editor hradov (www/dev/castle-editor.html).',
                      '// Pre každú rasu protivníka a misiu zoznam stavieb: k = druh stavby rasy (CAMP_PIECES v js/camp.js),',
                      '// c, r = ľavé horné políčko stavby v mriežke bojiska (stĺpec 0–10, riadok od hornej hrany),',
-                     '// l = úroveň stavby 2–5 (chýba = úroveň 1).',
+                     '// l = úroveň stavby 2–5 (chýba = úroveň 1), u = jednotka, ktorú liaheň vypúšťa (chýba = všetky druhy budovy).',
                      'const CASTLES = {']
             races = []
             for race in sorted(data):
@@ -61,6 +61,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         lvl = int(q.get('l', 1))
                         if lvl > 1:
                             it['l'] = min(5, lvl)  # úroveň stavby (1 sa neukladá)
+                        if q.get('u'):
+                            it['u'] = str(q['u'])  # liaheň: zvolený druh jednotky (chýba = všetky druhy budovy)
                         items.append(it)
                     rows.append('    ' + json.dumps(str(int(m))) + ': ' + json.dumps(items, ensure_ascii=False))
                 races.append('  ' + race + ': {\n' + ',\n'.join(rows) + ('\n' if rows else '') + '  }')

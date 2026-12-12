@@ -13,21 +13,21 @@ const CAMP_ROLES = {
   wall:    { hp: 220, gold: 8,  what: 'kryje tábor – vojaci ho musia najprv prelomiť' },
   keep:    { hp: 900, gold: 80, what: 'srdce tábora – keď padne, zrúti sa celý tábor' },
   trap:    { hp: 120, gold: 10, what: 'pasca – zraní alebo zastaví vojakov, ktorí cez ňu prejdú; nedá sa zničiť' },
-  support: { hp: 200, gold: 30, what: 'pomocná stavba – zlato, opravy (ožije pri hre za orkov)' },
+  support: { hp: 200, gold: 30, what: 'pomocná stavba – v tábore nebojuje, len ho dopĺňa' },
 };
-// stavby hradov podľa rasy protivníka: druh → úloha, meno, obrázok, veľkosť v políčkach mriežky (size, predvolene 1×1)
-// a pri liahni druh jednotky (unit). Hrady sa skladajú v editore hradov (www/dev/castle-editor.html)
+// stavby hradov podľa rasy protivníka (len budovy, ktoré rasa v hre naozaj stavia): druh → úloha, meno, obrázok, veľkosť v políčkach
+// mriežky (size, predvolene 1×1) a pri liahni druh jednotky (unit); opts = liaheň s viacerými druhmi, v editore sa dá zvoliť jeden (q.u). Hrady sa skladajú v editore hradov (www/dev/castle-editor.html)
 // a ukladajú do js/castles.js. Ľudské stavby ožijú, keď sa bude dať hrať za orkov.
 const CAMP_PIECES = {
   orc: { // všetky stavby, ktoré má hráč za orkov (rovnaké druhy a mená ako v hre)
     // liahne vypúšťajú druhy hordy z vĺn (unit)
-    barracks:  { role: 'spawn', unit: 'orc',               name: 'Orkský barak',        spr: () => OBSPR.barracks || BSPR.orcBarracks },
+    barracks:  { role: 'spawn', unit: ['orc', 'goblin'], opts: { orc: 'orkovia', goblin: 'goblini' }, name: 'Orkský barak', spr: () => OBSPR.barracks || BSPR.orcBarracks }, // ako v hre: sekerníci alebo goblini s nožíkom
     range:     { role: 'spawn', unit: 'garcher',           name: 'Goblinská strelnica', spr: () => OBSPR.range || BSPR.goblinRange },
     stables:   { role: 'spawn', unit: ['wolf'], label: 'vlčí jazdci', name: 'Vlčia ohrada', spr: () => OBSPR.stables || BSPR.wolfPen },
     armory:    { role: 'spawn', unit: 'brute',             name: 'Jama surovcov',       spr: () => OBSPR.armory || BSPR.brutePit },
     falconry:  { role: 'spawn', unit: 'bat',               name: 'Netopierí brloh',     spr: (o, t) => OBSPR.falconry || BSPR.batCave[Math.floor(t * 4) % 2] },
     chapel:    { role: 'spawn', unit: 'shaman',            name: 'Šamanský stan',       spr: (o, t) => OBSPR.chapel || BSPR.shamanHut[Math.floor(t * 3) % 2] },
-    workshop:  { role: 'spawn', unit: ['goblin'], label: 'gobliny', name: 'Goblinská chatrč', spr: () => OBSPR.workshop || BSPR.orcTent }, // opravárska chatrč z PixelLabu
+    workshop:  { role: 'support', name: 'Opravárska chatrč', spr: () => OBSPR.workshop || BSPR.orcTent }, // ako v hre opravuje (goblini vychádzajú z baraku)
     // veže a vrhač: tábor hordy ich má otočené k hráčovi (veža spredu, trebuchet strieľa nadol)
     tower:     { role: 'tower',   name: 'Orkská veža',     spr: o => (OBSPR.tower && OBSPR.tower[campLvl(o)]) || BSPR.orcTower[campLvl(o)], lvlArt: true },
     mage:      { role: 'tower',   name: 'Ohnivý totem',    spr: o => OBSPR.mage[campLvl(o)], lvlArt: true },
@@ -36,7 +36,6 @@ const CAMP_PIECES = {
     mine:      { role: 'support', name: 'Zlatá baňa',      spr: () => OBSPR.mine || BSPR.mine }, // orkská baňa z PixelLabu
     pit:       { role: 'trap',    name: 'Jama s ostňami',  spr: () => BSPR.pit },
     firepit:   { role: 'trap',    name: 'Ohnivá jama',     spr: () => BSPR.firepit },
-    beartrap:  { role: 'trap',    name: 'Medvedia pasca',  spr: () => BSPR.beartrap },
     // hradba, brána a pevnosť ako stavby hráča za orkov: s úrovňou menia vzhľad (OBSPR), hradby sa spájajú
     stake:     { role: 'wall',    name: 'Koly',            spr: () => BSPR.stakes, hp: 0.4, fixed: true }, // koly sa nevylepšujú (ako v hre)
     wall:      { role: 'wall',    name: 'Drevená hradba',  spr: o => OBSPR.wall[campLvl(o)][o.mask != null ? o.mask : 10], hp: 1.1, dy: 2, lvlArt: true },
@@ -45,27 +44,45 @@ const CAMP_PIECES = {
   },
   human: { // všetky stavby, ktoré má hráč za ľudí
     // liahne vypúšťajú druhy z vĺn (unit), ktoré za orkov vyzerajú ako ľudské jednotky (label)
-    barracks: { role: 'spawn', unit: ['goblin', 'brute'], label: 'rytieri a paladini', name: 'Kasárne', spr: () => BSPR.barracks },
+    barracks: { role: 'spawn', unit: ['goblin', 'orc', 'brute'], opts: { goblin: 'rytieri', orc: 'kopijníci', brute: 'paladini' }, name: 'Kasárne', spr: () => BSPR.barracks }, // ako v hre: rytieri alebo kopijníci (zbrojnicu ľudia nemajú)
     range:    { role: 'spawn', unit: 'garcher', label: 'lukostrelci', name: 'Strelnica', spr: () => BSPR.range },
-    stables:  { role: 'spawn', unit: ['wolf', 'bear'], label: 'jazda', name: 'Stajne', spr: () => BSPR.stables },
-    armory:   { role: 'spawn', unit: 'orc', label: 'kopijníci', name: 'Zbrojnica', spr: () => BSPR.armory },
+    stables:  { role: 'spawn', unit: ['wolf', 'bear'], opts: { wolf: 'ľahká jazda', bear: 'ťažká jazda' }, name: 'Stajne', spr: () => BSPR.stables },
     falconry: { role: 'spawn', unit: 'bat', label: 'sokoly', name: 'Sokoliareň', spr: () => BSPR.falconry },
     tower:    { role: 'tower',   name: 'Strážna veža',    spr: o => BSPR.tower[campLvl(o)], lvlArt: true },
     mage:     { role: 'tower',   name: 'Ohnivá veža',       spr: o => BSPR.mage[campLvl(o)], lvlArt: true },
-    icetower: { role: 'tower',   name: 'Ľadová veža',     spr: o => BSPR.mageIce[campLvl(o)], lvlArt: true }, // ohnivá veža s ľadovým plameňom (ako u hráča)
     ballista: { role: 'bombard', name: 'Balista',         spr: o => BSPR.ballista[campLvl(o)], lvlArt: true },
     chapel:   { role: 'support', name: 'Kaplnka',         spr: () => BSPR.chapel }, // kaplnka hordu nelieči (len budova dediny)
     workshop: { role: 'support', name: 'Dielňa remeselníka', spr: () => BSPR.workshop }, // remeselníci s prachom zrušení – dielňa nikoho nevysiela
     mine:     { role: 'support', name: 'Zlatá baňa',      spr: () => BSPR.mine },
     pit:      { role: 'trap',    name: 'Jama s ostňami',  spr: () => BSPR.pit },
     firepit:  { role: 'trap',    name: 'Ohnivá jama',     spr: () => BSPR.firepit },
-    beartrap: { role: 'trap',    name: 'Medvedia pasca',  spr: () => BSPR.beartrap },
     wall:     { role: 'wall',    name: 'Hradby',          spr: o => BSPR.wall[campLvl(o)][o.mask != null ? o.mask : 10], hp: 1.1, dy: 2, lvlArt: true },
     gatehouse:{ role: 'wall',    name: 'Brána',           spr: o => gateSprite(o.mask != null ? o.mask : 10, campLvl(o)), hp: 1.5, dy: 2, lvlArt: true },
     hall:     { role: 'keep',    name: 'Radnica',         spr: o => BSPR.hall[campLvl(o)], size: [3, 3], lvlArt: true },
   },
+  undead: { // stavby nemŕtvych (Popolavý ostrov): budovy hráča za nemŕtvych z PixelLabu (USPR); liahne vypúšťajú druhy hordy z vĺn
+    barracks: { role: 'spawn', unit: ['orc', 'brute'], opts: { orc: 'orkovia', brute: 'surovci' }, name: 'Čierne mauzóleum', spr: () => USPR.barracks || BSPR.barracks },
+    range:    { role: 'spawn', unit: 'garcher', label: 'lukostrelci', name: 'Kostená strelnica', spr: () => USPR.range || BSPR.range },
+    stables:  { role: 'spawn', unit: 'wolf', label: 'vlčí jazdci', name: 'Kostené stajne', spr: () => USPR.stables || BSPR.stables },
+    falconry: { role: 'spawn', unit: 'bat', label: 'netopiere', name: 'Kolumbárium', spr: () => USPR.falconry || BSPR.falconry },
+    chapel:   { role: 'spawn', unit: 'shaman', label: 'šamani', name: 'Krypta nekromanta', spr: () => USPR.chapel || BSPR.chapel },
+    workshop: { role: 'support', name: 'Hrobárska dielňa', spr: () => USPR.workshop || BSPR.workshop }, // ako v hre opravuje
+    tower:    { role: 'tower',   name: 'Strážna veža',    spr: o => (USPR.tower || BSPR.tower)[campLvl(o)], lvlArt: true },
+    mage:     { role: 'tower',   name: 'Duchová veža',    spr: o => (USPR.pitch || BSPR.mage)[campLvl(o)], lvlArt: true },
+    icetower: { role: 'tower',   name: 'Zvonica smrti',   spr: o => (USPR.mage || BSPR.mageIce)[Math.max(2, campLvl(o))], lvlArt: true }, // zvonica má kresbu od úrovne 3 (ako u hráča)
+    ballista: { role: 'bombard', name: 'Kostnica',        spr: () => (USPR.ballista || BSPR.ballista)[0], fixed: true }, // jedna podoba, nevylepšuje sa (ako v hre)
+    mine:     { role: 'support', name: 'Opustená štôlňa', spr: () => USPR.mine || BSPR.mine },
+    pit:      { role: 'trap',    name: 'Jama s ostňami',  spr: () => BSPR.pit },
+    firepit:  { role: 'trap',    name: 'Ohnivá jama',     spr: () => BSPR.firepit },
+    wall:     { role: 'wall',    name: 'Hradby',          spr: o => USPR.wall[campLvl(o)][o.mask != null ? o.mask : 10], hp: 1.1, dy: 2, lvlArt: true },
+    gatehouse:{ role: 'wall',    name: 'Brána',           spr: o => gateSprite(o.mask != null ? o.mask : 10, campLvl(o), 'undead'), hp: 1.5, dy: 2, lvlArt: true },
+    hall:     { role: 'keep',    name: 'Citadela nemŕtvych', spr: o => (USPR.hall || BSPR.hall)[campLvl(o)], size: [3, 3], lvlArt: true },
+  },
 };
 const campSize = pc => pc.size || [1, 1];
+// druhy jednotiek, ktoré liaheň vypúšťa: q.u = zvolený v editore (opts), inak všetky druhy budovy
+const campUnits = (pc, q) => q && q.u && pc.opts && pc.opts[q.u] ? [q.u] : [].concat(pc.unit || []);
+const campUnitLabel = (pc, q) => pc.opts ? campUnits(pc, q).map(u => pc.opts[u]).join(', ') : pc.label;
 // rasa územia misie (hra ju nastaví; editor hradov nie): na území inej rasy je srdcom tábora jej hrad
 // (Piesočný ostrov púštny palác, Popolavý ostrov citadela nemŕtvych)
 let campLand = () => null;
@@ -114,11 +131,12 @@ function campWallSlices(ctx, o, bld, left, bottom, wallPc) {
 }
 // brána = úsek hradby so strážnicou nad ním (ako v hre), pre každé napojenie raz zložená
 const GATE_SPR = {};
-function gateSprite(m, l, orc) {
+function gateSprite(m, l, orc) { // orc: true = orkovia, 'undead' = nemŕtvi, inak ľudia
   l = l || 0;
-  const key = m + ',' + l + (orc ? 'o' : '');
-  const ga = orc ? OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(l)] : BSPR.gateArt && BSPR.gateArt[l]; // brána z PixelLabu (ľudia G1–G5, orkovia OG1–OG3) – ako u hráča
-  const WS = (orc ? OBSPR : BSPR).wall; // úsek hradby pod bránou v rase tábora
+  const und = orc === 'undead' && typeof USPR !== 'undefined' && USPR.gateArt;
+  const key = m + ',' + l + (und ? 'u' : orc ? 'o' : '');
+  const ga = und ? USPR.gateArt[l] : orc ? OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(l)] : BSPR.gateArt && BSPR.gateArt[l]; // brána z PixelLabu (ľudia G1–G5, orkovia OG1–OG3, nemŕtvi UG1–UG5) – ako u hráča
+  const WS = (und ? USPR : orc ? OBSPR : BSPR).wall; // úsek hradby pod bránou v rase tábora
   if (ga && !(m & 5) && ga.w <= 16) return ga; // vodorovná hradba: celá brána namiesto úseku
   if (ga && !(m & 5) && !GATE_SPR[key]) { // vysoká brána (širšia ako políčko): za ňou úsek hradby, aby medzi hradbou a bránou nesvietila tráva
     const ws = WS[l][m], k = ga.c.width / ga.w, H = Math.ceil(Math.max(ws.h, ga.h));
@@ -141,9 +159,9 @@ function gateSprite(m, l, orc) {
     GATE_SPR[key] = s;
   }
   if (!GATE_SPR[key]) {
-    const S = orc ? OBSPR : BSPR; // brána ľudí alebo orkov
+    const S = orc && !und ? OBSPR : BSPR; // brána ľudí alebo orkov (nemŕtvi majú vždy bránu z PixelLabu)
     const c = document.createElement('canvas'); c.width = 16; c.height = 33;
-    const ws = S.wall[l][m], x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ws.c, 0, 33 - ws.h, ws.w, ws.h); x.drawImage(S.gatehouse[l].c, 0, 0); // hradba spodkom dole (jemná palisáda je vyššia)
+    const ws = (und ? USPR : S).wall[l][m], x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ws.c, 0, 33 - ws.h, ws.w, ws.h); x.drawImage(S.gatehouse[l].c, 0, 0); // hradba spodkom dole (jemná palisáda je vyššia)
     GATE_SPR[key] = spriteFromCanvas(c);
   }
   return GATE_SPR[key];

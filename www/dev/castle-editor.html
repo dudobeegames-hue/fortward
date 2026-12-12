@@ -44,6 +44,7 @@
   .lvl { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
   .lvl > span:first-child { color: var(--dim); min-width: 60px; }
   .lvl button.up { background: #2f5a8a; }
+  .lvl select { font: inherit; font-size: 12px; background: var(--panel2); color: inherit; border: 2px solid var(--ink); border-radius: 6px; padding: 3px 6px; }
   .lvl button:disabled { opacity: .4; cursor: default; filter: none; }
   .pips { display: inline-flex; gap: 3px; }
   .pips i { width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 2px; background: #22180f; }
@@ -58,7 +59,7 @@
 <header>
   <h1>Editor hradov</h1>
   <div class="grp"><span>Misia</span><span id="missions"></span></div>
-  <div class="grp"><span>Protivník</span><button data-race="orc">Orkovia</button><button data-race="human">Ľudia</button></div>
+  <div class="grp"><span>Protivník</span><button data-race="orc">Orkovia</button><button data-race="human">Ľudia</button><button data-race="undead">Nemŕtvi</button></div>
   <div class="grp">
     <button id="copyBtn" title="Skopíruje hrad z inej misie do tejto">Kopírovať z misie…</button>
     <button id="clearBtn" class="del">Vymazať hrad</button>
@@ -87,27 +88,20 @@
       na iné políčko. <kbd>Delete</kbd> / pravé tlačidlo zmaže, šípky posúvajú o políčko, <kbd>+</kbd> / <kbd>-</kbd> mení úroveň vybranej stavby, <kbd>Esc</kbd> zruší výber.</p>
       <p><b>Úrovne</b> fungujú ako v hre: každá ďalšia úroveň dá stavbe +35 % zdravia, vežiam a katapultom +40 % sily striel.
       Ľudské veže, hradby, brány a radnica menia aj vzhľad; pri ostatných je úroveň napísaná číslom. Červené políčka úrovne = silnejšia, než akú má hráč v tej misii.</p>
-      <p>Stavby v dosahu veží hráča budú pod paľbou hneď od začiatku. Orkovia sú protivník v súčasnej hre;
-      ľudské hrady sa použijú, keď bude hra za orkov.</p>
+      <p>Stavby v dosahu veží hráča budú pod paľbou hneď od začiatku. <b>Hrady 6–9</b> sú tábory (cudzí ostrov ich má aj v misiách 1–5 dookola),
+      <b>hrad 10</b> je posledná misia krajiny. Hrady rasy sa použijú v jej krajine: ľudia na Ostrove ľudí, orkovia v Oblasti orkov,
+      nemŕtvi na Popolavom ostrove (kým nemajú žiadny hrad, stojí tam orkský tábor); ostatné krajiny si zatiaľ požičiavajú orkské hrady.</p>
     </div>
   </aside>
 </main>
-<script src="../js/sprites.js"></script>
-<script src="../js/scene.js"></script>
-<script src="../js/tower-art.js"></script>
-<script src="../js/fire-tower-art.js"></script>
-<script src="../js/castle-art.js"></script>
-<script src="../js/pitch-tower-art.js"></script>
-<script src="../js/wall-art.js"></script>
-<script src="../js/barracks-art.js"></script>
-<script src="../js/stables-art.js"></script>
-<script src="../js/range-art.js"></script>
-<script src="../js/falconry-art.js"></script>
-<script src="../js/armory-art.js"></script>
-<script src="../js/buildings.js"></script>
-<script src="../js/map.js"></script>
-<script src="../js/camp.js"></script>
-<script src="../js/castles.js"></script>
-<script src="castle-editor.js"></script>
+<script>
+// skripty ako v hre: zoznam sa číta z index.html (nové kresby sa tak do editora dostanú samé), bez zvuku a samotnej hry
+(async () => {
+  const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
+  const list = html.match(/const list = \[([^\]]*)\]/)[1].match(/'([^']+)'/g).map(q => q.slice(1, -1));
+  const need = list.slice(0, list.indexOf('world') + 1).filter(n => n !== 'audio').map(n => '../js/' + n + '.js?' + Date.now()).concat('castle-editor.js?' + Date.now());
+  for (const src of need) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => bad(new Error(src)); document.body.appendChild(sc); });
+})().catch(e => { document.getElementById('status').textContent = 'Editor sa nenačítal: ' + e.message; });
+</script>
 </body>
 </html>

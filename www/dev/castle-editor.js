@@ -18,11 +18,22 @@
   initSprites(); initBuildingSprites();
   const cv = document.getElementById('field'), g = cv.getContext('2d');
   cv.width = W * SCALE; cv.height = H * SCALE; g.imageSmoothingEnabled = false;
-  const buf = document.createElement('canvas'); buf.width = W; buf.height = H; const b = buf.getContext('2d');
+  const buf = document.createElement('canvas'); buf.width = W * SCALE; buf.height = H * SCALE; const b = buf.getContext('2d'); // v plnom rozlíšení: jemné kresby (po pol bode) ostanú ostré
+  b.imageSmoothingEnabled = false; b.setTransform(SCALE, 0, 0, SCALE, 0, 0);
 
   // pracovná kópia hradov; uloží sa celá naraz
   let data = JSON.parse(JSON.stringify(typeof CASTLES !== 'undefined' ? CASTLES : { orc: {}, human: {} }));
-  for (const r of Object.keys(CAMP_PIECES)) data[r] = data[r] || {};
+  // budovy, ktoré rasa v hre nestavia, sa prevedú ako v js/castles.js (aj v starej zálohe z prehliadača)
+  const MIGRATE = { human: { armory: ['barracks', 'orc'], beartrap: ['pit'], icetower: ['mage'] }, orc: { workshop: ['barracks', 'goblin'], beartrap: ['pit'] }, undead: { beartrap: ['pit'] } };
+  function migrate(d) {
+    for (const r of Object.keys(CAMP_PIECES)) d[r] = d[r] || {};
+    for (const [r, map] of Object.entries(MIGRATE)) for (const L of Object.values(d[r] || {})) for (const q of L) {
+      const to = map[q.k]; if (!to || CAMP_PIECES[r][q.k]) continue; // len stavby, ktoré rasa už nemá (Opravárska chatrč orkov ostane)
+      q.k = to[0]; if (to[1]) q.u = to[1];
+    }
+    return d;
+  }
+  migrate(data);
   // záloha neuložených zmien v prehliadači (keby nebežal dev server alebo sa okno zavrelo)
   const DRAFT = 'fortward-castle-draft';
   const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify(data)); } catch (e) { /* bez zálohy */ } };
@@ -33,7 +44,7 @@
   const lay = () => (data[race][mission] = data[race][mission] || []);
   const $ = id => document.getElementById(id);
   const pcOf = q => CAMP_PIECES[race][q.k];
-  const sizeOf = k => campSize(CAMP_PIECES[race][k]);
+  const sizeOf = k => CAMP_PIECES[race][k] ? campSize(CAMP_PIECES[race][k]) : [1, 1]; // neznáma stavba (zo starej zálohy) zaberá políčko, editor na nej nespadne
   const setDirty = v => { dirty = v; $('saveBtn').classList.toggle('dirty', v); status(v ? 'Neuložené zmeny' : ''); if (v) rebuildSoon(); };
   const status = t => { $('status').textContent = t; };
   const inReach = q => tileY(q.r + sizeOf(q.k)[1]) > TOWER_REACH;
@@ -48,10 +59,12 @@
     setDirty(true); renderAll();
   }
 
-  // uzol mapy ako v hre (nodeOf): proti ľuďom hrá hráč za orkov opačnú kampaň, misia m leží na uzle 10 − m
-  const mDefs = () => race === 'human' ? ORC_MISSIONS : MISSIONS; // názvy misií podľa kampane, ktorú hráč hrá
-  const nodeAt = m => race === 'human' ? MISSIONS.length - m : m - 1;
-  function buildField() { scene = buildScene(W, H, G, 7 + (nodeAt(mission) + 1) * 13, nodeAt(mission), campClearRects(lay(), G), race === 'human' ? 'planks' : null); }
+  // hrad k (6–10) a krajina rasy: názvy podľa misií Ostrova ľudí, krajina (zem, cesty, ozdoby) podľa územia rasy ako v hre
+  const RACE_NAME = { orc: 'orkovia', human: 'ľudia', undead: 'nemŕtvi' };
+  const landOf = () => (typeof LANDS_BASE !== 'undefined' ? LANDS_BASE : []).find(l => l.race === race);
+  const mName = m => (MISSIONS[m - 1] && MISSIONS[m - 1].name) || 'hrad ' + m;
+  const nodeAt = m => m - 1;
+  function buildField() { const l = landOf(); scene = buildScene(W, H, G, 7 + (nodeAt(mission) + 1) * 13, nodeAt(mission), campClearRects(lay(), G), 'none', l && l.terrain, true); }
   let sceneTimer = 0; // po zmene hradu sa krajina prekreslí (pod stavbami nebudú stromy ani skaly)
   const rebuildSoon = () => { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { buildField(); draw(); if (dirty) saveDraft(); }, 200); };
 
@@ -77,7 +90,7 @@
     b.globalAlpha = alpha || 1;
     b.fillStyle = 'rgba(0,0,0,0.25)'; b.beginPath(); b.ellipse(tileX(q.c) + w * T / 2, tileY(q.r + h) - 1, Math.min(sp.w, w * T) * 0.4, 2, 0, 0, 6.29); b.fill();
     if (CAMP_WALLS[q.k]) campWallSlices(b, o, campWallBld(lay(), q), tileX(q.c), tileY(q.r + h), CAMP_PIECES[race].wall); // napojenie na susednú vežu
-    b.drawImage(sp.c, x, y);
+    b.drawImage(sp.c, x, y, sp.w, sp.h);
     if ((q.l || 1) > 1 && !pc.lvlArt) pxText(b, String(q.l), Math.round(tileX(q.c) + w * T) - 5, tileY(q.r + h) - 7, '#f8d048'); // úroveň stavby bez vlastného vzhľadu
     b.globalAlpha = 1;
   }
@@ -86,13 +99,13 @@
   }
   function draw() {
     b.clearRect(0, 0, W, H);
-    b.drawImage(scene.bg, 0, 0);
+    b.drawImage(scene.bg, 0, 0, W, H);
     b.fillStyle = 'rgba(232,72,56,0.22)'; b.fillRect(G.gx0, G.zoneTopMax, G.cols * T, G.hallBot - G.zoneTopMax); // zóna hráča
     b.fillStyle = 'rgba(255,255,255,0.10)';
     for (let c = 0; c <= G.cols; c++) b.fillRect(tileX(c), G.gy0, 1, G.rows * T);
     for (let r = 0; r <= G.rows; r++) b.fillRect(G.gx0, tileY(r), G.cols * T, 1);
     const hall = race === 'human' ? OBSPR.hall[0] : BSPR.hall[0]; // proti ľudským hradom hrá hráč za orkov
-    b.drawImage(hall.c, Math.round(G.hallCx - hall.w / 2), G.hallBot - hall.h);
+    b.drawImage(hall.c, Math.round(G.hallCx - hall.w / 2), G.hallBot - hall.h, hall.w, hall.h);
     b.fillStyle = '#f8d048'; for (let x = G.gx0; x < G.gx0 + G.cols * T; x += 4) b.fillRect(x, TOWER_REACH, 2, 1); // dostrel veží
     const items = lay().slice().sort((p, o) => (p.r + sizeOf(p.k)[1]) - (o.r + sizeOf(o.k)[1]) || o.c - p.c);
     for (const q of items) {
@@ -111,15 +124,16 @@
       frame(ghost.c, ghost.r, w, h, ok ? '#9cd45a' : '#e84838');
     }
     g.clearRect(0, 0, cv.width, cv.height);
-    g.drawImage(buf, 0, 0, W * SCALE, H * SCALE);
+    g.drawImage(buf, 0, 0);
   }
 
   // ---- paleta, zoznam, info ----
   const ROLE_NAME = { bombard: 'ostreľovač', tower: 'veža', totem: 'liečiteľ', drum: 'posilňovač', spawn: 'liaheň', wall: 'opevnenie', keep: 'srdce tábora', trap: 'pasca', support: 'podpora' };
   const UNIT_NAME = { goblin: 'goblini', orc: 'orkovia', brute: 'surovci', garcher: 'goblin-lukostrelci', bat: 'netopiere', shaman: 'šamani', bear: 'medvedí jazdci',
     sapper: 'podkopníci', wolf: 'vlčí jazdci', knight: 'rytieri', archer: 'lukostrelci', rider: 'jazdci', spear: 'kopijníci', falcon: 'sokoly' };
-  const subOf = pc => pc.role === 'spawn' ? '→ ' + (pc.label || UNIT_NAME[pc.unit] || pc.unit) : ROLE_NAME[pc.role];
-  function thumb(sp) { const c = document.createElement('canvas'); c.width = sp.w; c.height = sp.h; c.getContext('2d').drawImage(sp.c, 0, 0); return c; }
+  const unitTxt = (pc, q) => campUnitLabel(pc, q) || UNIT_NAME[pc.unit] || pc.unit; // q = stavba na bojisku (zvolená jednotka), bez q všetky druhy
+  const subOf = pc => pc.role === 'spawn' ? '→ ' + (pc.opts ? Object.values(pc.opts).join(' / ') : unitTxt(pc)) : ROLE_NAME[pc.role];
+  function thumb(sp) { const c = document.createElement('canvas'); c.width = sp.c.width; c.height = sp.c.height; c.getContext('2d').drawImage(sp.c, 0, 0); return c; } // jemná kresba v plnom rozlíšení
   function renderPalette() {
     const pal = $('palette'); pal.innerHTML = '';
     for (const [k, pc] of Object.entries(CAMP_PIECES[race])) {
@@ -138,9 +152,11 @@
     const r = CAMP_ROLES[pc.role], [w, h] = campSize(pc);
     const L = sel ? lvlOf(sel) : 1, same = sel ? lay().filter(q => q.k === sel.k) : [], pl = playerLvlAt(mission);
     const power = pc.role === 'tower' || pc.role === 'bombard' ? ' · sila striel ×' + campPowMul(L).toFixed(1) : pc.role === 'totem' ? ' · liečenie ×' + (1 + 0.25 * (L - 1)).toFixed(2) : '';
-    $('info').innerHTML = '<b>' + pc.name + (sel ? ' · úr. ' + L : '') + '</b> – ' + ROLE_NAME[pc.role] + (pc.role === 'spawn' ? ' (' + (pc.label || UNIT_NAME[pc.unit] || pc.unit) + ')' : '') + '<br>' + r.what +
+    $('info').innerHTML = '<b>' + pc.name + (sel ? ' · úr. ' + L : '') + '</b> – ' + ROLE_NAME[pc.role] + (pc.role === 'spawn' ? ' (' + unitTxt(pc, sel) + ')' : '') + '<br>' + r.what +
       '<br>zdravie ' + Math.round(r.hp * (pc.hp || 1) * campHpMul(L)) + ' (+20 % za každú ďalšiu misiu)' + power + ' · zlato za zničenie ' + r.gold + ' · veľkosť ' + w + '×' + h + ' políčok' +
       (sel ? '<br>políčko stĺpec ' + sel.c + ', riadok ' + sel.r + (inReach(sel) ? ' · <span style="color:#e84838">v dosahu veží hráča</span>' : '') +
+        (pc.opts ? '<div class="lvl"><span>Jednotka</span><select id="unitSel"><option value="">všetky (' + Object.values(pc.opts).join(', ') + ')</option>' +
+          Object.entries(pc.opts).map(([u, n]) => '<option value="' + u + '"' + (sel.u === u ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' : '') +
         (pc.fixed ? '<div class="help">nevylepšuje sa (ako v hre)</div>' : '<div class="lvl"><span>Úroveň</span><button id="lvlDown"' + (L <= 1 ? ' disabled' : '') + '>▼</button>' +
         '<span class="pips">' + [1, 2, 3, 4, 5].map(i => '<i class="' + (i <= L ? 'on' : '') + (i > pl ? ' over' : '') + '"></i>').join('') + '</span>' +
         '<button id="lvlUp" class="up"' + (L >= CAMP_MAX_LVL ? ' disabled' : '') + '>Vylepšiť ▲</button></div>' +
@@ -150,32 +166,33 @@
         '<button class="del" id="delSel">Zmazať</button>' : '<br><i>Klikni na políčko bojiska a postav ju.</i>');
     if (sel) {
       $('delSel').onclick = () => removeSel();
+      if ($('unitSel')) $('unitSel').onchange = ev => { const u = ev.target.value; if (u) sel.u = u; else delete sel.u; setDirty(true); renderAll(); }; // liaheň: ktorá jednotka z nej chodí
       if ($('lvlUp')) { $('lvlUp').onclick = () => changeLvl(1); $('lvlDown').onclick = () => changeLvl(-1); }
       if ($('lvlAll')) $('lvlAll').onclick = () => { let ch = false; for (const q of same) ch = setLvl(q, L) || ch; if (ch) setDirty(true); renderAll(); };
     }
   }
   function renderList() {
-    $('mLabel').textContent = mission + ' – ' + mDefs()[mission - 1].name + ' (' + (race === 'orc' ? 'orkovia' : 'ľudia') + ')';
+    $('mLabel').textContent = mission + ' – ' + mName(mission) + ' (' + RACE_NAME[race] + ')';
     const list = $('list'); list.innerHTML = '';
     const L = lay();
     if (!L.length) list.innerHTML = '<span class="help">Hrad je prázdny – v misii nebude tábor.</span>';
     L.forEach(q => {
       const pc = pcOf(q), row = document.createElement('div');
       row.className = 'row' + (q === sel ? ' sel' : '');
-      row.innerHTML = '<span>' + (pc ? pc.name : '? ' + q.k) + (lvlOf(q) > 1 ? ' <b class="lv">úr. ' + lvlOf(q) + '</b>' : '') + '</span><span class="help">stĺpec ' + q.c + ', riadok ' + q.r + '</span>' + (pc && inReach(q) ? '<span class="warn">v dosahu veží</span>' : '');
+      row.innerHTML = '<span>' + (pc ? pc.name : '? ' + q.k) + (lvlOf(q) > 1 ? ' <b class="lv">úr. ' + lvlOf(q) + '</b>' : '') + '</span><span class="help">' + (pc && pc.opts && q.u ? unitTxt(pc, q) + ' · ' : '') + 'stĺpec ' + q.c + ', riadok ' + q.r + '</span>' + (pc && inReach(q) ? '<span class="warn">v dosahu veží</span>' : '');
       row.onclick = () => { sel = q; tool = null; renderAll(); };
       list.appendChild(row);
     });
     const hp = L.reduce((s, q) => s + hpOf(q), 0);
     const roles = {}; for (const q of L) { const pc = pcOf(q); if (pc) roles[pc.role] = (roles[pc.role] || 0) + 1; }
-    const units = [...new Set(L.map(pcOf).filter(pc => pc && pc.role === 'spawn').map(pc => pc.label || UNIT_NAME[pc.unit] || pc.unit))];
+    const units = [...new Set(L.filter(q => pcOf(q) && pcOf(q).role === 'spawn').flatMap(q => { const pc = pcOf(q); return pc.opts ? campUnits(pc, q).map(u => pc.opts[u]) : [unitTxt(pc)]; }))];
     $('sum').innerHTML = L.length ? L.length + ' stavieb · spolu ' + Math.round(hp) + ' zdravia (misia 6) · ' + Object.entries(roles).map(([r, n]) => ROLE_NAME[r] + ' ' + n).join(', ') +
       (units.length ? '<br>z tábora vychádzajú: ' + units.join(', ') + ' – ostatné druhy prichádzajú zhora' : '<br>tábor nemá liahne – všetky jednotky prichádzajú zhora') : '';
   }
   function renderMissions() {
     const box = $('missions'); box.innerHTML = '';
-    for (let m = HOME_PROVINCES + 1; m <= MISSIONS.length; m++) {
-      const bt = document.createElement('button'); bt.textContent = m; bt.title = mDefs()[m - 1].name;
+    for (let m = HOME_PROVINCES + 1; m <= HOME_PROVINCES + 5; m++) {
+      const bt = document.createElement('button'); bt.textContent = m; bt.title = mName(m) + (data[race][m] && data[race][m].length ? '' : ' (prázdny)');
       bt.className = m === mission ? 'on' : '';
       bt.onclick = () => { mission = m; sel = null; buildField(); renderAll(); };
       box.appendChild(bt);
@@ -229,9 +246,9 @@
   for (const bt of document.querySelectorAll('[data-race]')) bt.onclick = () => { race = bt.dataset.race; tool = null; sel = null; buildField(); renderAll(); };
   $('clearBtn').onclick = () => { if (!lay().length || !confirm('Vymazať celý hrad misie ' + mission + '?')) return; data[race][mission] = []; sel = null; setDirty(true); renderAll(); };
   $('copyBtn').onclick = () => {
-    const m = parseInt(prompt('Z ktorej misie skopírovať hrad (' + (HOME_PROVINCES + 1) + '–' + MISSIONS.length + ')?'), 10);
-    if (!(data[race][m] && data[race][m].length) || m === mission) { status('Misia ' + (m || '?') + ' nemá hrad'); return; }
-    data[race][mission] = data[race][m].map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll();
+    const a = prompt('Z ktorého hradu skopírovať (' + (HOME_PROVINCES + 1) + '–' + (HOME_PROVINCES + 5) + '; inej rasy napr. orc 7, human 10)?') || '', mm = a.match(/^\s*(orc|human|undead)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
+    if (!(data[fr] && data[fr][m] && data[fr][m].length) || (m === mission && fr === race)) { status('Hrad ' + (a || '?') + ' je prázdny'); return; }
+    data[race][mission] = data[fr][m].filter(q => CAMP_PIECES[race][q.k]).map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll(); // stavby, ktoré rasa nemá, sa vynechajú
   };
   $('saveBtn').onclick = async () => {
     try {
@@ -244,8 +261,7 @@
     if (dirty && !confirm('Zahodiť neuložené zmeny?')) return;
     try {
       const txt = await (await fetch('../js/castles.js?' + Date.now(), { cache: 'no-store' })).text();
-      data = new Function(txt + '\nreturn CASTLES;')();
-      for (const r of Object.keys(CAMP_PIECES)) data[r] = data[r] || {};
+      data = migrate(new Function(txt + '\nreturn CASTLES;')());
       dropDraft(); sel = null; setDirty(false); status('Načítané uložené hrady'); buildField(); renderAll();
     } catch (e) { status('Načítanie zlyhalo: ' + e.message); }
   };
@@ -253,8 +269,7 @@
 
   // rozpracovaná záloha z minula, ktorá sa nedostala do js/castles.js
   if (draft && draft !== JSON.stringify(data) && confirm('Našli sa neuložené zmeny hradov z minula. Obnoviť ich?')) {
-    data = JSON.parse(draft);
-    for (const r of Object.keys(CAMP_PIECES)) data[r] = data[r] || {};
+    data = migrate(JSON.parse(draft)); // záloha zo starého editora: zbrojnica, ľadová veža a pasca ľudí na nové budovy
     dirty = true; $('saveBtn').classList.add('dirty'); status('Obnovené neuložené zmeny – ulož ich');
   } else if (draft) dropDraft();
   buildField(); renderAll();

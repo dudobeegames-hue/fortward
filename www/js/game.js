@@ -812,7 +812,7 @@
   // prvých 5 misií hry (vlastné územie rasy) je obrana bez tábora; domovský ostrov za cudziu rasu: tábory 6–9 dookola, hrad 10
   const castleLay = m => {
     if (m <= HOME_PROVINCES || typeof CASTLES === 'undefined') return null;
-    const l = landOfMission(m), k = m - l.first + 1, C = CASTLES[foeRace(m)];
+    const l = landOfMission(m), k = m - l.first + 1, C = CASTLES[campRace(m)];
     return (C && C[missionDef(m).castle || (k > HOME_PROVINCES ? k : 6 + (k - 1) % 4)]) || null;
   };
   const hasCamp = m => !!castleLay(m);
@@ -1250,6 +1250,8 @@
   // ---- tábor hordy (od misie 6): stavby protivníka hore na bojisku, mimo dostrelu veží (CAMP_ROLES a CAMP_PIECES sú v js/camp.js) ----
   // rasa protivníka v misii m: ľudia či orkovia podľa územia (na vlastnom ostrove nakazená vlastná rasa); ostatné územia zatiaľ opačná rasa hráča
   campLand = () => st.mission ? landOfMission(st.mission).race : null; // rasa územia pre stavby tábora (camp.js)
+  // rasa tábora: na území nemŕtvych ich vlastné stavby (hrady z editora, CASTLES.undead), kým ich editor nemá, orkský tábor
+  function campRace(m = st.mission) { return m && landOfMission(m).race === 'undead' && typeof CASTLES !== 'undefined' && CASTLES.undead && Object.keys(CASTLES.undead).length ? 'undead' : foeRace(m); }
   function foeRace(m = st.mission) { const r = m ? landOfMission(m).race : null; return r === 'human' || r === 'orc' ? r : isOrc() ? 'human' : 'orc'; }
   const CAMP_DRUM = 1.2, CAMP_TOTEM = 0.015; // bubon: horda o 20 % rýchlejšia; totem: lieči 1,5 % zdravia za sekundu
   const campLive = () => st.camp ? st.camp.parts.filter(o => o.hp > 0 && o.role !== 'trap') : []; // pasce nie sú cieľ
@@ -1257,7 +1259,7 @@
   const campPow = () => (1 + 0.2 * (diffM(st.mission) - HOME_PROVINCES - 1)) * Math.sqrt(TIERS[st.tier || 0].hp);
   // jednotka vlny vyjde z liahne svojho druhu v tábore; keď tábor také liahne mal a všetky padli, ten druh už nepríde
   function spawnFromCamp(item) {
-    const all = st.camp ? st.camp.parts.filter(o => o.role === 'spawn' && [].concat(o.skin.unit).includes(item.type)) : []; // liaheň môže vypúšťať aj viac druhov
+    const all = st.camp ? st.camp.parts.filter(o => o.role === 'spawn' && (o.units || [].concat(o.skin.unit)).includes(item.type)) : []; // liaheň môže vypúšťať aj viac druhov
     if (!all.length) { spawnEnemy(item); return; }
     const live = all.filter(o => o.hp > 0);
     if (!live.length) return;
@@ -1269,14 +1271,14 @@
   // tábor misie z hradov editora (js/castles.js): stavby stoja v mriežke bojiska ako budovy hráča
   function makeCamp() {
     if (st.endless) return null; // nekonečná obrana je bez tábora
-    const race = foeRace(), lay = castleLay(st.mission);
+    const race = campRace(), lay = castleLay(st.mission);
     if (!lay || !lay.length) return null;
     const pieces = CAMP_PIECES[race], mm = (1 + 0.2 * (diffM(st.mission) - HOME_PROVINCES - 1)) * TIERS[st.tier || 0].hp;
     return {
       rocks: [],
       parts: lay.filter(q => pieces[q.k]).map((q, i) => {
         const pc = pieces[q.k], lvl = pc.fixed ? 1 : q.l || 1, hp = CAMP_ROLES[pc.role].hp * (pc.hp || 1) * mm * campHpMul(lvl), [w, h] = campSize(pc);
-        return { kind: q.k, role: pc.role, skin: pc, lvl, c: q.c, r: q.r, x: tileX(q.c) + w * T / 2, y: tileY(q.r + h), hp, max: hp, cd: 3 + i * 1.5, flash: 0, fired: 0,
+        return { kind: q.k, role: pc.role, skin: pc, units: pc.role === 'spawn' ? campUnits(pc, q) : null, lvl, c: q.c, r: q.r, x: tileX(q.c) + w * T / 2, y: tileY(q.r + h), hp, max: hp, cd: 3 + i * 1.5, flash: 0, fired: 0,
           mask: CAMP_WALLS[q.k] ? campWallMask(lay, q) : null, bld: CAMP_WALLS[q.k] ? campWallBld(lay, q) : 0 }; // hradby a palisády sa spájajú ako v hre (aj s vežami)
       }),
     };
@@ -7821,15 +7823,15 @@
     if (st.camp) {
       for (const o of st.camp.parts) if (o.hp > 0 && o.role !== 'trap') objs.push({ y: o.y, f: () => {
         const sp = o.skin.spr(o, time); // tieň je vo vrstve tieňov (drawShadows)
-        campWallSlices(g, o, o.bld, o.x - T / 2, o.y, CAMP_PIECES[foeRace()].wall); // napojenie hradby na susednú vežu
+        campWallSlices(g, o, o.bld, o.x - T / 2, o.y, CAMP_PIECES[campRace()].wall); // napojenie hradby na susednú vežu
         { // tábor je v moci roja: farba rasy a vlajky fialové; vlajky vejú, ohne horia (ako stavby hráča)
-          const LH = o.role === 'keep' && campLandHall(), ir = LH ? LH.race : foeRace(); // hrad rasy územia: jej farba -> fialová
+          const LH = o.role === 'keep' && campLandHall(), ir = LH ? LH.race : campRace(); // hrad rasy územia: jej farba -> fialová
           const isp = infectBldSpr(sp, ir), cv = bldCanvas(isp, time, o.x * 0.07 + o.y * 0.03);
           g.drawImage(isp === sp ? infectCanvas(cv, ir) : cv, Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h);
         }
         if (o.burnT > 0) drawBurning(o, sp, time); else { // horiaca stavba (sud smoly z orkského vrhača)
           o.fireSpots = null;
-          const LH = o.role === 'keep' && campLandHall(), ir = LH ? LH.race : foeRace();
+          const LH = o.role === 'keep' && campLandHall(), ir = LH ? LH.race : campRace();
           drawDmgFire(o.hp / o.max, o.x, o.y + (o.skin.dy || 0), sp, time, o.x * 31 + o.y * 7, o.role === 'keep', ir === 'undead'); // poškodená nepriateľská stavba horí ako stavby hráča
         }
         if (o.lvl > 1 && !o.skin.lvlArt) pxText(g, String(o.lvl), Math.round(o.x + sp.w / 2) - 4, o.y - 7, '#f8d048'); // úroveň stavby bez vlastného vzhľadu
@@ -9066,7 +9068,7 @@
       if (o.spT > 0) continue;
       o.spT = 10 + Math.random() * 4;
       if (live >= 4 * GUARD_PER + spawns.length || st.enemies.filter(e => !e.dead && e.from === o).length >= GUARD_PER) continue;
-      const types = [].concat(o.skin.unit), e = spawnEnemy({ type: types[Math.floor(Math.random() * types.length)], hpMul: st.assaultHp });
+      const types = o.units || [].concat(o.skin.unit), e = spawnEnemy({ type: types[Math.floor(Math.random() * types.length)], hpMul: st.assaultHp });
       e.x = o.x + (Math.random() - 0.5) * 6; e.y = o.y - 2; e.from = o; // vyjde v liahni (pod ňou môže byť hradba)
       e.guard = { x: Math.max(G.gx0 + 6, Math.min(G.gx0 + G.cols * T - 6, o.x + (Math.random() - 0.5) * 20)), y: o.y + 8 + Math.random() * 14 };
       { const gt = tileAt(e.guard.x, e.guard.y), cb = campBlocks(); if (cb[gt.r * G.cols + gt.c]) e.guard = { x: o.x, y: o.y + 3 }; } // strážne miesto nie v hradbe
@@ -9328,7 +9330,7 @@
   // náhľad hradu na mape (okno poslednej misie): krajina misie a stavby hradu z editora, orezané pod hrad
   const castlePrev = {};
   function castlePreview(m) {
-    const race = foeRace(), lay = castleLay(m);
+    const race = campRace(m), lay = castleLay(m);
     if (!lay || !lay.length) return null;
     const key = race + ':' + m + ':' + W;
     if (castlePrev[key]) return castlePrev[key];
