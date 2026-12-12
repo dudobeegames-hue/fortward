@@ -8,7 +8,7 @@
 <link rel="preload" as="image" href="img/logo.jpg">
 <link rel="preload" as="image" href="img/splash.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@600;700&family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --drop: 0 4px 10px rgba(0,0,0,.45);
@@ -26,7 +26,7 @@
     --muted: #8d9fb7;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #161c25; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #161c25; overflow: hidden; font-synthesis: none; } /* pixelové Jersey 10 má len jednu hrúbku – bez umelého stučnenia (rozmazalo by pixely) */
   body {
     font-family: 'Rubik', 'Trebuchet MS', sans-serif;
     color: var(--text);
@@ -122,7 +122,7 @@
   #goldTxt { color: var(--gold); }
 
 
-  .pixel, #banner, #title h1, #over h2 { font-family: 'Pixelify Sans', 'Rubik', sans-serif; }
+  .pixel, #banner, #title h1, #over h2 { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; }
   #banner {
     position: absolute; left: 0; right: 0; top: 30%;
     text-align: center; font-size: 30px; font-weight: 700; color: var(--gold);
@@ -383,7 +383,7 @@
   .perksScreen .perkHead { position: sticky; top: calc(-16px - env(safe-area-inset-top)); z-index: 2; flex-shrink: 0;
     margin: calc(-16px - env(safe-area-inset-top)) -18px 0; padding: calc(10px + env(safe-area-inset-top)) 18px 8px; width: calc(100% + 36px);
     background: #1c2530; box-shadow: 0 6px 8px -4px rgba(0,0,0,.6); }
-  .perkHead b { font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 24px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .perkHead b { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   .perkNote { margin: 0; font-size: 13px; color: var(--muted); }
   #perkList { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
   /* bonus v Sieni: rámik s ikonou, názvom, popisom a 3 hviezdami (vyplnené = kúpené úrovne) */
@@ -465,7 +465,7 @@
   /* načítavací pásik dole na úvodnom obrázku: nad ním nápis s percentami, modrá výplň v tmavom ráme; po načítaní zmizne */
   #loadBar { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 7%); width: min(78%, 320px); transform: translateX(-50%);
     text-align: center; transition: opacity .4s ease; }
-  #loadBar b { display: block; margin-bottom: 6px; font: 600 16px 'Pixelify Sans', Rubik, sans-serif; color: #eef4ff; letter-spacing: .5px;
+  #loadBar b { display: block; margin-bottom: 6px; font: 600 20px 'Jersey 10', 'Pixelify Sans', Rubik, sans-serif; color: #eef4ff; letter-spacing: .5px;
     text-shadow: 0 2px 0 #0c1232, 0 0 6px rgba(0,0,0,.8); }
   #loadBar .track { height: 14px; box-sizing: border-box; border: 2px solid #0c1232; border-radius: 4px; background: rgba(8,12,34,.7);
     box-shadow: 0 0 0 1px rgba(136,180,255,.45), 0 2px 6px rgba(0,0,0,.5); overflow: hidden; }
@@ -492,7 +492,7 @@
     display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; border: 3px solid var(--ink);
     background: rgba(34,44,57,.94); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 8px 24px rgba(0,0,0,.6); }
   #setPanel[hidden] { display: none; }
-  #setPanel h2 { margin: 0 0 2px; text-align: center; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 26px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  #setPanel h2 { margin: 0 0 2px; text-align: center; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   /* tri ikonky vedľa seba: Hudba, Zvuky, Jazyk */
   .setIcons { display: flex; justify-content: space-between; gap: 8px; }
   .setIc { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; background: none; border: 0; color: #fff;
@@ -519,16 +519,23 @@
   /* menu (pozície, výber rasy): pozadím stmavený úvodný obrázok, názov hry z obrázka ostane hore vidieť */
   .screenOverlay.menuBg { justify-content: flex-start; gap: 10px; background: linear-gradient(rgba(8,6,12,.15), rgba(8,6,12,.15) 20%, rgba(22,28,37,.72) 34%, rgba(22,28,37,.9)), #07061a url(img/splash.jpg) center top / cover no-repeat; }
   .menuSpace { flex: 0 0 26%; }
-  .menuHead { margin: 0; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 26px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .menuHead { margin: 0; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   #slotList { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  /* zvitok ukáže asi 4,5 pozície, ostatné sa posúvajú prstom či kolieskom; okraje zoznamu sa jemne strácajú */
+  .paper #slotList { max-height: 326px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 6px 2px; margin: -6px 0; box-sizing: border-box;
+    -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); }
+  .paper #slotList .slot { flex-shrink: 0; }
   /* zvitok s pozíciami */
   .scroll { position: relative; width: calc(100% - 12px); display: flex; flex-direction: column; align-items: center; }
   /* modrý štítok so šípkou visí spod spodnej tyče vľavo; ťuk zvinie zvitok a vráti na úvod */
   .scrollTag { position: absolute; left: 22px; bottom: -42px; z-index: 0; padding: 0; border: 0; background: none; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); transform-origin: 50% 0; animation: tagSway 2.6s ease-in-out infinite; }
-  .scrollTag img { display: block; width: 33px; height: 48px; image-rendering: pixelated; }
+  .scrollTag img { display: block; width: 32px; height: 48px; image-rendering: pixelated; }
   .scrollTag:active { transform: translateY(2px); }
   @keyframes tagSway { 50% { transform: rotate(3deg); } }
   .rod { position: relative; z-index: 1; width: calc(100% + 24px); height: 27px; image-rendering: pixelated; background: no-repeat 0 0; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+  .rod.art { width: calc(100% + 48px); height: 38px; } /* zvitok z PixelLabu: zvinutý papier s hlavicami presahuje papier o 12 bodov */
+  .scroll:has(.rod.art) { width: calc(100% - 36px); }
+  .scroll:has(.rod.art) .paper { margin: -4px 0; background-color: transparent; }
   .paper { width: 100%; height: 0; overflow: hidden; margin: -9px 0; box-sizing: border-box; background: #86a8d5 no-repeat 0 0; image-rendering: pixelated; }
   .paperIn { padding: 34px 14px 34px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .paper .menuHead { color: #203a5c; text-shadow: 1px 1px 0 rgba(255,245,215,.7); }
@@ -542,7 +549,7 @@
   .slot { display: flex; align-items: center; gap: 12px; height: 62px; box-sizing: border-box; padding: 0 10px 0 12px; border-radius: 12px; border: 2px solid var(--ink); background: rgba(34,44,57,.92); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); cursor: pointer; }
   .slot:active:not(:has(.slotDel:active)) { transform: translateY(1px); } /* ťuk na kôš zatlačí len kôš */
   .slot.empty { background: rgba(30,37,46,.85); border-style: dashed; border-color: #47586d; }
-  .slotNum { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; font-weight: 700; background: var(--blue); color: #fff; border: 2px solid var(--ink); }
+  .slotNum { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 16px; letter-spacing: -0.5px; font-weight: 700; background: var(--blue); color: #fff; border: 2px solid var(--ink); }
   .slot.empty .slotNum { background: #34404e; color: #a5b4c7; }
   .slotInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; white-space: nowrap; }
   .slotInfo b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; }
@@ -550,6 +557,10 @@
   .slotInfo .st { color: var(--gold); }
   .slotInfo .kg { display: inline-flex; align-items: center; gap: 3px; color: #ccd8e7; }
   .slotInfo .kg img { height: 16px; }
+  .slot .slotInfo b.raceN { font-size: 19px; font-weight: 700; color: #192d47; } /* meno národa bežným písmom */
+  .slotCrest { flex: 0 0 38px; height: 50px; display: grid; place-items: center; }
+  .slotCrest img { height: 42px; image-rendering: auto; filter: drop-shadow(0 2px 0 rgba(0,0,0,.25)); }
+  .slotPct { flex: 0 0 auto; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; line-height: 1; font-weight: 700; color: #a8700c; text-shadow: 1px 1px 0 rgba(255,245,215,.6); }
   .slotGo { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; }
   .slotGo img { width: 27px; height: 27px; image-rendering: pixelated; }
   .slotDel { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; background: var(--panel2); border: 2px solid var(--ink); border-radius: 9px;
@@ -562,7 +573,7 @@
   .askCard { width: 100%; max-width: 300px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 16px 16px; border-radius: 14px; border: 3px solid var(--ink);
     background: rgba(34,44,57,.97); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.6); text-align: center; }
   .askCard img { width: 42px; height: 48px; image-rendering: pixelated; }
-  .askCard h2 { margin: 0; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 24px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .askCard h2 { margin: 0; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   .askCard p { margin: 0 0 4px; color: var(--muted); font-size: 15px; }
   .askCard .row { display: flex; gap: 10px; width: 100%; }
   .askCard .row button { flex: 1; justify-content: center; font-size: 17px; }
@@ -580,7 +591,7 @@
   /* výber národa: erb visí na drevenom podstavci (96×112 bodov kresby, na obrazovke 2×) */
   #title.menuBg { justify-content: flex-start; gap: 0; overflow-y: auto; }
   #title .menuSpace { flex-basis: 34%; } /* výber národa celý nižšie pod názvom hry */
-  .raceHead { margin: 0; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 26px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .raceHead { margin: 0; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   .raceSub { margin-top: 4px; font-size: 13px; color: var(--muted); }
   #raceCar { position: relative; width: 100%; height: 276px; margin-top: 2px; touch-action: pan-y; flex-shrink: 0; }
   .rStand { position: absolute; left: 50%; top: 6px; width: 244px; height: 264px; margin-left: -122px; } /* jeden podstavec stojí na mieste, menia sa len erby */
@@ -589,7 +600,7 @@
   .rStand.lockd:not(.swap) .rCrest.mid.lk { filter: grayscale(.75) brightness(.6); } /* zamknutý erb príde vo farbe a zošedne až spolu so zámkom */
   .rStand img { position: absolute; image-rendering: pixelated; pointer-events: none; }
   .rStand .rBase { left: 0; top: 0; width: 244px; height: 264px; }
-  .rStand .rName { position: absolute; left: 0; right: 0; top: 235px; height: 18px; line-height: 18px; text-align: center; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 15px; color: #16273d; text-shadow: 0 1px 0 rgba(255,230,180,.6); }
+  .rStand .rName { position: absolute; left: 0; right: 0; top: 235px; height: 18px; line-height: 18px; text-align: center; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; color: #16273d; text-shadow: 0 1px 0 rgba(255,230,180,.6); }
   .rStand .rChain { opacity: 0; pointer-events: none; z-index: 6; transition: opacity .18s ease; }
   .rStand.lockd .rChain { opacity: 1; }
   .rStand.lockd.swap .rChain { opacity: 0; } /* počas presunu erbov zámok zhasne, pri zamknutom erbe sa znova objaví */
@@ -637,7 +648,7 @@
   .paper .race > img { image-rendering: pixelated; }
   .note { font-size: 11px; color: #58687e; text-align: center; margin: 0; }
 
-  #over h2 { margin: 0; font-size: 34px; color: var(--red); text-shadow: 3px 3px 0 var(--ink); }
+  #over h2 { margin: 0; font-size: 40px; color: var(--red); text-shadow: 3px 3px 0 var(--ink); }
   #over h2.win { color: var(--gold); }
   #over p { margin: 0; font-size: 17px; text-align: center; line-height: 1.45; }
 
@@ -692,7 +703,7 @@
   /* vpravo dole nad kartami: prepínač vzhľadu mapy */
   #mapCorner { position: absolute; right: 10px; bottom: calc(102px + env(safe-area-inset-bottom)); z-index: 5; }
   #mapCorner [hidden] { display: none; }
-  .mapHead b { white-space: nowrap; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .mapHead b { white-space: nowrap; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   /* okno misie po ťuknutí na hrad */
   #missionBox { z-index: 6; background: rgba(18,25,34,.55); }
   #missionBox[hidden] { display: none; }
@@ -790,8 +801,8 @@
   .resCard.cur { border-color: #b88420; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px #f8d048, 0 6px 14px rgba(0,0,0,.45); }
   .resCard.locked { filter: saturate(.35) brightness(.8); }
   .resCard header { display: flex; align-items: center; gap: 12px; padding: 2px 4px 10px; }
-  .resCard .roman { flex: 0 0 auto; min-width: 54px; text-align: center; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 40px; line-height: 1; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
-  .resCard header b { display: block; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .resCard .roman { flex: 0 0 auto; min-width: 54px; text-align: center; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 40px; line-height: 1; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+  .resCard header b { display: block; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   .resCard header small { color: var(--muted); font-size: 12px; }
   .resCard.done header small { color: #9cd45a; }
   .resGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
@@ -1034,13 +1045,14 @@
   .mCard { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; }
   .mnum {
     width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-    font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 22px; font-weight: 700;
+    font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; font-weight: 400; line-height: 1;
     background: radial-gradient(circle at 35% 35%, #88b4ff, #3c64c8 55%, #22337a); border: 2px solid var(--ink);
     text-shadow: 1px 1px 0 var(--ink);
   }
   .mnum.done { background: radial-gradient(circle at 35% 35%, #fff070, #f8d048 55%, #b88420); }
   .mInfo { display: flex; flex-direction: column; gap: 2px; }
   .mInfo b { font-size: 18px; }
+  #mName { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; font-weight: 400; line-height: 1; color: var(--gold); } /* názov misie pixelovým písmom */
   .mInfo small { color: var(--muted); font-size: 12px; }
   .mInfo .stars { color: var(--gold); letter-spacing: 1px; }
   .mInfo .stars i { color: #313e4f; font-style: normal; }
@@ -1072,7 +1084,7 @@
   }
   #unlockDeck.out { opacity: 0; transition: opacity .3s; }
   @keyframes udIn { from { opacity: 0; } }
-  .udHead { font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+  .udHead { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
   #udStack { position: relative; width: min(74%, 250px); height: min(320px, 56%); margin-bottom: 26px; }
   .uCard {
     position: absolute; inset: 0; border-radius: 14px; cursor: pointer;
@@ -1090,7 +1102,7 @@
   .uCard .tag { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); background: rgba(0,0,0,.35); border-radius: 10px; padding: 3px 9px; }
   .uCard .pic { width: 130px; height: 110px; display: grid; place-items: center; background: radial-gradient(circle, rgba(248,208,72,.28), rgba(248,208,72,0) 68%); }
   .uCard .pic img { width: auto; height: auto; max-height: 88px; max-width: 124px; object-fit: contain; image-rendering: pixelated; } /* prirodzená veľkosť (1:1) – pixel ako v hre, nie nahrubo zväčšený */
-  .uCard b { font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 22px; line-height: 1.1; color: var(--text); text-shadow: 2px 2px 0 var(--ink); }
+  .uCard b { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; line-height: 1.1; color: var(--text); text-shadow: 2px 2px 0 var(--ink); }
   .uCard p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
   .uCard.foe { box-shadow: inset 0 0 0 2px #c83020, inset 0 0 0 4px rgba(0,0,0,.35), 0 12px 26px rgba(0,0,0,.6); }
   .uCard.foe .tag { color: #ff8a70; }
@@ -1105,7 +1117,7 @@
   .huCard { max-width: 440px; gap: 12px; text-align: left; align-items: stretch; margin-top: 8vh; } /* ukotvené hore: zmena obsahu posúva len spodok, okno neposkočí */
   .huHead { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; }
   .askCard .huHead img { width: 52px; height: 52px; object-fit: contain; }
-  .huHead b { font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 22px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .huHead b { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 20px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   .huHead small { font-size: 12px; color: var(--muted); }
   .huSec { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: -4px; }
   .huSec em { font-style: normal; color: var(--gold); text-transform: none; letter-spacing: 0; font-size: 14px; }
@@ -1395,7 +1407,7 @@
 <script>
   // hra sa načíta až po vykreslení úvodnej obrazovky (inak by ťažké skripty zdržali jej prvé zobrazenie)
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const list = ['audio', 'knight-art', 'orc-art', 'brute-art', 'garcher-art', 'gobknife-art', 'desertwar-art', 'dualblade-art', 'rifleman-art', 'drone-art', 'spitter-art', 'shieldb-art', 'fly-art', 'burrow-art', 'brood-art', 'egg-art', 'guardian-art', 'bomb-art', 'colossus-art', 'gobrepair-art', 'shaman-art', 'archer-art', 'spear-art', 'rider-art', 'wolf-art', 'tower-art', 'fire-tower-art', 'castle-art', 'orc-castle-art', 'desert-castle-art', 'undead-castle-art', 'undead-tower-art', 'undead-archer-art', 'undead-bell-art', 'undead-ossuary-art', 'undead-mine-art', 'undead-workshop-art', 'undead-chapel-art', 'skeleton-art', 'uarcher-art', 'ugrave-art', 'unec-art', 'ulancer-art', 'urider-art', 'undead-stables-art', 'ughost-art', 'undead-falconry-art', 'undead-wall-art', 'uphantom-art', 'undead-barracks-art', 'undead-range-art', 'pitch-tower-art', 'ballista-tower-art', 'ballista-turret-art', 'wall-art', 'orc-wall-art', 'pit-art', 'firetrap-art', 'barracks-art', 'stables-art', 'range-art', 'falconry-art', 'armory-art', 'mine-art', 'workshop-art', 'chapel-art', 'orc-mine-art', 'orc-workshop-art', 'orc-chapel-art', 'orc-barracks-art', 'orc-range-art', 'orc-stables-art', 'orc-falconry-art', 'orc-armory-art', 'orc-tower-art', 'orc-poison-art', 'orc-fire-tower-art', 'orc-trebuchet-art', 'healer-art', 'carpenter-art', 'falcon-art', 'bat-art', 'paladin-art', 'sorc-art', 'oshaman-art', 'bearlord-art', 'chief-art', 'uking-art', 'uwraith-art', 'udk-art', 'king-art', 'ram-art', 'orc-ram-art', 'undead-ram-art', 'undead-catapult-art', 'catapult-art', 'orc-catapult-art', 'fire-art', 'map-village-art', 'sprites', 'orcs8', 'scene', 'buildings', 'siege', 'map', 'camp', 'castles', 'paper', 'world', 'icons', 'icons-fine', 'game'];
+    const list = ['audio', 'knight-art', 'orc-art', 'brute-art', 'garcher-art', 'gobknife-art', 'desertwar-art', 'dualblade-art', 'rifleman-art', 'drone-art', 'spitter-art', 'shieldb-art', 'fly-art', 'burrow-art', 'brood-art', 'egg-art', 'guardian-art', 'bomb-art', 'colossus-art', 'gobrepair-art', 'shaman-art', 'archer-art', 'spear-art', 'rider-art', 'wolf-art', 'tower-art', 'fire-tower-art', 'castle-art', 'orc-castle-art', 'desert-castle-art', 'undead-castle-art', 'undead-tower-art', 'undead-archer-art', 'undead-bell-art', 'undead-ossuary-art', 'undead-mine-art', 'undead-workshop-art', 'undead-chapel-art', 'skeleton-art', 'uarcher-art', 'ugrave-art', 'unec-art', 'ulancer-art', 'urider-art', 'undead-stables-art', 'ughost-art', 'undead-falconry-art', 'undead-wall-art', 'uphantom-art', 'undead-barracks-art', 'undead-range-art', 'pitch-tower-art', 'ballista-tower-art', 'ballista-turret-art', 'wall-art', 'orc-wall-art', 'pit-art', 'firetrap-art', 'barracks-art', 'stables-art', 'range-art', 'falconry-art', 'armory-art', 'mine-art', 'workshop-art', 'chapel-art', 'orc-mine-art', 'orc-workshop-art', 'orc-chapel-art', 'orc-barracks-art', 'orc-range-art', 'orc-stables-art', 'orc-falconry-art', 'orc-armory-art', 'orc-tower-art', 'orc-poison-art', 'orc-fire-tower-art', 'orc-trebuchet-art', 'healer-art', 'carpenter-art', 'falcon-art', 'bat-art', 'paladin-art', 'sorc-art', 'oshaman-art', 'bearlord-art', 'chief-art', 'uking-art', 'uwraith-art', 'udk-art', 'king-art', 'ram-art', 'orc-ram-art', 'undead-ram-art', 'undead-catapult-art', 'catapult-art', 'orc-catapult-art', 'fire-art', 'map-village-art', 'sprites', 'orcs8', 'scene', 'buildings', 'siege', 'map', 'camp', 'castles', 'paper', 'world', 'scroll-art', 'icons', 'icons-fine', 'game'];
     list.forEach((n, i) => {
       const s = document.createElement('script'); s.src = 'js/' + n + '.js?v=__BUILD__'; s.async = false; // verziu doplní nasadenie, mobil tak nevezme starý skript z pamäte
       document.body.appendChild(s);

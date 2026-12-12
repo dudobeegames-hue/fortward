@@ -552,9 +552,42 @@ const UI_ICONS = (() => {
     x2.putImageData(id, 0, 0);
     return c.toDataURL();
   }
+  // zvitok z PixelLabu (scroll-art.js z tools/scroll_art.py, 128×128): zvinutý vrch (riadky 6–24), papier (25–103, stĺpce 18–109), zvinutý spodok (104–122);
+  // naťahuje sa bez škálovania – okraje ostanú celé, stred sa opakuje so zrkadlením (bez viditeľného švu)
+  const SCROLL_ART = new Image(); if (typeof SCROLL_ART_URL !== 'undefined') SCROLL_ART.src = SCROLL_ART_URL; // vložený obrázok (scroll-art.js) – obrázok zo súboru by v niektorých prehliadačoch „zašpinil“ plátno a toDataURL by zlyhalo
+  let scrollArtBad = false;
+  const scrollArtOk = () => !scrollArtBad && SCROLL_ART.complete && SCROLL_ART.naturalWidth > 0;
+  // dlaždica sx..sx+sw × sy..sy+sh vyplní na plátne oblasť dx..dx+dw × dy..dy+dh, každá druhá kópia zrkadlená
+  function tileMirror(g, sx, sy, sw, sh, dx, dy, dw, dh) {
+    for (let y = 0, j = 0; y < dh; y += sh, j++) for (let x = 0, i = 0; x < dw; x += sw, i++) {
+      const w = Math.min(sw, dw - x), h = Math.min(sh, dh - y), fx = i % 2, fy = j % 2;
+      g.save(); g.translate(dx + x + (fx ? w : 0), dy + y + (fy ? h : 0)); g.scale(fx ? -1 : 1, fy ? -1 : 1);
+      g.drawImage(SCROLL_ART, fx ? sx + sw - w : sx, fy ? sy + sh - h : sy, w, h, 0, 0, w, h); g.restore();
+    }
+  }
+  function scrollArtPaper(w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    const L = 12, R = 12, T = 10, B = 10, X0 = 18, X1 = 110, Y0 = 25, Y1 = 104; // okraje papiera v obrázku
+    const cw = X1 - X0 - L - R, ch = Y1 - Y0 - T - B;
+    const part = (sx, sw, dx, dw) => { // jeden stĺpec dielov: horný okraj, stred (opakovaný), spodný okraj
+      tileMirror(g, sx, Y0, sw, T, dx, 0, dw, T);
+      tileMirror(g, sx, Y0 + T, sw, ch, dx, T, dw, h - T - B);
+      tileMirror(g, sx, Y1 - B, sw, B, dx, h - B, dw, B);
+    };
+    part(X0, L, 0, L); part(X0 + L, cw, L, w - L - R); part(X1 - R, R, w - R, R);
+    return c.toDataURL();
+  }
+  function scrollArtRod(w, bottom) {
+    const H = 19, Y = bottom ? 104 : 6, E = 24, c = document.createElement('canvas'); c.width = w; c.height = H; const g = c.getContext('2d');
+    g.drawImage(SCROLL_ART, 6, Y, E, H, 0, 0, E, H);                       // ľavý koniec s hlavicou
+    tileMirror(g, 6 + E, Y, 122 - 2 * E - 6, H, E, 0, w - 2 * E, H);   // stred zvinutého papiera
+    g.drawImage(SCROLL_ART, 122 - E, Y, E, H, w - E, 0, E, H);             // pravý koniec
+    return c.toDataURL();
+  }
   const PARCH = ['#3a2412', '#5e3c1c', '#7e5428', '#9c7038', '#b88c4c', '#cfa863', '#dfc07c', '#ecd59a', '#f6e7bb'].map(hex);
   // pergamen w×h bodov: svetlo zľava hore, stmavnuté zvlnené okraje, škvrny, vlákna a tieň pod tyčami
   function scrollPaper(w, h) {
+    if (scrollArtOk()) try { return scrollArtPaper(w, h); } catch (e) { scrollArtBad = true; } // zlyhanie: starý zvitok z kódu
     const N = PARCH.length - 1;
     const edge = y => (hash(7, y >> 1) > 0.78 ? 1 : 0) + (hash(9, y >> 2) > 0.9 ? 1 : 0); // nepravidelný okraj
     return canvasArt(w, h, (x, y) => {
@@ -583,7 +616,8 @@ const UI_ICONS = (() => {
   const WOOD = ['#22140a', '#4a2e14', '#6a4220', '#8a5a2a', '#a87038', '#c48a4a', '#dca468', '#f0c890'].map(hex);
   const GOLD = ['#2e2006', '#6a4a10', '#9a7018', '#c89a28', '#e8c040', '#f8e070', '#fff8c0'].map(hex);
   // tyč w×9 bodov: valec z dreva s letokruhmi, tmavé objímky a zlaté hlavice na koncoch
-  function scrollRod(w) {
+  function scrollRod(w, bottom) {
+    if (scrollArtOk()) try { return scrollArtRod(w, bottom); } catch (e) { scrollArtBad = true; }
     const H = 9, KN = 5;
     const row = [0, 6, 7, 5, 4, 4, 3, 2, 0];                    // svetlo valca po riadkoch (horná lesklá hrana, spodok v tieni)
     return canvasArt(w, H, (x, y) => {
@@ -607,25 +641,33 @@ const UI_ICONS = (() => {
     });
   }
 
-  // modrý látkový štítok so šípkou hore (visí zo spodnej tyče zvitku, zvinie ho)
+  // modrý látkový štítok so šípkou hore (visí zo spodnej tyče zvitku, zvinie ho) – jemná kresba 16×24 (2 body obrazovky na bod)
   const scrollTag = fromMap([
-    'KKKKKKKKKKK',
-    'KLBBBBBBBDK',
-    'KLBBBBBBBDK',
-    'KLBBBWBBBDK',
-    'KLBBWWWBBDK',
-    'KLBWWWWWBDK',
-    'KLWWWWWWWDK',
-    'KLBDWWWDBDK',
-    'KLBBWWWBBDK',
-    'KLBBWWWBBDK',
-    'KLBBDDDBBDK',
-    'KLBBBBBBBDK',
-    'KLBBKKKBBDK',
-    'KLBK...KBDK',
-    'KLK.....KDK',
-    'KK.......KK',
-  ], { K: '#1c140e', L: '#8ab4ff', B: '#3c64c8', D: '#22337a', W: '#fff7e0' });
+    'KKKKKKKKKKKKKKKK',
+    'KDMMMMMMMMMMMMDK',
+    'KKKKKKKKKKKKKKKK',
+    'KLBBBBBBBBBBBMDK',
+    'KLBBBBBKBBBBBMDK',
+    'KLBBBBKWKBBBBMDK',
+    'KLBBBKWWWKBBBMDK',
+    'KLBBKWWWWWKBBMDK',
+    'KLBKWWWWWWWKBMDK',
+    'KLKWWWWWWWWwKMDK',
+    'KLKKKKWWwKKKKMDK',
+    'KLBBBKWWwKBBBMDK',
+    'KLBBBKWWwKBBBMDK',
+    'KLBBBKWWwKBBBMDK',
+    'KLBBBKWWwKBBBMDK',
+    'KLBBBKKKKKBBBMDK',
+    'KLBBBBBBBBBBBMDK',
+    'KLBBBBBBBBBBBMDK',
+    'KLBBBBBBBBBBBMDK',
+    'KLBBBBKKKKBBBMDK',
+    'KLBBBK....KBBMDK',
+    'KLBBK......KBMDK',
+    'KLBK........KMDK',
+    'KKK..........KKK',
+  ], { K: '#1c140e', L: '#8ab4ff', B: '#3c64c8', M: '#2e4ea6', D: '#22337a', W: '#fff7e0', w: '#c8bc98' });
 
   // ---- vlajky: jemná pixel grafika 36×26 bodov ----
   // látka 36×24 so zvlnenými hornými a dolnými okrajmi, tmavý obrys, svetlo a tieň záhybov (rozptýlené cez bayer)
@@ -855,6 +897,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();

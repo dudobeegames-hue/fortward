@@ -277,7 +277,7 @@
   const loadJSON = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } };
   const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   // ---- 4 pozície na uloženie: postup každej je pod vlastnou predponou (zvuk je spoločný) ----
-  const SLOTS = 4;
+  const SLOTS = 8; // ukladacie pozície (zvitok ukáže asi 4,5 a dá sa v ňom posúvať)
   let SLOT = 1, slotLoaded = false; // slotLoaded: údaje hrdinu v pamäti patria pozícii SLOT (pred prvým načítaním nie)
   const slotKey = (n, k) => 'fortward.s' + n + '.' + k;
   const sk = k => slotKey(SLOT, k);
@@ -574,9 +574,9 @@
     [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human|undead'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120], ['barracks', 2, 200], ['range', 1, 200]],
     [['hall', 3, 900], ['tower', 3, 300], ['pitch', 3, 300], ['mage', 3, 450], ['wall', 3, 300], ['firepit', 1, 250], ['pit', 3, 220],
       ['barracks', 3, 300], ['range', 2, 300], ['hedge', 0, 150, 0, 'human|orc'], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
-      ['siegeRam', 0, 450], ['spear', 0, 350], ['gobknife', 0, 250, 0, 'orc']],
+      ['siegeRam', 0, 450], ['spear', 0, 350], ['gobknife', 0, 250, 0, 'orc'], ['stables', 1, 450]], // stajne od karty III (2026-12-12)
     [['hall', 4, 1800], ['tower', 4, 550], ['pitch', 4, 550], ['mage', 4, 650], ['ice', 0, 400, 0, 'human'], ['wall', 4, 500, 0, 'human|undead'], ['pit', 4, 350], ['firepit', 2, 400],
-      ['barracks', 4, 500], ['stables', 1, 700], ['stables', 2, 500], ['stables', 3, 550], ['range', 3, 550], ['range', 4, 500],
+      ['barracks', 4, 500], ['stables', 2, 500], ['stables', 3, 550], ['range', 3, 550], ['range', 4, 500],
       ['falconry', 1, 700], ['falconry', 2, 500], ['falconry', 3, 550], ['mine', 4, 450], ['workshop', 3, 450], ['chapel', 2, 500], ['siegeCat', 0, 800]],
     [['hall', 5, 3200], ['tower', 5, 900], ['pitch', 5, 900], ['mage', 5, 1000], ['ballista', 1, 1200], ['wall', 5, 800], ['pit', 5, 550], ['firepit', 3, 600],
       ['barracks', 5, 900], ['range', 5, 900], ['stables', 4, 800], ['stables', 5, 900], ['falconry', 4, 800], ['falconry', 5, 900],
@@ -6507,7 +6507,7 @@
   // látka s obrysom, ktorá sa plynulo vlní (svetlejšia, kde stúpa), vykrojený koniec; ľudia modrá, orkovia oranžová
   const MAP_FLAG_COL = { human: ['#162050', '#2e4a9a', '#3c64c8', '#6a8ee0', '#a8c4f8'], orc: ['#5a2408', '#a84a10', '#e87818', '#f8b048', '#ffd890'],
     undead: ['#0a3a3a', '#1e8a88', '#35ddda', '#7aeee8', '#c8fffa'], // nemŕtvi: tyrkysová zástava
-    swarm: ['#2a1036', '#4c1e62', '#72308e', '#9a50b8', '#c894de'] }; // fialová zástava osád v moci roja
+    swarm: ['#360e10', '#621c1e', '#8e2c2c', '#b84a46', '#de8a84'] }; // červená zástava osád v moci roja
   function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
     const dot = (fx, fy, col) => { g.fillStyle = col; g.fillRect(fx * u, fy * u, u, u); };
@@ -6585,7 +6585,7 @@
   const provState = i => { const num = missionAt(i); return num < st.unlocked || (num === 1 && curLand() === LANDS[0]) ? 'ours' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
-  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [154, 80, 196] }, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
   // jemná mapa (island.provR): pásy po polovičných bodoch, plynulejší nábeh farby, každý pás orezaný na svoju provinciu
   const BAND_F = [0.92, 0.8, 0.62, 0.46, 0.32, 0.2, 0.1];
   function provLayersFine() {
@@ -6818,12 +6818,12 @@
     drawMissionBlink(time);
   }
   // kryštály roja roztrúsené po provinciách v jeho moci (namiesto starých ohňov); pri dobytí provincie zhasnú
-  // kresba v jemných pixeloch (pol bodu): obrys, tmavá, sýta a svetlá ružová ako kryštály na nakazených jednotkách
+  // kresba v jemných pixeloch (pol bodu): obrys, tmavá, sýta a svetlá červená ako kryštály na nakazených jednotkách
   const CRYS_ART = [
     ['.....K.....', '....KxK....', '....KxK....', '...KxXYK...', '.K.KxXYK...', 'KxKKxXYK.K.', 'KxXKxXYKKxK', 'KXYKxXYKKXK', 'KXYKXXYKKYK', '.KKKKKKKKK.'],
     ['..K..', '.KxK.', '.KxK.', 'KxXYK', 'KxXYK', 'KXYYK', '.KKK.'],
   ];
-  const CRYS_COL = { K: '#1c140e', x: '#ffd0f4', X: '#f050c8', Y: '#8a1a78' };
+  const CRYS_COL = { K: '#1c140e', x: '#ffd0c8', X: '#f04848', Y: '#8a1a22' }; // červené ako kryštály na nakazených jednotkách
   const crysCv = (() => { const m = {}; return (k, flip) => m[k + flip] || (m[k + flip] = (() => {
     const rows = CRYS_ART[k], w = rows[0].length, c = document.createElement('canvas'); c.width = w; c.height = rows.length;
     const x = c.getContext('2d');
@@ -6856,7 +6856,7 @@
         const c = crysCv(p.k, p.flip), w = c.width / BR, h = c.height / BR, x = p.x - w / 2, y = p.y - h;
         const pulse = 0.5 + 0.5 * Math.sin(time * 1.6 + p.ph);
         g.globalAlpha = fade * 0.35; g.fillStyle = '#1c140e'; g.fillRect(x + 0.5, p.y - 0.5, w - 1, 1); // tieň na zemi
-        g.globalAlpha = fade * (0.12 + 0.16 * pulse); g.fillStyle = '#f050c8'; // ružová žiara okolo
+        g.globalAlpha = fade * (0.12 + 0.16 * pulse); g.fillStyle = '#f04848'; // červená žiara okolo
         g.fillRect(x - 1, y + 1, w + 2, h - 1); g.fillRect(x, y - 0.5, w, h + 1);
         g.globalAlpha = fade; g.drawImage(c, x, y, w, h);
         if (pulse > 0.93) { g.globalAlpha = fade * (pulse - 0.93) * 12; g.fillStyle = '#fff4fc'; g.fillRect(p.x - 0.5, y + 1, 0.5, 0.5); } // záblesk na hrane
@@ -6986,7 +6986,7 @@
     sea:    ['#463a28', '#5e4e36', '#7a6646', '#947e58', '#aa946a', '#bea87c', '#ccb88c', '#d8c69c', '#e2d2aa'],
     human:  ['#1c2850', '#26366c', '#30448a', '#3c56a6', '#4c6abc', '#6282cc', '#7e9cda', '#9ab4e4', '#b4c8ec'],
     orc:    ['#5e3618', '#7e4a22', '#9c622e', '#b87a3c', '#cc9250', '#daa868', '#e6be86', '#eecea2', '#f4dcb8'],
-    swarm:  ['#2a1036', '#3c1a4c', '#52245e', '#6a3076', '#84408e', '#9c58a6', '#b476bc', '#ca98d0', '#dcbade'], // provincie v moci roja (ako v paper.js)
+    swarm:  ['#360e10', '#4c1a1a', '#5e2422', '#76302c', '#8e403a', '#a6584e', '#bc7668', '#d09888', '#e0baae'], // provincie v moci roja (ako v paper.js)
     seaT:   ['#2e3e3a', '#3e5450', '#526c66', '#68847a', '#7e988c', '#94aa9c', '#a8baa8', '#bac8b2', '#cad4bc'], // modrozelený pás pri brehu
   }).map(([k, v]) => [k, v.map(hexRGB)]));
   const INK = hexRGB('#2a1c10'), INK2 = hexRGB('#5a4028'), INKR = hexRGB('#8a2614'), INKR2 = hexRGB('#b44a2a'), SNOWP = hexRGB('#fbf4dc'), OLIVE = hexRGB('#5c6438');
@@ -10051,13 +10051,14 @@
     const p = $(screen).querySelector('.paper');
     stopScrollAnims(p); // zruší dobehnuté zvinutie, ktoré by papier nechalo orezaný
     p.style.transition = 'none'; p.style.height = 'auto'; // papier má hneď plnú výšku (rozloženie sa počíta raz)
-    const h = p.scrollHeight, PXS = 3;
+    const h = p.scrollHeight, PXS = UI_ICONS.scrollArt && UI_ICONS.scrollArt() ? 2 : 3; // zvitok z PixelLabu v jemnej kresbe (2 body obrazovky na bod)
     const aw = Math.ceil(p.clientWidth / PXS), ah = Math.ceil(h / PXS);
     if (!aw || !h) { requestAnimationFrame(() => unrollScroll(anim, screen)); return; } // ešte nemá rozmery (papier s nulovou šírkou sa nedá nakresliť)
     p.style.backgroundImage = 'url(' + UI_ICONS.scrollPaper(aw, ah) + ')'; p.style.backgroundSize = aw * PXS + 'px ' + ah * PXS + 'px';
-    $(screen).querySelectorAll('.rod').forEach(r => {
-      const rw = Math.ceil(r.offsetWidth / PXS);
-      r.style.backgroundImage = 'url(' + UI_ICONS.scrollRod(rw) + ')'; r.style.backgroundSize = rw * PXS + 'px 27px';
+    $(screen).querySelectorAll('.rod').forEach((r, i) => {
+      const rw = Math.ceil(r.offsetWidth / PXS), art = !!(UI_ICONS.scrollArt && UI_ICONS.scrollArt());
+      r.classList.toggle('art', art);
+      r.style.backgroundImage = 'url(' + UI_ICONS.scrollRod(rw, i > 0) + ')'; r.style.backgroundSize = rw * PXS + 'px ' + (art ? 38 : 27) + 'px';
     });
     if (!anim) return;
     // rozvinutie: papier sa odkrýva orezom zhora nadol a spodná tyč (aj so štítkom Späť) ide posunom s ním;
@@ -10098,9 +10099,9 @@
     for (let n = 1; n <= SLOTS; n++) {
       const info = slotInfo(n), c = document.createElement('div');
       c.className = 'slot' + (info ? '' : ' empty');
-      c.innerHTML = '<span class="slotNum">' + n + '</span><div class="slotInfo">' + (info
-        ? '<b>' + info.race + '</b><small><span class="st">★ ' + info.stars + '</span><span class="kg"><img src="' + ICONS.king + '" alt="">úr. ' + info.king + '</span></small>'
-        : '<b>Nová hra</b><small>Prázdna pozícia</small>') + '</div>' + (info ? '<button class="slotDel" title="Vymazať"><img src="' + TRASH + '" alt="Vymazať"></button>' : '<span class="slotGo"><img src="' + UI_ICONS.plus + '" alt="Nová hra"></span>');
+      const rc = info && RACES.find(r => r.name === info.race); // rozohraná pozícia: erb národa, jeho názov a koľko percent hry je prejdených
+      c.innerHTML = (info ? '<span class="slotCrest">' + (rc ? '<img src="' + crestURL(rc) + '" alt="">' : '') + '</span><div class="slotInfo"><b class="raceN">' + info.race + '</b></div><span class="slotPct">' + Math.round(info.won / MAX_MISSION * 100) + ' %</span>'
+        : '<span class="slotNum">' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n - 1] + '</span><div class="slotInfo"><b>Nová hra</b><small>Prázdna pozícia</small></div>') + (info ? '<button class="slotDel" title="Vymazať"><img src="' + TRASH + '" alt="Vymazať"></button>' : '<span class="slotGo"><img src="' + UI_ICONS.plus + '" alt="Nová hra"></span>');
       c.addEventListener('click', () => { // rozohraná pozícia rovno na ostrov, nová na výber rasy
         AUDIO.play('build');
         afterPress(c, () => {
@@ -10117,6 +10118,7 @@
       });
       box.appendChild(c);
     }
+    if (!(opts && opts.still)) box.scrollTop = 0;
     unrollScroll(!(opts && opts.still));
   }
   // ---- menu: výber rasy (po výbere sa otvorí mapa) ----

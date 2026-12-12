@@ -626,7 +626,7 @@ const RACE_PAL = {
   undead: { R: '#3a2e48', r: '#5a4a6a', o: '#7cff6a' },             // roztrhaný plášť, zelená žiara v očniciach
   elves:  { f: '#6cc048', F: '#2e7a30', h: '#f8e08a', H: '#c8a040' }, // lesná zelená, svetlé vlasy
   demons: { P: '#4a2448' },                                          // tmavé krídla
-  swarm:  { u: '#9a6aa8', U: '#4e2e5a', a: '#9cff4a', A: '#4ca02a' }, // chitín, kyselina
+  swarm:  { u: '#a86a64', U: '#5a2e2c', a: '#9cff4a', A: '#4ca02a' }, // chitín, kyselina
 };
 // obkreslí postavičku tmavým obrysom (okraj o 1 bod väčší) a postaví z nej sprite
 function buildOutlined(rows, pal) {
@@ -1334,9 +1334,9 @@ function lazyVariants(spr) {
 // ---- nakazené jednotky (ovládnuté rojom): farba rasy -> tmavá fialová hmyzu, svietiace oči a ružové kryštály roja ----
 // Pracuje na hotových pixeloch snímky, takže platí pre každú 8-smerovú sadu (aj z PixelLabu s vlastnými farbami).
 // Snímka dostane navyše plátno glow (len oči a svetlo kryštálov), ktoré hra kreslí s pulzujúcou priehľadnosťou.
-const INF_RAMP = ['#2e2230', '#44324a', '#5e4660', '#7a5e78', '#9c809a'].map(hexRGB); // pancier hmyzu, tma -> svetlo
-const INF_CR = { x: hexRGB('#ffd0f4'), X: hexRGB('#f050c8'), Y: hexRGB('#8a1a78'), K: hexRGB('#1c140e') };
-const INF_EYE = hexRGB('#a0287c'), INF_EYE_GLOW = hexRGB('#ff9ae6'), INF_CR_GLOW = hexRGB('#ffffff');
+const INF_RAMP = ['#301a1c', '#4a2628', '#663436', '#82484a', '#a06466'].map(hexRGB); // pancier hmyzu (tmavočervený, od 2026-12-12 namiesto fialového), tma -> svetlo
+const INF_CR = { x: hexRGB('#ffd0c8'), X: hexRGB('#f04848'), Y: hexRGB('#8a1a22'), K: hexRGB('#1c140e') }; // červené kryštály roja
+const INF_EYE = hexRGB('#a02828'), INF_EYE_GLOW = hexRGB('#ff9a8a'), INF_CR_GLOW = hexRGB('#ffffff');
 const INF_SHARD = ['..K..', '.KxK.', '.KxXK', 'KxXYK', 'KXYYK']; // úlomok na hlave (jemná kresba)
 const INF_CHIP = ['.K..', 'KxK.', 'KxK.', 'KxXK', 'KXYK'];          // úlomok na štíte a ramene
 const INF_SHARD1 = ['.K.', 'KxK', 'KXK'];                          // hrubá kresba (bez jemnej mriežky)
@@ -1455,8 +1455,8 @@ function infectFrame(fr, d, race) {
 }
 // ---- nakazené stavby (osady na mape, tábor v boji): farba rasy (vlajky, strechy) -> fialová roja ----
 // stavby a vlajky: sýtejšia fialová (tlmená fialová hmyzu pôsobí na vlajke a streche sivo)
-const INF_BLD_RAMP = ['#2a1036', '#4c1e62', '#72308e', '#9a50b8', '#c894de'].map(hexRGB);
-const INF_FLAG = hexRGB('#8a44a8'); // jednotná farba vlajok nakazených stavieb (ako FLAG_BLUE pri hráčovi)
+const INF_BLD_RAMP = ['#360e10', '#621c1e', '#8e2c2c', '#b84a46', '#de8a84'].map(hexRGB); // červená roja
+const INF_FLAG = hexRGB('#a83a36'); // jednotná farba vlajok nakazených stavieb (ako FLAG_BLUE pri hráčovi)
 // farba rasy v pixeloch (ImageData) -> fialová podľa jasu
 function infRecolor(id, race, ramp) {
   const isFac = INF_FACTION[race], a = id.data;
@@ -1760,6 +1760,23 @@ const buildKnight8 = pal => buildUnit8({ pal, body: KN8_BODY, shield: KN8_SHIELD
 
 // jednotka v 8 smeroch nakreslená v PixelLabe (riadky znakov z tools/pixellab2js.py) – rovnaký tvar ako buildUnit8;
 // art.hd = jemná kresba (dvojnásobná mriežka): plátno ostane v plnom rozlíšení, w a h sú v bodoch hry (polovica)
+// hmyz roja do červena (od 2026-12-12): fialové a fialovosivé farby kresby (pancier) -> rovnako svetlá tmavočervená; kryštály a kyselina ostanú
+function swarmRedPal(art) {
+  const base = Object.assign({}, PAL, art.pal || {}), out = {};
+  for (const k of Object.keys(base)) {
+    const h = base[k]; if (typeof h !== 'string' || h[0] !== '#' || h.length !== 7) continue;
+    const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (d < 0.02) continue;
+    const s = d / (1 - Math.abs(2 * l - 1));
+    let hu = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hu = (hu * 60 + 360) % 360;
+    if (hu < 250 || hu > 335 || s < 0.06) continue;
+    const S = Math.min(1, s * 1.15 + 0.08), H = 356 / 360, q = l < 0.5 ? l * (1 + S) : l + S - l * S, p = 2 * l - q;
+    const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    out[k] = '#' + [f(H + 1 / 3), f(H), f(H - 1 / 3)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  }
+  return out;
+}
 function buildArt8(art, pal, stride) {
   const own = art.pal ? Object.assign({}, art.pal, pal) : pal; // vlastné farby kresby (pixellab2js --exact)
   const spr = rows => { const s = buildSprite(rows, own); if (art.hd) { s.w /= 2; s.h /= 2; s.hd = true; } return s; }; // záblesk aj silueta sú hotové, pixely v s.px

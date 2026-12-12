@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixelové písma – porovnanie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Press+Start+2P&family=VT323&family=Jersey+10&family=Tiny5&family=Micro+5&family=Handjet:wght@500;700&family=Bytesized&family=Jacquard+12&family=Rubik:wght@600&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 14px; background: #1c2430; color: #eef4ff; font-family: Rubik, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  .f { display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; align-items: start; margin-bottom: 10px; padding: 10px 12px; border-radius: 8px;
+       background: #e9d6ac; color: #192d47; border: 2px solid #223d61; }
+  .f > i { grid-row: span 3; font: 700 18px Rubik, sans-serif; color: #a8700c; font-style: normal; }
+  .n { font: 600 12px Rubik, sans-serif; color: #5a4a3a; }
+  .h { font-size: 26px; color: #203a5c; line-height: 1.15; }
+  .t { font-size: 17px; line-height: 1.25; }
+</style>
+</head>
+<body>
+<h1>Pixelové písma so slovenskými znakmi (ukážka na pergamene)</h1>
+<div id="list"></div>
+<script>
+const F = [
+  ['Pixelify Sans', 'súčasné písmo hry', 700],
+  ['Press Start 2P', 'klasické arkádové, široké', 400],
+  ['VT323', 'úzke, terminálové', 400],
+  ['Jersey 10', 'vysoké, športové, výrazné', 400],
+  ['Tiny5', 'drobné, čitateľné', 400],
+  ['Micro 5', 'veľmi úzke, drobné', 400],
+  ['Handjet', 'rytierske, z bodiek / dlaždíc', 700],
+  ['Bytesized', 'mini, hravé', 400],
+  ['Jacquard 12', 'gotické, stredoveké (vyšívané)', 400],
+];
+document.getElementById('list').innerHTML = F.map(([f, d, w], i) =>
+  '<div class="f"><i>' + (i + 1) + '</i><span class="n">' + f + ' – ' + d + '</span>' +
+  '<span class="h" style="font-family:\'' + f + '\';font-weight:' + w + '">Vyber pozíciu · Nemŕtvi 100 %</span>' +
+  '<span class="t" style="font-family:\'' + f + '\';font-weight:' + w + '">Ľudia, Orkovia, Púštny ľud · Ôsma vĺna · Kráľ získal úroveň 7 · ĽŠČŤŽÝÁÍÉÚÄÔŇĎĹŔ ľščťžýáíéúäôňďĺŕ</span></div>').join('');
+</script>
+</body>
+</html>

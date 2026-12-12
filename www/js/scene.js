@@ -50,7 +50,7 @@ const THEMES = [
   { key: 'dunes',  ground: 'desert', road: 'sandroad', deco: 'desert' },                 // 12 púšť: duny, kaktusy, palmy, vybielené kosti
   { key: 'jungle', ground: 'jungle', road: 'dirt',     deco: 'jungle' },                 // 13 lesy dlhého ostrova: husté koruny, paprade
   { key: 'graves', ground: 'ash',    road: 'ashroad',  deco: 'graves', anim: 'fog' },    // 14 popolavý ostrov: náhrobky, kríže, mŕtve stromy, kosti, hmla
-  { key: 'hive',   ground: 'hive',   road: 'hiveroad', deco: 'hive',   anim: 'spores' }, // 15 ostrov roja: fialová zem, kukly a veže úľa, svetielkujúce spóry
+  { key: 'hive',   ground: 'hive',   road: 'hiveroad', deco: 'hive',   anim: 'spores' }, // 15 ostrov roja: červená zem, kukly a veže úľa, svetielkujúce spóry
   // zelené krajiny domovského ostrova namiesto močiara, popola a hliny (misie 6, 9 a 10)
   { key: 'meadow', ground: 'grass',     road: 'dirt',   deco: 'bush',  river: { y: 0.36, hw: 4, bridge: true } }, // 16 riečne lúky
   { key: 'slopes', ground: 'grassDark', road: 'dirt',   deco: 'rocks' },                                         // 17 skalnaté svahy
@@ -76,8 +76,8 @@ const TR = {
   desert: ['#8a6a3c', '#a07c48', '#b48e56', '#c6a064', '#d4b274', '#e0c288', '#eacfa0', '#f2dcb4'],
   sandroad: ['#6e5432', '#80623a', '#927246', '#a48252', '#b4925e', '#c2a06c'],
   jungle: ['#0e2212', '#143018', '#1c3e1e', '#264e24', '#305e2a', '#3c6e32', '#4a7e3a'],
-  hive:   ['#1a0a20', '#26102e', '#341840', '#442052', '#562a66', '#6a367a', '#80448e'],
-  hiveroad: ['#140a14', '#1e101c', '#2a1626', '#361e30', '#44263a', '#523046'],
+  hive:   ['#200a0a', '#2e1010', '#401818', '#522020', '#662a28', '#7a3632', '#90443c'], // zem ostrova roja – červená (2026-12-12)
+  hiveroad: ['#140a0a', '#1e100e', '#2a1614', '#361e1a', '#442622', '#52302a'],
   birch:  ['#28461e', '#3a6028', '#4e7a30', '#68943c', '#86ae4c', '#a6c862'],
   sand:   ['#6e5838', '#8a7048', '#a88a5a', '#c4a670', '#dcc08a', '#ecd8a8'],
 };
@@ -998,7 +998,7 @@ function buildScene(W, H, G, seed, themeIdx, clear, yard, terr, hd) {
       break;
     }
     case 'hive': { // veže úľa a kukly so svetielkujúcimi bodkami, slizké jamky
-      const hv = TR.hive, glow = hexRGB('#e878ff');
+      const hv = TR.hive, glow = hexRGB('#ff7868');
       if (R > 1) { // jemná kresba: rebrovaná veža úľa s otvorom a svetielkami, slizké jamky, kukly
         scatter(area / 1700, (x, y) => blob(x, y, 3, hv, 0.15, hv[0]), 6);
         scatter(area / 1000, (x, y) => {

@@ -25,6 +25,14 @@ const SPLASH = (() => {
   // hra je načítaná: na obrázku sa (najskôr chvíľu po zmiznutí loga) zjaví zelené Hrať a sivé Nastavenia
   // Menu (mapa) a Späť (pozície) sa sem vracajú cez SPLASH.show(), lebo len tu sú Nastavenia
   const api = { onPlay: null, done, show, progress };
+  // chyba pri spustení sa ukáže na úvodnom obrázku (inak by tlačidlo Hrať potichu nereagovalo)
+  let bootErr = '';
+  window.addEventListener('error', e => { if (!bootErr) bootErr = (e.message || 'chyba') + (e.filename ? ' (' + e.filename.split('/').pop().split('?')[0] + ':' + e.lineno + ')' : ''); });
+  function showErr(msg) {
+    let b = document.getElementById('splashErr');
+    if (!b) { b = document.createElement('div'); b.id = 'splashErr'; b.style.cssText = 'position:absolute;left:8px;right:8px;bottom:8px;z-index:9;padding:6px 8px;border-radius:6px;background:rgba(120,10,10,.9);color:#fff;font:12px/1.35 sans-serif;white-space:pre-wrap;user-select:text'; (document.getElementById('splash') || document.body).appendChild(b); }
+    b.textContent = 'Chyba: ' + msg + (bootErr && !msg.includes(bootErr) ? '\nPrvá chyba: ' + bootErr : '');
+  }
   let leaving = false, hideT = 0;
   // postup načítania 0–1 (pásik na úvodnom obrázku)
   function progress(p) {
@@ -52,8 +60,9 @@ const SPLASH = (() => {
       const go = () => {
         if (started) return; started = true;
         setTimeout(() => {
-          if (api.onPlay) api.onPlay();                // menu sa pripraví pod obrázkom
           btn.classList.remove('pressed');
+          try { if (!api.onPlay) throw new Error('hra sa nenačítala' + (bootErr ? ': ' + bootErr : '')); api.onPlay(); } // menu sa pripraví pod obrázkom
+          catch (e) { showErr(e && e.message || String(e)); leaving = false; return; } // chyba: obrázok ostane, tlačidlo sa dá stlačiť znova a chyba je na obrazovke
           el.classList.add('out'); hideT = setTimeout(() => { el.hidden = true; leaving = false; }, 900);
         }, 0);
       };

@@ -514,11 +514,11 @@ function initOrcSprites() {
   return Object.assign(s, { gun: true });
 });
   // trubec roja z PixelLabu, jemná kresba (drone-art.js): prvá hmyzia jednotka (zatiaľ len v nekonečnej obrane), atk = vzpätie a sek oboma kosákmi
-  lazySpr('drone8', () => { const set = buildArt8(DRONE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; }); // státie zo snímky behu (rotácie z PixelLabu môžu mať iné farby)
+  lazySpr('drone8', () => { const set = buildArt8(DRONE_ART, swarmRedPal(DRONE_ART), 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; }); // státie zo snímky behu (rotácie z PixelLabu môžu mať iné farby)
   lazySpr('drone', () => SPR.drone8[2].walk);
   // pľuvač roja z PixelLabu (spitter-art.js, útok dorobený tools/spitter-anim.py): nádych, pľuvanec kyseliny, kvapka odlieta
   lazySpr('spitter8', () => {
-    const set = buildArt8(SPITTER_ART, null, 2.5);
+    const set = buildArt8(SPITTER_ART, swarmRedPal(SPITTER_ART), 2.5);
     for (const v of set) { // miesto pľuvanca: stred kvapky na snímke výstrelu (body, ktoré pri chôdzi nie sú) – herné body od päty (e.x, e.y)
       const a = v.atk[1], b = v.walk[0], W = a.c.width, H = a.c.height, s = W / a.w;
       const pa = a.c.getContext('2d').getImageData(0, 0, W, H).data, pb = b.c.getContext('2d').getImageData(0, 0, W, H).data;
@@ -531,26 +531,26 @@ function initOrcSprites() {
   });
   lazySpr('spitter', () => SPR.spitter8[2].walk);
   // štítonoš roja z PixelLabu (shieldb-art.js, útok dorobený tools/ram-insect-anim.py): nápriah, náraz štítom, iskry
-  lazySpr('shieldb8', () => { const set = buildArt8(SHIELDB_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
+  lazySpr('shieldb8', () => { const set = buildArt8(SHIELDB_ART, swarmRedPal(SHIELDB_ART), 2.5); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
   lazySpr('shieldb', () => SPR.shieldb8[2].walk);
   // mucha roja z PixelLabu (fly-art.js, let a útok dorobené tools/fly-anim.py): v hre kŕdeľ 1–3 múch (drawSwarm)
-  lazySpr('fly8', () => buildArt8(FLY_ART, null, 3));
+  lazySpr('fly8', () => buildArt8(FLY_ART, swarmRedPal(FLY_ART), 3));
   lazySpr('fly', () => SPR.fly8[2].walk);
   // vrtár roja z PixelLabu (burrow-art.js, útok dorobený tools/ram-insect-anim.py): výpad vrtákom, iskry
-  lazySpr('burrow8', () => { const set = buildArt8(BURROW_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
+  lazySpr('burrow8', () => { const set = buildArt8(BURROW_ART, swarmRedPal(BURROW_ART), 2.5); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
   lazySpr('burrow', () => SPR.burrow8[2].walk);
   // matka kukiel roja z PixelLabu (brood-art.js, útok dorobený tools/ram-insect-anim.py) a jej vajíčko (egg-art.js)
-  lazySpr('brood8', () => { const set = buildArt8(BROOD_ART, null, 2); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
+  lazySpr('brood8', () => { const set = buildArt8(BROOD_ART, swarmRedPal(BROOD_ART), 2); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.3; return set; });
   lazySpr('brood', () => SPR.brood8[2].walk);
   // strážca kryštálu, boss roja z PixelLabu (guardian-art.js, chôdza a útok dorobené tools/guardian-anim.py zo smerov)
-  lazySpr('guardian8', () => { const set = buildArt8(GUARDIAN_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.35; return set; });
+  lazySpr('guardian8', () => { const set = buildArt8(GUARDIAN_ART, swarmRedPal(GUARDIAN_ART), 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.35; return set; });
   lazySpr('guardian', () => SPR.guardian8[2].walk);
   lazySpr('egg', () => [artBuilding(EGG_ART, 0, false)]);
   // úľový koloss, obor roja z PixelLabu (colossus-art.js, útok dorobený tools/ram-insect-anim.py)
-  lazySpr('colossus8', () => { const set = buildArt8(COLOSSUS_ART, null, 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.4; return set; });
+  lazySpr('colossus8', () => { const set = buildArt8(COLOSSUS_ART, swarmRedPal(COLOSSUS_ART), 3); for (const v of set) v.idle = v.walk[0]; set.slashT = 0.4; return set; });
   lazySpr('colossus', () => SPR.colossus8[2].walk);
   // kyselinová bomba roja z PixelLabu (bomb-art.js, napučanie pred výbuchom dorobené tools/bomb-anim.py)
-  lazySpr('acidbomb8', () => { const set = buildArt8(BOMB_ART, null, 2.5); for (const v of set) v.idle = v.walk[0]; return set; });
+  lazySpr('acidbomb8', () => { const set = buildArt8(BOMB_ART, swarmRedPal(BOMB_ART), 2.5); for (const v of set) v.idle = v.walk[0]; return set; });
   lazySpr('acidbomb', () => SPR.acidbomb8[2].walk); // vajíčko: jedna kresba (SPR.x[0] = rozmery pri spawnEnemy)
   // goblin-opravár z PixelLabu, jemná kresba (gobrepair-art.js): Dielňa za orkov, atk = 4 údery paličkou pri oprave
   lazySpr('gobrepair8', () => buildArt8(GOBREPAIR_ART, null, 3));

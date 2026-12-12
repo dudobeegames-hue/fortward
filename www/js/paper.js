@@ -16,7 +16,7 @@ const PAPER = (() => {
     elf:    R(['#2e4a22', '#3e6030', '#527a3e', '#6a9450', '#84ac64', '#9ec07c', '#b4d096', '#c8deae', '#dae8c4']),
     desert: R(['#6a4a1e', '#86602a', '#a27a38', '#bc944a', '#d0aa60', '#dcbe7a', '#e6ce96', '#eedcb0', '#f4e6c6']),
     undead: R(['#3a3446', '#4e465c', '#645a72', '#7c7088', '#94889e', '#aca0b4', '#c0b6c6', '#d0c8d4', '#ded8e0']),
-    swarm:  R(['#2a1036', '#3c1a4c', '#52245e', '#6a3076', '#84408e', '#9c58a6', '#b476bc', '#ca98d0', '#dcbade']), // roj a územia v jeho moci: fialová
+    swarm:  R(['#360e10', '#4c1a1a', '#5e2422', '#76302c', '#8e403a', '#a6584e', '#bc7668', '#d09888', '#e0baae']), // roj a územia v jeho moci: červená (2026-12-12)
   };
   const INK = hexRGB('#2a1c10'), INK2 = hexRGB('#5a4028'), INKR = hexRGB('#8a2614'), INKR2 = hexRGB('#b44a2a'), SNOWP = hexRGB('#fbf4dc');
   const OLIVE = hexRGB('#5c6438'), JUNG = hexRGB('#3c5a2a'), PINE = hexRGB('#3e5446'), DUNE = hexRGB('#c8a464');
@@ -340,13 +340,13 @@ const PAPER = (() => {
   // ---- živá (kreslená) mapa územia v štýle mapy domovského ostrova: more s plytčinami a príbojom, pláže, tráva, lesy zo
   // stromčekov s obrysom, štíty hôr, krajina podľa územia (hlina, ľad, púšť, prales, popol, úľ); hranice provincií ako pás
   // vo farbe toho, kto provinciu drží. Vracia aj miesta príboja a hrebeňov vĺn (hra ich kreslí pohyblivo) ----
-  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [70, 214, 200], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [168, 70, 210] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
+  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [70, 214, 200], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [214, 52, 46] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
   const LR = {
     ice:    R(['#5a7a9a', '#7a9ab8', '#9ab8d0', '#c0d8e8', '#e0eef6', '#f8fcff']),
-    hive:   R(['#200c26', '#34143e', '#4c1e5a', '#682a78', '#8a3c98', '#ae5ab8']),
+    hive:   R(['#260c0c', '#3e1414', '#5a1e1c', '#782a26', '#983c34', '#b85a4e']),
     iceRock: R(['#1e2a3a', '#2e4058', '#44607a', '#5e7e98', '#7e9cb4', '#a0bccc', '#c6dce6', '#e6f2f8', '#f8fcff']), // ľadové hory: modrastý ľad a sneh
   };
-  const HIVE_GLOW = hexRGB('#e878ff');
+  const HIVE_GLOW = hexRGB('#ff7868');
   function paintLive(G0, opts) {
     const { W, H, N, seed, land, prov, provs, sd, ld, pd, terr } = G0, sea = k => land[k] < 0;
     const raceOf = opts.raceOf || (i => provs[i].race);
