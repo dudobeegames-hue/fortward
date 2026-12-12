@@ -61,12 +61,12 @@ const CAMP_PIECES = {
     gatehouse:{ role: 'wall',    name: 'Brána',           spr: o => gateSprite(o.mask != null ? o.mask : 10, campLvl(o)), hp: 1.5, dy: 2, lvlArt: true },
     hall:     { role: 'keep',    name: 'Radnica',         spr: o => BSPR.hall[campLvl(o)], size: [3, 3], lvlArt: true },
   },
-  undead: { // stavby nemŕtvych (Popolavý ostrov): budovy hráča za nemŕtvych z PixelLabu (USPR); liahne vypúšťajú druhy hordy z vĺn
-    barracks: { role: 'spawn', unit: ['orc', 'brute'], opts: { orc: 'orkovia', brute: 'surovci' }, name: 'Čierne mauzóleum', spr: () => USPR.barracks || BSPR.barracks },
-    range:    { role: 'spawn', unit: 'garcher', label: 'lukostrelci', name: 'Kostená strelnica', spr: () => USPR.range || BSPR.range },
-    stables:  { role: 'spawn', unit: 'wolf', label: 'vlčí jazdci', name: 'Kostené stajne', spr: () => USPR.stables || BSPR.stables },
-    falconry: { role: 'spawn', unit: 'bat', label: 'netopiere', name: 'Kolumbárium', spr: () => USPR.falconry || BSPR.falconry },
-    chapel:   { role: 'spawn', unit: 'shaman', label: 'šamani', name: 'Krypta nekromanta', spr: () => USPR.chapel || BSPR.chapel },
+  undead: { // stavby nemŕtvych (Popolavý ostrov): budovy hráča za nemŕtvych z PixelLabu (USPR); liahne vypúšťajú druhy z vĺn vo vzhľade nemŕtvych (UNDEAD_FOE_SPR v hre)
+    barracks: { role: 'spawn', unit: ['orc', 'brute'], opts: { orc: 'prízrační rytieri', brute: 'čierni kopijníci' }, name: 'Čierne mauzóleum', spr: () => USPR.barracks || BSPR.barracks },
+    range:    { role: 'spawn', unit: 'garcher', label: 'kostení lukostrelci', name: 'Kostená strelnica', spr: () => USPR.range || BSPR.range },
+    stables:  { role: 'spawn', unit: 'wolf', label: 'kostení jazdci', name: 'Kostené stajne', spr: () => USPR.stables || BSPR.stables },
+    falconry: { role: 'spawn', unit: 'bat', label: 'duchovia', name: 'Kolumbárium', spr: () => USPR.falconry || BSPR.falconry },
+    chapel:   { role: 'spawn', unit: 'shaman', label: 'nekromanti', name: 'Krypta nekromanta', spr: () => USPR.chapel || BSPR.chapel },
     workshop: { role: 'support', name: 'Hrobárska dielňa', spr: () => USPR.workshop || BSPR.workshop }, // ako v hre opravuje
     tower:    { role: 'tower',   name: 'Strážna veža',    spr: o => (USPR.tower || BSPR.tower)[campLvl(o)], lvlArt: true },
     mage:     { role: 'tower',   name: 'Duchová veža',    spr: o => (USPR.pitch || BSPR.mage)[campLvl(o)], lvlArt: true },

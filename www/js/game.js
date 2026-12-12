@@ -187,7 +187,7 @@
     mammoth:  { spr: 'mammoth',  hp: 1500, speed: 7, atk: 40,  atkCd: 1.4, gold: 150, blood: '#62a03a', boss: true, giant: true, howdah: true, title: 'Vojnový mamut' },
   };
   // odkiaľ letí strela strelca hordy: pľuvač roja z rúrky podľa smeru, kam hľadí (spitter8 .mouth), ostatní spred hrude
-  const acidMouth = e => { const s = e.d.acid && SPR[foeSpr(e.d.spr) + '8']; return s && s[e.face8 == null ? 2 : e.face8].mouth || { dx: 0, dy: -8 }; };
+  const acidMouth = e => { const s = e.d.acid && SPR[foeSpr(e.d.spr, e) + '8']; return s && s[e.face8 == null ? 2 : e.face8].mouth || { dx: 0, dy: -8 }; };
   const HUNT_R = 70; // lovec (trubec roja) si všimne jednotku či hrdinu do tejto vzdialenosti
   const GIANT_ARMOR = 0.3, GIANT_SIEGE = 1.6; // násobok poškodenia obra: bežné zásahy / obliehacie stroje
   // obri v misiách: { misia: { vlna: [druhy] } } – v 5. vlne nahradia vojvodcu, v 10. prídu popri ňom
@@ -829,7 +829,7 @@
   const HORDE_SPR = { goblin: 'gobknife', warlord: 'chief', orcKing: 'bearlord' }; // za ľudí: goblin s nožíkom, vojvodca = náčelník, veľkráľ = medvedí vojvoda (jemná kresba z PixelLabu)
   // piesočný ostrov: vlastní nakazení piesoční ľudia (zatiaľ dve jednotky z PixelLabu), ostatné druhy ešte orkovia
   const DESERT_SPR = { goblin: 'dualblade', orc: 'desertwar', garcher: 'rifleman' }, DESERT_KIN = { dualblade: 1, desertwar: 1, rifleman: 1 };
-  const isGun = e => foeSpr(e.d.spr) === 'rifleman'; // púštny strelec strieľa z pušky: zásah hneď pri výstrele, bez strely
+  const isGun = e => foeSpr(e.d.spr, e) === 'rifleman'; // púštny strelec strieľa z pušky: zásah hneď pri výstrele, bez strely
   function gunShot(e, tgt, tx) {
     e._shotAt = performance.now(); // snímky výstrelu (záblesk, spätný ráz) podľa času výstrelu
     const mo = acidMouth(e);
@@ -838,7 +838,14 @@
     else if (tgt.kind) { if (st.blds.includes(tgt)) hitBuilding(tgt, e.d.atk); }
     else if (!tgt.dead) hitUnit(tgt, e.d.atk);
   }
-  const foeSpr = k => (st.mission && landOfMission(st.mission).race === 'desert' && DESERT_SPR[k]) || (foeRace() === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k;
+  // nemŕtvi nepriatelia (Popolavý ostrov, tábory nemŕtvych): jednotky nemŕtvych z PixelLabu (kostlivec, prízračný rytier, čierny kopijník, …)
+  const UNDEAD_FOE_SPR = { goblin: 'skel', orc: 'uphantom', brute: 'ulancer', garcher: 'uarcher', bat: 'ughost', shaman: 'unec', wolf: 'urider', bear: 'urider', sapper: 'ugrave',
+    warlord: 'udk', orcKing: 'uking', ram: 'uSiegeRam', giantRam: 'uSiegeRam' };
+  // vzhľad nepriateľa podľa rasy: kto vyjde z budovy tábora, je rasy tábora (e.look); kto príde zhora, je rasy územia (ľudské budovy – len ľudia, orkské – orkovia …)
+  const foeLook = (m = st.mission) => { const r = m ? landOfMission(m).race : null; return r === 'desert' || r === 'undead' ? r : foeRace(m); };
+  const lookOf = e => (e && e.look) || foeLook();
+  const foeSpr = (k, e) => { const L = lookOf(e);
+    return (L === 'desert' && DESERT_SPR[k]) || (L === 'undead' && UNDEAD_FOE_SPR[k] && SPR[UNDEAD_FOE_SPR[k] + '8'] && UNDEAD_FOE_SPR[k]) || (L === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k; };
   // nové druhy nepriateľov podľa čísla misie; veľkráľ (kľúč 10) prichádza v hlavnom meste vlastného územia (jeho posledná misia)
   const enemyIntro = m => {
     const D = foeRace(m) === 'human' ? (isOrc() ? ORC_ENEMY_INTRO : HUMAN_FOE_INTRO) : (isOrc() ? ORC_FOE_INTRO : ENEMY_INTRO), cap = landLast(LANDS[0]);
@@ -1264,6 +1271,7 @@
     const live = all.filter(o => o.hp > 0);
     if (!live.length) return;
     const o = live[Math.floor(Math.random() * live.length)], e = spawnEnemy(item);
+    e.look = campRace(); // z budovy tábora vyjde jednotka rasy tábora
     e.x = o.x + (Math.random() - 0.5) * 6; e.y = o.y + 3;
     { const t = tileAt(e.x, e.y); if (campWallFoe(t.c, t.r)) e.y = o.y - 2; } // liaheň tesne za hradbou: vyjde na svojom políčku, nie v hradbe
     for (let k = 0; k < 6; k++) part(o.x, o.y, (Math.random() - 0.5) * 24, -Math.random() * 12, 0.4, '#c6a272', 40);
@@ -1504,7 +1512,7 @@
       return;
     }
     if (u.siege === 'cat') {
-      if (giant && foeSpr(giant.d.spr) === 'siegeTower') { giant = null; camp = nearestCampPart(u.x, u.y); } // na obliehaciu vežu nestrieľa
+      if (giant && foeSpr(giant.d.spr, giant) === 'siegeTower') { giant = null; camp = nearestCampPart(u.x, u.y); } // na obliehaciu vežu nestrieľa
       // strieľa len na cieľ na dostrel a nanajvýš 2 polia vodorovne od svojej osi (nie šikmo cez pol bojiska)
       const reach = (t, add) => t && Math.hypot(t.x - u.x, t.y - u.y) <= SIEGE.cat.range + add && Math.abs(t.x - u.x) <= 2 * T;
       if (u.cd <= 0) { // obor na dostrel, inak stavba tábora – do bežnej hordy nestrieľa
@@ -3864,7 +3872,7 @@
   const HEAL_RANGE = 40; // mních lieči kúzlom z tejto vzdialenosti
   // liečenie hordy (šaman, mních, totem tábora): stroje (baranidlá, obliehacia veža) sa liečiť nedajú; obor (mamut) sa lieči
   // ako keby mal najviac 200 zdravia – percento z jeho obrovského zdravia by ho liečilo rýchlejšie, než ho hráč stihne zraniť
-  const healable = o => !o.d.ram && foeSpr(o.d.spr) !== 'siegeTower' && foeSpr(o.d.spr) !== 'siegeRam';
+  const healable = o => !o.d.ram && foeSpr(o.d.spr, o) !== 'siegeTower' && foeSpr(o.d.spr, o) !== 'siegeRam';
   const healBase = o => o.d.giant ? Math.min(o.max, 200) : o.max;
   // orkský šaman (hráč za orkov): pri zranených zapichne palicu-totem a 5 s stojí – aura lieči a posilňuje bojovníkov okolo;
   // keď šamana zabijú, aura hneď zhasne. Potom chvíľu oddychuje, kým zapichne znova
@@ -4923,7 +4931,7 @@
   let enemyN = 0; // poradové číslo nepriateľa (stále poradie pri rovnakej hĺbke)
   // nepriatelia z rás sú ovládnutí rojom: nakazená sada (fialová, oči, kryštály); hmyz roja je roj sám
   const SWARM_KIN = { guardian: 1, acidbomb: 1, colossus: 1, brood: 1, egg: 1, burrow: 1, fly: 1, shieldb: 1, spitter: 1, drone: 1 }; // sprity hmyzu (d.spr)
-  const foeSet8 = e => { const k = foeSpr(e.d.spr), s = SPR[k + '8']; return s && !SWARM_KIN[e.d.spr] ? infectSet(s, DESERT_KIN[k] ? 'desert' : foeRace()) : s; };
+  const foeSet8 = e => { const k = foeSpr(e.d.spr, e), s = SPR[k + '8'], L = lookOf(e); return s && !SWARM_KIN[e.d.spr] ? infectSet(s, DESERT_KIN[k] ? 'desert' : L === 'undead' || L === 'human' ? L : 'orc') : s; };
   // svit očí a kryštálov nakazenej snímky: pomalý pulz, raz za čas záblesk
   function drawInfGlow(fr, x, y, time, ph) {
     if (!fr.glow) return;
@@ -4963,7 +4971,7 @@
       if (e.stunT > 0) drawEnemyStun(e, Math.round(e.y - e.h), time);
       return;
     }
-    const frames = SPR[foeSpr(e.d.spr)];
+    const frames = SPR[foeSpr(e.d.spr, e)];
     if (e.aura || (e.d.guardian && e.screamT > 0)) { // posilnený strážcom kryštálu: jemná červená žiara pod ním (pri výkriku žiari strážca)
       g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,60,80,' + (e.d.guardian ? 0.35 : 0.12 + Math.sin(time * 6 + (e.ph || 0)) * 0.05) + ')';
       g.beginPath(); g.ellipse(e.x, e.y - (e.d.guardian ? 16 : 2), e.d.guardian ? 22 : e.w * 0.45, e.d.guardian ? 20 : 3, 0, 0, 6.29); g.fill(); g.globalCompositeOperation = 'source-over';
@@ -4975,7 +4983,11 @@
       g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, Math.round((e.x - fr.w / 2 + sh) * 2) / 2, Math.round((e.y - fr.h + 1) * 2) / 2, fr.w, fr.h);
       return;
     }
-    if (e.d.fly && foeSpr(e.d.spr) === 'falcon') { // za orkov: ľudský sokol, pred zásahom strmhlav, pri zásahu pazúry
+    if (e.d.fly && foeSpr(e.d.spr, e) === 'ughost' && SPR.ughost8) { // nemŕtvi: duch namiesto netopiera (ako duch z kolumbária hráča)
+      drawBat8(e, falconFrame(e, time, SPR.ughost8, e.lunge > 0 ? 1 : e.attacking && e.atk < 0.3 ? 0 : null), time, e.ph);
+      return;
+    }
+    if (e.d.fly && foeSpr(e.d.spr, e) === 'falcon') { // za orkov: ľudský sokol, pred zásahom strmhlav, pri zásahu pazúry
       drawBat8(e, falconFrame(e, time, SPR.falcon8, e.lunge > 0 ? 1 : e.attacking && e.atk < 0.3 ? 0 : null), time, e.ph);
       return;
     }
@@ -4991,7 +5003,7 @@
     }
     const walking = !e.attacking && !e.foe;
     const fi = walking ? Math.floor(e.anim) % 2 : 0;
-    const healing = e.healTgt && !e.healTgt.dead && SPR.monkCast && foeSpr(e.d.spr) === 'monk'; // ľudský mních lieči so zdvihnutou palicou
+    const healing = e.healTgt && !e.healTgt.dead && SPR.monkCast && foeSpr(e.d.spr, e) === 'monk'; // ľudský mních lieči so zdvihnutou palicou
     const fr = healing ? SPR.monkCast[0] : frames[fi];
     const x = Math.round(e.x - fr.w / 2);
     const y = Math.round(e.y - fr.h + (e.lunge > 0 ? 2 : 0) + (walking && fi ? 1 : 0));
@@ -7814,10 +7826,10 @@
       if (fx.big) objs.push({ y: 9988, f: () => { const p = (performance.now() - fx.at) / 1000; if (p > DRAIN_GLOW) return; const e = fx.e, op = g.globalCompositeOperation; g.globalCompositeOperation = 'lighter'; drawSoulPull(fx, !e || e.dead ? fx.x : e.x, !e || e.dead ? fx.y : e.y, p, 1 - p / DRAIN_GLOW); g.globalAlpha = 1; g.globalCompositeOperation = op; } }); // prúd duše do dlane pána duchov nad všetkým
     }
     for (const e of st.enemies) {
-      objs.push({ y: e.d.fly ? 9990 : dpt(e), id: 1e5 + (e._id || (e._id = ++enemyN)), f: () => { sunk(e, () => drawEnemy(e, time)); if (e.healTgt && !e.healTgt.dead && foeSpr(e.d.spr) === 'monk' && !SPR.monk8) drawStaffGlow(e, time); } }); // letci (netopiere) sa kreslia ponad hradby a stavby
+      objs.push({ y: e.d.fly ? 9990 : dpt(e), id: 1e5 + (e._id || (e._id = ++enemyN)), f: () => { sunk(e, () => drawEnemy(e, time)); if (e.healTgt && !e.healTgt.dead && foeSpr(e.d.spr, e) === 'monk' && !SPR.monk8) drawStaffGlow(e, time); } }); // letci (netopiere) sa kreslia ponad hradby a stavby
     for (const e of st.burrows || []) objs.push({ y: e.y - 0.5, f: () => drawBurrow(e, time) }); // vrtáre pod zemou
       const t = e.healTgt; // aura liečeného (ako pri mníchovi hráča)
-      if (t && !t.dead && !e.dead && foeSpr(e.d.spr) === 'monk') objs.push({ y: t.y - healAuraH(t) - 1, f: () => drawHealAura(e, t, time) });
+      if (t && !t.dead && !e.dead && foeSpr(e.d.spr, e) === 'monk') objs.push({ y: t.y - healAuraH(t) - 1, f: () => drawHealAura(e, t, time) });
     }
     for (const tm of st.totems || []) objs.push({ y: tm.y, f: () => drawTotem(tm, time) }); // totem duchov šamana
     if (st.camp) {
@@ -9069,7 +9081,7 @@
       o.spT = 10 + Math.random() * 4;
       if (live >= 4 * GUARD_PER + spawns.length || st.enemies.filter(e => !e.dead && e.from === o).length >= GUARD_PER) continue;
       const types = o.units || [].concat(o.skin.unit), e = spawnEnemy({ type: types[Math.floor(Math.random() * types.length)], hpMul: st.assaultHp });
-      e.x = o.x + (Math.random() - 0.5) * 6; e.y = o.y - 2; e.from = o; // vyjde v liahni (pod ňou môže byť hradba)
+      e.x = o.x + (Math.random() - 0.5) * 6; e.y = o.y - 2; e.from = o; e.look = campRace(); // vyjde v liahni (rasy tábora) (pod ňou môže byť hradba)
       e.guard = { x: Math.max(G.gx0 + 6, Math.min(G.gx0 + G.cols * T - 6, o.x + (Math.random() - 0.5) * 20)), y: o.y + 8 + Math.random() * 14 };
       { const gt = tileAt(e.guard.x, e.guard.y), cb = campBlocks(); if (cb[gt.r * G.cols + gt.c]) e.guard = { x: o.x, y: o.y + 3 }; } // strážne miesto nie v hradbe
       for (let k = 0; k < 6; k++) part(o.x, o.y, (Math.random() - 0.5) * 24, -Math.random() * 12, 0.4, '#c6a272', 40);
@@ -9078,7 +9090,7 @@
     if (keep && keep.hp > 0 && keep.hp < keep.max * 0.5 && !st.assaultKing) { // srdce pod polovicou: z hradu vyrazí veľkráľ
       st.assaultKing = true;
       const e = spawnEnemy({ type: 'orcKing', hpMul: TIERS[st.tier || 0].hp * 0.75 });
-      e.x = keep.x; e.y = keep.y + 4; e.guard = { x: keep.x, y: keep.y + 14 }; banner((foeRace() === 'human' ? 'Veliteľ jazdy' : ENEMY.orcKing.name) + ' vyrazil z hradu!');
+      e.x = keep.x; e.y = keep.y + 4; e.look = campRace(); e.guard = { x: keep.x, y: keep.y + 14 }; banner((foeRace() === 'human' ? 'Veliteľ jazdy' : ENEMY.orcKing.name) + ' vyrazil z hradu!');
     }
     if (!C.parts.some(o => o.role === 'keep' && o.hp > 0)) { missionWon(); return; }
     if (!st.soldiers.some(u => !u.dead && !u.helper)) gameOver(); // padol posledný vojak (hrdina sám hrad nedobyje)
@@ -10007,7 +10019,7 @@
     { name: 'Púštny ľud', key: 'pustny',    state: 'gem', price: 500, desc: 'Jazdci púšte, šable a spaľujúce slnko.',         perks: ['jazda', 'šable', 'oázy'] },
     { name: 'Severania',  key: 'severania', state: 'gem', price: 500, desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },
   ];
-  const CREST_AT = {"ludia": [29, 26], "orkovia": [26, 26], "nemrtvi": [26, 26], "elfovia": [29, 26], "pustny": [29, 26], "severania": [30, 26]}; // ľavý horný roh erbu na podstavci 96×112
+  const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [26, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)
   const crestURL = r => 'img/erby/' + r.key + '.png';
   // ---- menu: 4 pozície na uloženie ----
   // červený pixelový kôš na vymazanie pozície (14×16 bodov)
@@ -10120,7 +10132,7 @@
     if (!raceStand) {
       raceStand = document.createElement('div'); raceStand.className = 'rStand';
       raceStand.innerHTML = '<img class="rBase" src="img/erby/stand.png" alt="">' +
-        '<img class="rChain" src="' + FINE_ICONS.lock + '" alt="" style="left:80px;top:96px;width:32px;height:32px"><div class="rName"></div>';
+        '<img class="rChain" src="' + FINE_ICONS.lock + '" alt="" style="left:106px;top:113px;width:32px;height:32px"><div class="rName"></div>';
       raceCrests = RACES.map((r, i) => {
         const c = document.createElement('img'); c.className = 'rCrest' + (r.state === 'open' ? '' : ' lk'); c.alt = '';
         const [cx, cy] = CREST_AT[r.key];
@@ -10142,7 +10154,7 @@
     raceCrests.forEach((c, j) => {
       let o = j - raceCur; if (o > 3) o -= RACES.length; if (o < -3) o += RACES.length;
       const far = Math.abs(o) > 1;
-      c.style.transform = 'translateX(' + (o * 150) + 'px) scale(' + (o ? 0.62 : 1) + ')';
+      c.style.transform = 'translateX(' + (o * 172) + 'px) scale(' + (o ? 0.6 : 1) + ')';
       c.style.opacity = far ? 0 : 1;
       c.style.zIndex = o ? 1 : 5;
       c.style.pointerEvents = far ? 'none' : '';
