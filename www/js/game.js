@@ -3489,7 +3489,7 @@
   const wallDrop = wl => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && UNDEAD_WALL_ART.lv[wl] ? UNDEAD_WALL_DROP[wl] || 0 : 0;
   const wallVCxC = new Map(); // stred zvislého úseku hradby v bodoch podľa kresby (nemŕtvi: širšia vežička posunie úsek ďalej k okraju políčka)
   function wallVCx(wl, sd) {
-    const a = wallArtOf(), lv = a && a.lv && a.lv[wallArtLv(wl)], key = (a === WALL_ART ? 'h' : a === (typeof ORC_WALL_ART !== 'undefined' && ORC_WALL_ART) ? 'o' : 'u') + wl + ':' + sd;
+    const a = wallArtOf(), lv = a && a.lv && a.lv[wallArtLv(wl)], key = (a === WALL_ART ? 'h' : a === (typeof ORC_WALL_ART !== 'undefined' && ORC_WALL_ART) ? 'o' : PLAY_RACE) + wl + ':' + sd;
     if (!lv) return sd === 1 ? 7 : sd === 2 ? 9 : 8;
     if (!wallVCxC.has(key)) { let x0 = 99, x1 = -1; for (const r of lv[5 + 16 * sd]) for (let x = 0; x < r.length; x++) if (r[x] !== '.') { if (x < x0) x0 = x; if (x > x1) x1 = x; } wallVCxC.set(key, x1 < 0 ? 8 : (x0 + x1 + 1) / 4); }
     return wallVCxC.get(key);
@@ -5852,9 +5852,9 @@
   }
   // hradba na políčku (x, y): spodok 2 body pod políčkom, jemná kresba je vyššia ako stará (24 bodov)
   // strana od hradu pre zvislý úsek hradby: 1 = vľavo (úsek pri ľavom okraji políčka), 2 = vpravo (pri pravom), 0 = nad/pod hradom (v strede)
-  let uwMix = null; // nemŕtvi: údaje hradieb (hrúbka, riadok čela) po úrovniach – vlastné z undead-wall-art.js, chýbajúce ľudské
-  const undeadWallArt = () => uwMix || (uwMix = { pad: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] ? UNDEAD_WALL_ART.pad || 0 : 0), lv: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] || WALL_ART.lv[l]), thick: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] ? UNDEAD_WALL_ART.thick[l] : WALL_ART.thick && WALL_ART.thick[l]), front: [0, 1, 2, 3, 4].map(l => UNDEAD_WALL_ART.lv[l] ? UNDEAD_WALL_ART.front[l] : WALL_ART.front && WALL_ART.front[l]) });
-  const wallArtOf = () => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? undeadWallArt() : BUILD_RACE === 'orc' ? (typeof ORC_WALL_ART !== 'undefined' ? ORC_WALL_ART : null) : (typeof WALL_ART !== 'undefined' ? WALL_ART : null);
+  const wallMix = new Map(); // nemŕtvi a púštni: údaje hradieb (hrúbka, riadok čela) po úrovniach – vlastné z ich *-wall-art.js, chýbajúce úrovne ľudské
+  const mixWallArt = A => wallMix.get(A) || (wallMix.set(A, { pad: [0, 1, 2, 3, 4].map(l => A.lv[l] ? A.pad || 0 : 0), lv: [0, 1, 2, 3, 4].map(l => A.lv[l] || WALL_ART.lv[l]), thick: [0, 1, 2, 3, 4].map(l => A.lv[l] ? A.thick[l] : WALL_ART.thick && WALL_ART.thick[l]), front: [0, 1, 2, 3, 4].map(l => A.lv[l] ? A.front[l] : WALL_ART.front && WALL_ART.front[l]) }), wallMix.get(A));
+  const wallArtOf = () => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(UNDEAD_WALL_ART) : PLAY_RACE === 'desert' && typeof DESERT_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(DESERT_WALL_ART) : BUILD_RACE === 'orc' ? (typeof ORC_WALL_ART !== 'undefined' ? ORC_WALL_ART : null) : (typeof WALL_ART !== 'undefined' ? WALL_ART : null);
   const wallArtLv = wl => BUILD_RACE === 'orc' ? orcWallArtIdx(wl) : wl; // za orkov 3 podoby hradieb na 5 úrovní
   const wallThick = wl => { const a = wallArtOf(); return a && a.thick && a.thick[wallArtLv(wl)]; }; // hradba s ochodzou (strelec na nej stojí celý)
   const wallPad = wl => { const a = wallArtOf(), p = a && a.pad; return Array.isArray(p) ? p[wallArtLv(wl)] || 0 : p || 0; }; // riadky navyše nad rámom 64 px (vysoká vežička UWT4)
@@ -6309,7 +6309,9 @@
       return;
     }
     if (p.k === 'arrow' || p.k === 'farrow') {
-      const cols = p.k === 'farrow' ? ['#fff070', '#f89838', '#d83818', '#6e4422', '#f89838', '#d83818'] : ['#f4f4f8', '#a86c38', '#a86c38', '#6e4422', '#ffffff', '#e84838'];
+      const cols = p.k === 'farrow' ? ['#fff070', '#f89838', '#d83818', '#6e4422', '#f89838', '#d83818'] : ['#f4f4f8', '#c8ccd8', '#8a5428', '#6e4422', '#ffffff', '#e84838'];
+      const ol = Math.abs(p.vx) > Math.abs(p.vy) ? [0, 0.5] : [0.5, 0]; // tmavý lem pod šípom (bokom pri zvislom letu), aby bol vidieť aj na svetlom piesku
+      for (let k = 0; k < 12; k++) for (const sg of [1, -1]) fpx(p.x - p.vx * k / 2 + ol[0] * sg, p.y - p.vy * k / 2 + ol[1] * sg, 'rgba(28,18,10,0.85)'); // lem z oboch strán
       for (let k = 0; k < 12; k++) fpx(p.x - p.vx * k / 2, p.y - p.vy * k / 2, cols[k >> 1]); // jemná čiara šípu
     } else if (p.k === 'bolt') {
       const cols = ['#ffffff', '#bcc0cc', '#4a4e60', '#4a4e60', '#4a4e60'];
@@ -6588,7 +6590,9 @@
   const provState = i => { const num = missionAt(i); return num < st.unlocked || (num === 1 && curLand() === LANDS[0]) ? 'ours' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
-  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46], undead: [53, 221, 218], desert: [255, 214, 80] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  const SWARM_BAND = 0.45; // pás roja na hraniciach je tlmený (menej výrazný ako farba hráča)
+  const PROV_KEYS = ['blue', 'red', 'purple', 'undead', 'desert'], ownKey = () => ({ orc: 'red', undead: 'undead', desert: 'desert' })[landRace()] || 'blue'; // pás pri hraniciach vo farbe rasy hráča (vlajky): ľudia modrá, orkovia oranžová, nemŕtvi tyrkysová, púštni zlatá
   // jemná mapa (island.provR): pásy po polovičných bodoch, plynulejší nábeh farby, každý pás orezaný na svoju provinciu
   const BAND_F = [0.92, 0.8, 0.62, 0.46, 0.32, 0.2, 0.1];
   function provLayersFine() {
@@ -6608,20 +6612,20 @@
         dist[ni] = dv; q.push(ni);
       }
     }
-    const L = { blue: [], red: [], purple: [] };
+    const L = Object.fromEntries(PROV_KEYS.map(k => [k, []]));
     for (let i = 0; i < n; i++) {
       let x0 = FWd, y0 = FHd, x1 = -1, y1 = -1;
       for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_F.length) { const x = k % FWd, y = (k / FWd) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
       x0 -= x0 % R; y0 -= y0 % R; // začiatok na celom bode
       const w = x1 - x0 + 1 + R, h = y1 - y0 + 1 + R;
-      for (const key of ['blue', 'red', 'purple']) {
+      for (const key of PROV_KEYS) {
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const x = c.getContext('2d'), id = x.createImageData(w, h), [r, gg, b] = PROV_COL[key];
         for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
           if (x0 + xx >= FWd || y0 + yy >= FHd) continue;
           const k = (y0 + yy) * FWd + x0 + xx; if (P[k] !== i || dist[k] >= BAND_F.length) continue;
-          const o = (yy * w + xx) * 4; id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = BAND_F[dist[k]] * 255;
+          const o = (yy * w + xx) * 4; id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = BAND_F[dist[k]] * 255 * (key === 'purple' ? SWARM_BAND : 1);
         }
         x.putImageData(id, 0, 0);
         L[key][i] = { c, x: x0 / R, y: y0 / R, w: w / R, h: h / R };
@@ -6650,10 +6654,10 @@
         dist[ni] = dv; q.push(ni);
       }
     }
-    const L = { blue: [], red: [], purple: [] };
-    for (let i = 0; i < n; i++) for (const key of ['blue', 'red', 'purple']) {
+    const L = Object.fromEntries(PROV_KEYS.map(k => [k, []]));
+    for (let i = 0; i < n; i++) for (const key of PROV_KEYS) {
       const c = mk(), x = c.getContext('2d'), id = x.createImageData(MW, MH), [r, gg, b] = PROV_COL[key];
-      for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_A.length) { id.data[k * 4] = r; id.data[k * 4 + 1] = gg; id.data[k * 4 + 2] = b; id.data[k * 4 + 3] = BAND_A[dist[k]] * 255; }
+      for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_A.length) { id.data[k * 4] = r; id.data[k * 4 + 1] = gg; id.data[k * 4 + 2] = b; id.data[k * 4 + 3] = BAND_A[dist[k]] * 255 * (key === 'purple' ? SWARM_BAND : 1); }
       x.putImageData(id, 0, 0); L[key][i] = c;
     }
     island.layers = L;
@@ -6696,7 +6700,7 @@
   function drawProvince(i, state, time, ctx) {
     const L = provLayers(), c = ctx || g;
     // za orkov je územie hráča oranžové a ľudí modré; vlastná rasa v moci roja (domovský ostrov ľudí za ľudí) je fialová
-    const own = isOrc() ? L.red : L.blue, foe = L.purple; // neoslobodené provincie drží roj
+    const own = L[ownKey()], foe = L.purple; // neoslobodené provincie drží roj
     const put = lay => { if (lay.c) c.drawImage(lay.c, lay.x, lay.y, lay.w, lay.h); else c.drawImage(lay, 0, 0); }; // jemné pásy sú orezané
     if (state === 'horde') { put(foe[i]); return; }
     put(own[i]);
@@ -6726,7 +6730,7 @@
   function drawConquerWave() {
     const pa = st.provAnim;
     if (!pa || !island.nodes[pa.i]) return;
-    const D = waveData(pa.i), d = D.id.data, [r, gg, b] = PROV_COL[isOrc() ? 'red' : 'blue'];
+    const D = waveData(pa.i), d = D.id.data, [r, gg, b] = PROV_COL[ownKey()];
     const R = Math.min(1, pa.t / 0.7) * (D.maxD + 8), fade = pa.t < 0.7 ? 1 : 1 - (pa.t - 0.7) / 0.3; // vlna dobehne za 70 % času, potom farba vybledne
     d.fill(0);
     for (let n = 0; n < D.pts.length; n += 2) {
@@ -6774,7 +6778,7 @@
     if (pa || st.mapAnim) return; // nový región začne pulzovať až po prefarbení dobytého a vyšliapaní chodníka
     for (let i = 0; i < island.nodes.length; i++) {
       if (missionAt(i) !== st.unlocked || (pa && pa.i === i)) continue; // pulzuje aj misia 1, hoci jej provincia už je hráča
-      const D = blinkData(i), d = D.id.data, [r, gg, b] = (isDesert() ? [240, 196, 60] : PROV_COL[isOrc() ? 'red' : 'blue']);
+      const D = blinkData(i), d = D.id.data, [r, gg, b] = PROV_COL[ownKey()];
       const br = 0.5 - 0.5 * Math.cos(time * 1.7), breath = br * br * (3 - 2 * br); // plynulé dýchanie (ease in-out), celý okraj naraz
       d.fill(0);
       for (let n = 0; n < D.pts.length; n += 2) {
@@ -7094,7 +7098,7 @@
           if (!hit[pv]) { const gy = (col[0] + col[1] + col[2]) / 3; col = col.map(c => Math.max(0, Math.min(255, gy + (c - gy) * 1.4))); } // držané regióny ešte sýtejšie
           // hranice ako na živej mape: pás vo farbe rasy, ktorá provinciu drží (napadnutá: farba útočníka), v strede tenká tmavá čiara
           const pb = pd[i];
-          if (pb < BAND_A.length) { const bc = PROV_COL[(hit[pv] ? race !== 'orc' : race === 'orc') ? 'red' : 'blue'], al = BAND_A[pb]; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
+          if (pb < BAND_A.length) { const bc = PROV_COL[hit[pv] ? (race === 'orc' ? 'blue' : 'red') : ({ orc: 'red', undead: 'undead', desert: 'desert' })[race] || 'blue'], al = BAND_A[pb]; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
           const x1 = x < PW - 1 ? P[i + 1] : 255, y1 = y < PH - 1 ? P[i + PW] : 255;
           if ((x1 !== 255 && x1 !== pv) || (y1 !== 255 && y1 !== pv)) col = col.map((c, ch) => c + ([24, 18, 12][ch] - c) * 0.59);
         }
@@ -7552,7 +7556,7 @@
   function drawWorldWave(time, ox) {
     const A = st.wwave, t = (time - A.t0) / 2.2;
     if (t >= 1) { st.wwave = { done: true }; return; }
-    const R = Math.min(1, t / 0.8) * (A.maxD + 6), d = A.id.data, [r, gg, b] = PROV_COL[isOrc() ? 'red' : 'blue'];
+    const R = Math.min(1, t / 0.8) * (A.maxD + 6), d = A.id.data, [r, gg, b] = PROV_COL[ownKey()];
     for (let n = 0; n < A.pts.length; n += 3) {
       const k = A.pts[n] * 4, dd = A.pts[n + 1], q = A.pts[n + 2];
       if (dd > R) { d[k] = A.od[q]; d[k + 1] = A.od[q + 1]; d[k + 2] = A.od[q + 2]; d[k + 3] = 255; continue; } // vlna sem ešte nedošla
@@ -8053,6 +8057,12 @@
     falconry: { name: 'Kolumbárium', short: 'Duchovia', desc: 'Z výklenkov vylietajú duchovia – letia ponad hradby a lovia netopiere, šamanov a podkopníkov; strelci ich ľahko zostrelia' },
     pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
   };
+  const DESERT_NAMES = { // púštni: vlastné názvy len tam, kde sa stavba líši
+    chapel: { name: 'Chrám uzdravenia', short: 'Chrám', desc: 'Vyšle kňaza, ktorý chodí za bojovníkmi a hrdinom a lieči ich' },
+    falconry: { name: 'Pavúčie hniezdo', short: 'Pavúky', desc: 'Zo zaborenej svätyne vybiehajú malé rýchle pavúky' }, // zatiaľ vylietajú sokoly – pavúky ako jednotka prídu neskôr
+    mine: { name: 'Pieskovcová baňa', short: 'Baňa', desc: 'Po každej prežitej vlne z nej prinesú zlato' },
+    paving: { name: 'Pieskovcová dlažba', short: 'Pieskovec', desc: 'Veľké kvádre z pieskovca so škárami zanesenými pieskom – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
+  };
   const ORC_NAMES = {
     wall:     { name: 'Drevená hradba',    short: 'Hradba',    desc: 'Zatarasí cestu – ľudia ju musia rozbiť alebo obísť. Vylepšením pribudnú kostené hroty a železné pláty' },
     paving:   { name: 'Doskový chodník',   short: 'Dosky',     desc: 'Hrubé dosky pribité železnými klincami – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
@@ -8095,7 +8105,7 @@
     for (const k in KTYPES) KTYPES[k].name = U.kt[k];
     Object.assign(UNIT_PLURAL, U.plural);
     if (st.hero && !ownsHero(st.hero)) setActiveHero('king');
-    for (const k in BUILD) Object.assign(BUILD[k], HUMAN_NAMES[k], BUILD_RACE === 'orc' ? ORC_NAMES[k] : null, isUndead() ? UNDEAD_NAMES[k] : null);
+    for (const k in BUILD) Object.assign(BUILD[k], HUMAN_NAMES[k], BUILD_RACE === 'orc' ? ORC_NAMES[k] : null, isUndead() ? UNDEAD_NAMES[k] : null, isDesert() ? DESERT_NAMES[k] : null);
     if (previewRace !== PLAY_RACE) { for (const k in previewCache) delete previewCache[k]; previewRace = PLAY_RACE; }
     if (ICONS.tower) { buildingIcons(); unitIcons(); syncHeroIcons(); }
   }
@@ -8606,13 +8616,14 @@
   const paveCache = {};
   function paveAt(px, py, type) { // plátno dlaždice na bode (px, py); kresliť cez drawPave (jemná kresba má plátno 2×)
     type = type || 1;
-    const orc = BUILD_RACE === 'orc', key = (orc ? 'o' : '') + type + ':' + px + ',' + py;
+    const orc = BUILD_RACE === 'orc', desert = PLAY_RACE === 'desert', key = (orc ? 'o' : desert ? 'd' : '') + type + ':' + px + ',' + py; // púštni: pieskovcové kvádre
     if (paveCache[key]) return paveCache[key];
     const S = 2 * T; // dlažba aj orkské dosky v jemnej kresbe (2 pixely na bod); hra ju kreslí na T × T bodov
     const c = document.createElement('canvas'); c.width = S; c.height = S;
     const x2 = c.getContext('2d'), id = x2.createImageData(S, S);
     const put = (x, y, rgb) => { const k = (y * S + x) * 4; id.data[k] = rgb[0]; id.data[k + 1] = rgb[1]; id.data[k + 2] = rgb[2]; id.data[k + 3] = 255; };
     if (orc) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, plankRGB2(2 * px + x, 2 * py + y));
+    else if (desert) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, sandPaveRGB(2 * px + x, 2 * py + y));
     else for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, paveRGB(2 * px + x, 2 * py + y));
     x2.putImageData(id, 0, 0);
     return (paveCache[key] = c);
@@ -10021,9 +10032,9 @@
     { name: 'Ľudia',      key: 'ludia',     state: 'open',            desc: 'Rytieri, kamenné hradby a odvážni hrdinovia.',  perks: ['hradby', 'rytieri', 'hrdinovia'] },
     { name: 'Orkovia',    key: 'orkovia',   state: 'open',            desc: 'Surová sila a nekonečné hordy.',                 perks: ['sila', 'hordy', 'besnenie'] },
     { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'open',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
-    { name: 'Elfovia',    key: 'elfovia',   state: 'gem', price: 500, desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
-    { name: 'Púštny ľud', key: 'pustny',    state: 'open',            desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
-    { name: 'Severania',  key: 'severania', state: 'gem', price: 500, desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },
+    { name: 'Elfovia',    key: 'elfovia',   state: 'soon',            desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
+    { name: 'Púštny ľud', key: 'pustny',    state: 'open',                  desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
+    { name: 'Severania',  key: 'severania', state: 'soon',            desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },
   ];
   const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [26, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)
   const crestURL = r => 'img/erby/' + r.key + '.png';
@@ -10180,7 +10191,7 @@
   }
   function pickRace() {
     const r = RACES[raceCur];
-    if (r.state === 'soon') { toast(r.name + ' prídu v ďalšej verzii'); AUDIO.play('deny'); return; }
+    if (r.state === 'soon') { toast(r.name + ': čoskoro, prídu v aktualizácii'); AUDIO.play('deny'); return; }
     if (r.state === 'gem') { toast('Odomykanie za gemy pripravujeme'); AUDIO.play('deny'); return; }
     AUDIO.play('click');
     raceStand.classList.add('chosen'); // erb sa rozžiari

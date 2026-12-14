@@ -134,6 +134,27 @@ function paveRGB(X, Y) {
   return pickRamp(RAMP.walk, v, X, Y);
 }
 
+// púštna pieskovcová dlažba v jemnej kresbe (pixel X, Y = 2 × bod hry): veľké kvádre 10 × 8 pixelov, rady posunuté o polovicu,
+// škáry zanesené pieskom (nie čierne), obrúsené rohy, svetlá horná a ľavá hrana, zatienená spodná a pravá, jemné póry,
+// občas trhlina a kváder v teplejšom (ružovkastom) odtieni; počíta sa z polohy, takže susedné políčka na seba nadväzujú
+const SANDST = ['#4e3418', '#6e4e26', '#8e6a36', '#ac8646', '#c6a058', '#dab86e', '#eacf8c', '#f6e4b0'].map(hexRGB);
+const SANDST_R = ['#4e3018', '#6e4628', '#906038', '#b07a4a', '#c8925c', '#dcaa72', '#ecc290', '#f6dab0'].map(hexRGB);
+const SAND_JOINT = hexRGB('#9a7a4c'), SAND_JOINT_D = hexRGB('#7a5c34');
+function sandPaveRGB(X, Y) {
+  const BW = 10, BH = 8, row = Math.floor(Y / BH), off = (row & 1) * 5, col = Math.floor((X + off) / BW), ry = Y - row * BH, rx = X + off - col * BW;
+  if (ry === 0 || rx === 0) return hash2(X, Y, 61) > 0.75 ? SAND_JOINT_D : SAND_JOINT;               // škára zanesená pieskom
+  if ((rx === 1 || rx === BW - 1) && (ry === 1 || ry === BH - 1)) return SAND_JOINT;                 // obrúsený roh kvádra
+  const R = hash2(col, row, 62) > 0.82 ? SANDST_R : SANDST;                                          // niektoré kvádre teplejšie
+  let v = 0.52 + (hash2(col, row, 63) - 0.5) * 0.22 + (hash2(X >> 1, Y >> 1, 64) - 0.5) * 0.08;
+  if (ry === 1 || rx === 1) v += 0.16; else if (ry === BH - 1 || rx === BW - 1) v -= 0.16;          // hrany kvádra
+  if (hash2(X, Y, 65) > 0.93) v -= 0.14;                                                             // póry pieskovca
+  if (hash2(col, row, 66) > 0.72) {                                                                  // trhlina šikmo cez kváder
+    const cx = 3 + Math.floor(hash2(col, row, 67) * 4);
+    if (rx === cx + (ry >> 1) && ry >= 2 && ry <= 6) v = 0.2;
+  }
+  return pickRamp(R, Math.max(0, Math.min(1, v)), X, Y);
+}
+
 // G: { T, gx0, gy0, cols, rows, hallCx, hallTop, hallBot, zoneTopMax }
 // clear = obdĺžniky [x0, y0, x1, y1] bez stromov a skál (stavby tábora hordy); yard = 'planks' – nádvorie z dosiek (orkovia), 'none' – bez nádvoria
 // terr = terén územia (LANDS v world.js): zem vždy, cestu, dekorácie a počasie, ak téma nie je v terr.keep; more s penou, rieky a mlyn ostanú

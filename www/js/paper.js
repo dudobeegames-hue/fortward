@@ -249,7 +249,7 @@ const PAPER = (() => {
           col = [0, 1, 2].map(ch => a[ch] + (r[ch] - a[ch]) * wash);
           const gy = (col[0] + col[1] + col[2]) / 3; col = col.map(cc => Math.max(0, Math.min(255, gy + (cc - gy) * 1.4)));
           const pb = pd[k], BAND = [0.9, 0.5, 0.2];
-          if (pb < 3) { const bc = race[2], al = BAND[pb] * 0.8; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
+          if (pb < 3) { const bc = race[2], al = BAND[pb] * 0.8 * (raceOf(prov[k]) === 'swarm' ? SWARM_BAND : 1); col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
           const x1 = x < W - 1 ? prov[k + 1] : -1, y1 = y < H - 1 ? prov[k + W] : -1;
           if ((x1 >= 0 && x1 !== prov[k]) || (y1 >= 0 && y1 !== prov[k])) col = col.map((cc, ch) => cc + ([24, 18, 12][ch] - cc) * 0.59);
         }
@@ -340,6 +340,7 @@ const PAPER = (() => {
   // ---- živá (kreslená) mapa územia v štýle mapy domovského ostrova: more s plytčinami a príbojom, pláže, tráva, lesy zo
   // stromčekov s obrysom, štíty hôr, krajina podľa územia (hlina, ľad, púšť, prales, popol, úľ); hranice provincií ako pás
   // vo farbe toho, kto provinciu drží. Vracia aj miesta príboja a hrebeňov vĺn (hra ich kreslí pohyblivo) ----
+  const SWARM_BAND = 0.45; // pás roja pri hraniciach tlmený (menej výrazný ako farby národov)
   const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [70, 214, 200], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [214, 52, 46] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
   const LR = {
     ice:    R(['#5a7a9a', '#7a9ab8', '#9ab8d0', '#c0d8e8', '#e0eef6', '#f8fcff']),
@@ -404,7 +405,7 @@ const PAPER = (() => {
       if (ld[k] === 2 && t !== 1) col = col.map(c0 => c0 * 0.86); // tieň pod plážou
       // hranica provincie: pás vo farbe toho, kto ju drží (pri hranici sýty, o 3 body dnu sa stratí), v strede tenká tmavá čiara
       const pb = pd[k];
-      if (pb < 3) { const bc = LIVE_COL[raceOf(prov[k])] || LIVE_COL.human, al = [0.85, 0.45, 0.18][pb]; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
+      if (pb < 3) { const rc = raceOf(prov[k]), bc = LIVE_COL[rc] || LIVE_COL.human, al = [0.85, 0.45, 0.18][pb] * (rc === 'swarm' ? SWARM_BAND : 1); col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
       const x1 = x < W - 1 ? prov[k + 1] : -1, y1 = y < H - 1 ? prov[k + W] : -1;
       if ((x1 >= 0 && land[k + 1] >= 0 && x1 !== prov[k]) || (y1 >= 0 && land[k + W] >= 0 && y1 !== prov[k])) col = col.map((c0, ch) => c0 + ([24, 18, 12][ch] - c0) * 0.55);
       put(x, y, col);
@@ -646,7 +647,7 @@ const PAPER = (() => {
     for (let fk = 0; fk < FW * FH; fk++) {
       if (!fl[fk] || item[fk]) continue;
       const q = fk * 4, pb = fpd[fk];
-      if (pb < BAND_FINE.length) { const bc = LIVE_COL[raceOf(fp[fk])] || LIVE_COL.human, al = BAND_FINE[pb]; for (let ch = 0; ch < 3; ch++) d[q + ch] += (bc[ch] - d[q + ch]) * al; }
+      if (pb < BAND_FINE.length) { const rc = raceOf(fp[fk]), bc = LIVE_COL[rc] || LIVE_COL.human, al = BAND_FINE[pb] * (rc === 'swarm' ? SWARM_BAND : 1); for (let ch = 0; ch < 3; ch++) d[q + ch] += (bc[ch] - d[q + ch]) * al; }
       const x = fk % FW, y = (fk / FW) | 0;
       const a = x < FW - 1 && fl[fk + 1] ? fp[fk + 1] : fp[fk], b = y < FH - 1 && fl[fk + FW] ? fp[fk + FW] : fp[fk];
       if (a !== fp[fk] || b !== fp[fk]) { d[q] += (24 - d[q]) * 0.6; d[q + 1] += (18 - d[q + 1]) * 0.6; d[q + 2] += (12 - d[q + 2]) * 0.6; } // tenká hranica

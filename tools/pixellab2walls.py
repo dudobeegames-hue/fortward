@@ -300,7 +300,7 @@ def main():
     for p in paths:
         rows_lv = []
         bn = os.path.basename(p)
-        pre = bn[0] if bn[:2].upper() in ('OW', 'UW') else ''      # OW1.png = orkská hradba: vežička OWT1.png, brány OG1.png …; UW1.png = nemŕtvi (UWT1, UG1)
+        pre = bn[0] if bn[:2].upper() in ('OW', 'UW', 'DW') else ''      # OW1.png = orkská hradba: vežička OWT1.png, brány OG1.png …; UW1.png = nemŕtvi (UWT1, UG1); DW1.png = púštni (DWT1, DG1)
         core = bn[len(pre):]
         global OUT
         OUT = (0x1c, 0x14, 0x0e, 255)                         # obrys domaľovaných dielov: ľudia a orkovia hnedý
@@ -341,6 +341,7 @@ def main():
         elif os.path.exists(tp): bp = tp
         elif not os.path.exists(bp) and os.path.exists(sp): bp = sp
         vp = os.path.join(ROOT, os.path.dirname(p), pre + 'G' + core[1:-4] + 'B.png')
+        if not os.path.exists(vp): vp = os.path.join(ROOT, os.path.dirname(p), pre + 'GB' + core[1:])   # aj DGB1.png
 
         def tall(path, side=False):  # brána do rámu GW×GH: na stred, päta na úrovni päty hradby (side = brána zboku: spodok kresby na pätu)
             braw = Image.open(path).convert('RGBA')
