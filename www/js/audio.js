@@ -116,6 +116,7 @@ const AUDIO = (() => {
 
   // ---- zvukové efekty ----
   const SFX = {
+    bullet: () => { noise({ filter: 'lowpass', freq: 3200, f2: 300, t: 0.14, vol: 0.15 }); tone({ type: 'square', f: 170, f2: 55, t: 0.07, vol: 0.07, lp: 1200 }); }, // výstrel z pušky (púštni strelci)
     arrow: () => { tone({ type: 'triangle', f: rnd(700, 900), f2: 260, t: 0.08, vol: 0.07 }); noise({ freq: 3000, q: 0.8, t: 0.06, vol: 0.05, filter: 'highpass' }); },
     bolt: () => { tone({ type: 'square', f: 180, f2: 90, t: 0.06, vol: 0.06, lp: 900 }); noise({ freq: 1800, q: 2, t: 0.09, vol: 0.09 }); },
     ice: () => { tone({ type: 'triangle', f: rnd(1700, 2100), f2: 2600, t: 0.12, vol: 0.05 }); noise({ filter: 'highpass', freq: 6000, t: 0.08, vol: 0.03 }); },
@@ -150,7 +151,7 @@ const AUDIO = (() => {
     bell: () => { const f = rnd(150, 170); [[1, 0.13, 1.8], [2.0, 0.06, 1.2], [2.4, 0.045, 0.9], [3.0, 0.03, 0.6], [4.2, 0.02, 0.4]].forEach(([m, v, t]) => tone({ type: 'sine', f: f * m, t, vol: v, attack: 0.004 })); noise({ filter: 'bandpass', freq: 2400, q: 1.2, t: 0.05, vol: 0.04 }); },
     unlock: () => { [784, 988, 1175, 1568].forEach((f, k) => tone({ type: 'triangle', f, t: 0.2, vol: 0.06, at: k * 0.08 })); },
   };
-  const MIN_GAP = { bell: 0.3, ice: 0.06, lance: 0.1, arrow: 0.05, bolt: 0.06, hit: 0.035, die: 0.05, coin: 0.05, thud: 0.07, hallHit: 0.12, clang: 0.08, kingHit: 0.1, fire: 0.1, boom: 0.06 };
+  const MIN_GAP = { bell: 0.3, ice: 0.06, lance: 0.1, arrow: 0.05, bullet: 0.06, bolt: 0.06, hit: 0.035, die: 0.05, coin: 0.05, thud: 0.07, hallHit: 0.12, clang: 0.08, kingHit: 0.1, fire: 0.1, boom: 0.06 };
   const last = {};
   function play(name) {
     if (!prefs.sfx || !ctx || ctx.state !== 'running' || !SFX[name]) return;

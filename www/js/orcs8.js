@@ -499,7 +499,14 @@ function initOrcSprites() {
   // piesoční ľudia z PixelLabu, jemná kresba: dunový šabliar so štítom (desertwar-art.js) a bojovník s dvoma čepeľami (dualblade-art.js)
   lazySpr('desertwar8', () => buildArt8(DESERTWAR_ART, null, 3));
   lazySpr('dualblade8', () => buildArt8(DUALBLADE_ART, null, 3));
-  if (typeof DSPIDER_ART !== 'undefined') lazySpr('dspider8', () => buildArt8(DSPIDER_ART, null, 3)); // púštny pavúk z PixelLabu (dspider-art.js): z pavúčieho hniezda namiesto sokola; atk = prikrčenie, výpad, hryznutie
+  // pavúk z PixelLabu v behu celý poskakuje hore (telo o 1–2,5 bodu nad státím) – vyzeralo to, že sa vznáša;
+  // snímky behu posunieme tak, aby telo ostalo v rovnakej výške ako pri státí a hýbali sa len nohy
+  const levelRun = art => {
+    const cy = fr => { let s = 0, n = 0; fr.forEach((r, y) => { for (const c of r) if (c !== '.') { s += y; n++; } }); return n ? s / n : 0; };
+    const shift = (fr, d) => { const e = '.'.repeat(fr[0].length); return d > 0 ? Array(d).fill(e).concat(fr.slice(0, fr.length - d)) : d < 0 ? fr.slice(-d).concat(Array(-d).fill(e)) : fr; };
+    return Object.assign({}, art, { run: art.run.map((fs, d) => fs.map(fr => shift(fr, Math.round(cy(art.rot[d]) - cy(fr))))) });
+  };
+  if (typeof DSPIDER_ART !== 'undefined') lazySpr('dspider8', () => buildArt8(levelRun(DSPIDER_ART), null, 3)); // púštny pavúk z PixelLabu (dspider-art.js): z pavúčieho hniezda namiesto sokola; atk = prikrčenie, výpad, hryznutie
   for (const k of ['desertwar', 'dualblade', 'rifleman', 'dspider']) if (!(k in SPR)) Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] }); // jednotky púštnych hráča (ikony, náhľady)
   // kostlivec nemŕtvych z PixelLabu (skeleton-art.js): vstáva z mŕtvej zeme kostnice; státie = 1. snímka chôdze (rotácie môžu mať iné farby), útok zatiaľ nemá
   lazySpr('skel8', () => { if (typeof SKELETON_ART === 'undefined') return null; const set = buildArt8(SKELETON_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; });

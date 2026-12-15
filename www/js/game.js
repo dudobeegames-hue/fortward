@@ -2577,7 +2577,8 @@
     for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) {
       const a = us[i], b = us[j];
       const big = a.siege || b.siege ? 11 : (a.isKing || b.isKing) && heroDef().spr === 'bearlord' ? 10 : a.isKing || b.isKing ? 8 : 7; // hrdina je o kúsok širší, vojvoda na medveďovi ešte viac
-      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy; const min = big;
+      const spid = a.spr === 'dspider' || b.spr === 'dspider'; // púštny pavúk má nohy široko roztiahnuté – s menším odstupom by liezol susedovi (aj kráľovi) po chrbte
+      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy; const min = spid ? Math.max(big, a.isKing || b.isKing ? 15 : 12) : big;
       if (d2 > min * min) continue;
       if (d2 < 0.01) { dx = j % 2 ? 0.1 : -0.1; dy = 0.05; d2 = 0.0125; } // stoja presne v sebe: rozídu sa do strán
       const d = Math.sqrt(d2), push = (min - d) * 0.2 * holdK(hold[i], hold[j]);
@@ -3517,6 +3518,12 @@
     }
     return shoot(c.x, c.y, c.x, tileY(b.r) - 6, uRange(u), d.proj, d.speed, uDmg(u), 0);
   }
+  // výstrel z pušky: záblesk a obláčik dymu pri hlavni smerom k cieľu
+  function muzzleSmoke(u, p) {
+    const dx = (p.tgt ? p.tgt.x : p.tx) - u.x, dy = (p.tgt ? p.tgt.y - 6 : p.ty) - (u.y - 9), d = Math.hypot(dx, dy) || 1, mx = u.x + dx / d * 5, my = u.y - 9 + dy / d * 5;
+    part(mx, my, dx / d * 20, dy / d * 20, 0.08, '#fff4c0', 0); // záblesk
+    for (let k = 0; k < 4; k++) part(mx, my, dx / d * 8 + (Math.random() - 0.5) * 10, -4 - Math.random() * 8, 0.5 + Math.random() * 0.3, ['#d8d0c0', '#a8a090', '#c8c0b0'][k % 3], -4); // dym
+  }
   function shoot(cx, cy, ox, oy, rng, proj, speed, dmg, splash, prio) {
     const c = { x: cx, y: cy };
     let best = null, bd = 1e9;
@@ -3830,7 +3837,9 @@
     }
     // drží si cieľ, kým žije a je v dosahu – inak by sa pri viacerých nepriateľoch otáčal z jedného na druhého a blikal
     if (near && prev && prev.d && !prev.dead && prev.y > G.gy0 + 4 && Math.hypot(prev.x - u.x, prev.y - u.y) <= ARCHER_RANGE) u.aimT = prev;
-    if (near && u.cd <= 0 && shoot(u.x, u.y, u.x, u.y - 9, ARCHER_RANGE, 'arrow', 180, u.dmg * (st.cryT > 0 ? cryDmg() : 1), 0, ARCHER_PRIO)) {
+    const gun = isDesert(); // púštni strelci strieľajú z pušky: guľka (rýchla, priama) namiesto šípu
+    if (near && u.cd <= 0 && shoot(u.x, u.y, u.x, u.y - 9, ARCHER_RANGE, gun ? 'bullet' : 'arrow', gun ? 380 : 180, u.dmg * (st.cryT > 0 ? cryDmg() : 1), 0, ARCHER_PRIO)) {
+      if (gun) muzzleSmoke(u, st.proj[st.proj.length - 1]);
       u.cd = ARCHER_CD / (st.cryT > 0 ? CRY_SPD : 1) * rageMul(u); u.swing = 0.1;
       u.aimT = st.proj[st.proj.length - 1].tgt || u.aimT; // vystrelil na prednostný cieľ – k nemu sa otočí
     }
@@ -3839,8 +3848,9 @@
       if (o && Math.hypot(o.x - u.x, o.y - u.y) <= ARCHER_RANGE) u.aimT = campAim(o);
       if (u.cd <= 0 && o && Math.hypot(o.x - u.x, o.y - u.y) <= ARCHER_RANGE) {
         const a = campAim(o);
-        st.proj.push({ k: 'arrow', x: u.x, y: u.y - 9, tgt: null, tx: a.x + (Math.random() - 0.5) * 6, ty: a.y, dmg: u.dmg * (st.cryT > 0 ? cryDmg() : 1), spd: 180, splash: 0, vx: 0, vy: -1, campT: o });
-        u.cd = ARCHER_CD / (st.cryT > 0 ? CRY_SPD : 1) * rageMul(u); u.swing = 0.1; AUDIO.play('arrow');
+        st.proj.push({ k: gun ? 'bullet' : 'arrow', x: u.x, y: u.y - 9, tgt: null, tx: a.x + (Math.random() - 0.5) * 6, ty: a.y, dmg: u.dmg * (st.cryT > 0 ? cryDmg() : 1), spd: gun ? 380 : 180, splash: 0, vx: 0, vy: -1, campT: o });
+        if (gun) muzzleSmoke(u, st.proj[st.proj.length - 1]);
+        u.cd = ARCHER_CD / (st.cryT > 0 ? CRY_SPD : 1) * rageMul(u); u.swing = 0.1; AUDIO.play(gun ? 'bullet' : 'arrow');
       }
     }
     // ide na svoje miesto v rade; kto mieri, stojí (drobná odchýlka pod 3 body počká – inak by kĺzal so zameraným lukom),
@@ -5274,10 +5284,9 @@
       else if (heal) { u.face8 = u.tgt.y < u.y - 2 ? 6 : 2; u._lx = u.x; u._ly = u.y; }
       const cast = !totem && (heal || (hammer && u.working)) && set[u.face8].atk; // kúzlo liečiteľa / búchanie kladivom: snímky útoku dokola
       const fr = totem ? plantFr(set[u.face8].atk, u.plantT) : cast ? cast[u.castT > 0 ? Math.min(cast.length - 1, Math.floor((1 - u.castT / NECRO.cast) * cast.length)) : Math.floor(performance.now() / 120) % cast.length] : repair && u.working ? set[6].idle : unit8Frame(u, set), y = Math.round(u.y - fr.h) + U8_PB;
-      if (sprName === 'dspider') {} // pavúk: bez tieňa (nohy sú na zemi)
-      else if (fr.hd) { // tieň pod kopytami / nohami: výška zeme zo státia v tomto smere (v kluse neposkakuje), šírka podľa snímky
+      if (fr.hd) { // aj púštny pavúk: tieň priamo pod telom na zemi (nie posunutý ako pod letcom) // tieň pod kopytami / nohami: výška zeme zo státia v tomto smere (v kluse neposkakuje), šírka podľa snímky
         const fw = u.helper === 'chapel' ? 2 : 0, ft = footOf(fr, fw), gr = footOf(set[u.face8 == null ? 6 : u.face8].idle, fw), left = Math.round(u.x - fr.w / 2);
-        shadow(left + (ft.x0 + ft.x1) / 2, y + gr.y, Math.max(3, Math.round((ft.x1 - ft.x0) / 2)));
+        shadow(left + (ft.x0 + ft.x1) / 2, y + gr.y - (sprName === 'dspider' ? 2.5 : 0), Math.max(3, Math.round((ft.x1 - ft.x0) / 2))); // pavúk: pod bruchom, nie pod koncami predných nôh
       }
       else shadow(u.x, u.y, 4);
       cryAura(u, false, true);
@@ -6311,6 +6320,12 @@
       g.fillStyle = '#848490'; g.fillRect(x - 1, y - 1, 3, 3);
       g.fillStyle = '#c0c0c8'; g.fillRect(x - 1, y - 1, 1, 1);
       g.fillStyle = '#525262'; g.fillRect(x + 1, y + 1, 1, 1);
+      return;
+    }
+    if (p.k === 'bullet') { // guľka z pušky (jemná mriežka): svetlé jadro a krátka žltkastá stopa za ním
+      const sp = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp;
+      for (let k = 6; k >= 1; k--) fpx(p.x - ux * k / 2, p.y - uy * k / 2, k > 3 ? 'rgba(255,224,140,' + (0.15 + 0.1 * (6 - k)) + ')' : '#f8d048');
+      fpx(p.x, p.y, '#1c140e', 1, 1); fpx(p.x, p.y, '#fff4c0');
       return;
     }
     if (p.k === 'arrow' || p.k === 'farrow') {
