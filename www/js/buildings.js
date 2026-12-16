@@ -1802,6 +1802,8 @@ function initBuildingSprites() {
     const A = DESERT_ANKH_ART.lv.map((rows, i) => { const poles = poleTops(rows, 4); return poles.length ? artBuilding(Object.assign({}, DESERT_ANKH_ART, { pennants: DESERT_ANKH_ART.lv.map((_, j) => j === i ? poles : []), pennantSize: [8, 5], pennantKeep: true }), i, 'ownFlag') : artBuilding(DESERT_ANKH_ART, i, false); });
     DSPR.mage = [A[0], A[0], A[0], A[1], A[2]];
   }
+  // zrkadlová veža púštnych z PixelLabu (desert-mirror-art.js, ZT5: stavia sa od TH5 na mieste balisty, jedna podoba, nevylepšuje sa)
+  if (typeof DESERT_MIRROR_ART !== 'undefined') { const s = artBuilding(DESERT_MIRROR_ART, 0, false); DSPR.ballista = [s, s, s, s, s]; }
   if (typeof UNDEAD_ARCHER_ART !== 'undefined') USPR.tower = UNDEAD_ARCHER_ART.lv.map((_, i) => artBuilding(UNDEAD_ARCHER_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);

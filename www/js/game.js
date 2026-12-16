@@ -214,14 +214,18 @@
   // obelisk života púštnych (na mieste ohnivej veže, od TH3): neútočí – lieči vojakov a hrdinu v okolí a pomaly opravuje blízke stavby
   const isAnkh = b => b.kind === 'mage' && isDesert();
   const ANKH_DEF = { range: 46, dmg: 0, cd: 1, heal: 5, repair: 4 }; // heal / repair = zdravie za pulz (raz za sekundu), rastie s úrovňou
-  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : isOssuary(b) ? OSSUARY_DEF : isCobra(b) ? COBRA_DEF : isAnkh(b) ? ANKH_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
+  // zrkadlová veža púštnych (na mieste balisty, od TH5, nevylepšuje sa): zlatý svetelný lúč na jedného nepriateľa – čím dlhšie svieti na ten istý cieľ, tým viac berie
+  const isMirror = b => b.kind === 'ballista' && isDesert();
+  const MIRROR_DEF = { range: 112, dmg: 5, cd: 0.25, ramp: 0.6, max: 6 }; // dmg = zásah každých cd s na začiatku; násobok rastie o ramp za sekundu až na max (po ~8 s)
+  const mirrorMul = b => Math.min(MIRROR_DEF.max, 1 + MIRROR_DEF.ramp * (b.beamTime || 0));
+  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : isOssuary(b) ? OSSUARY_DEF : isCobra(b) ? COBRA_DEF : isAnkh(b) ? ANKH_DEF : isMirror(b) ? MIRROR_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
   const bDmg = b => (isTreb(b) ? TREB.dmg : 1) * bDef(b).dmg * lvlMul(b, 0.4) * (SHOOTERS[b.kind] ? 1 + 0.04 * perk('fletching') : 1) * (TRAPS[b.kind] ? 1 + 0.06 * perk('traps') : 1) * (b.spec ? SPECS[b.spec].dmg : 1);
   // trebuchet (balista za orkov): 1,5× dosah, 1,6× sila, ~2,2× pomalší, nevylepšuje sa
   const TREB = { range: 1.5, dmg: 1.6, cd: 2.2, splash: 22 };
   const isTreb = b => b.kind === 'ballista' && BUILD_RACE === 'orc';
   // trebuchet po výstrele (b.fired 0.9 → 0): protiváha padne a rameno vymrští balvan (snímky 1–3), rameno chvíľu hore, potom sa pomaly vráti (3 → 1)
   const trebSpr = b => { const F = OBSPR.trebFrames; if (!F) return OBSPR.ballistaFired; const e = 0.9 - b.fired; return F[e < 0.1 ? 1 : e < 0.2 ? 2 : b.fired > 0.3 ? 3 : b.fired > 0.15 ? 2 : 1]; };
-  const fixedKind = k => !!BUILD[k].fixed || (k === 'ballista' && (BUILD_RACE === 'orc' || PLAY_RACE === 'undead')); // koly a trebuchet sa nevylepšujú
+  const fixedKind = k => !!BUILD[k].fixed || (k === 'ballista' && (BUILD_RACE === 'orc' || PLAY_RACE === 'undead' || PLAY_RACE === 'desert')); // koly, trebuchet, kostnica a zrkadlová veža sa nevylepšujú
   const bCd = b => (isTreb(b) ? TREB.cd : 1) * bDef(b).cd * Math.pow(0.92, b.lvl - 1) * (b.spec ? SPECS[b.spec].cd : 1) / (1 + 0.03 * perk('reload'));
   const bRange = b => (isTreb(b) ? TREB.range : 1) * (bDef(b).range + 4 * (b.lvl - 1) + (b.spec ? SPECS[b.spec].range : 0)) * (1 + 0.02 * perk('lookouts'));
   const bMaxHp = b => Math.round((BUILD[b.kind].hp || 1) * lvlMul(b, 0.35) * (b.kind === 'wall' ? 1 + WALL_LINK * (b.nb || 0) : 1) * (1 + 0.06 * perk('carpenters')));
@@ -3453,11 +3457,18 @@
     const us = st.soldiers.concat(st.king && !st.king.dead ? [st.king] : []).filter(o => !o.dead && !o.siege && Math.hypot(o.x - c.x, o.y - c.y) <= rng && o.hp < (o.isKing ? kingMax() : o.max));
     const bs = st.blds.filter(o => o !== b && o.hp > 0 && !BUILD[o.kind].deco && o.hp < bMaxHp(o) && Math.hypot(bCenter(o).x - c.x, bCenter(o).y - c.y) <= rng);
     if (!us.length && !bs.length) return false;
-    for (const o of us) { o.hp = Math.min(o.isKing ? kingMax() : o.max, o.hp + heal); for (let q = 0; q < 3; q++) part(o.x + (Math.random() - 0.5) * 8, o.y - Math.random() * 10, 0, -10 - Math.random() * 6, 0.6, q % 2 ? '#a8e070' : '#f0c848', 0); }
-    for (const o of bs) { o.hp = Math.min(bMaxHp(o), o.hp + rep); const p = bCenter(o); part(p.x + (Math.random() - 0.5) * 8, p.y - Math.random() * 6, 0, -8, 0.6, '#f0c848', 0); }
-    b.litAt = performance.now();
-    const ay = tileY(b.r) + T + 1 - bsprOf('mage', b.lvl).h + 8; // ankh na vrchu obelisku zažiari
-    for (let q = 0; q < 6; q++) { const a = q / 6 * 6.28; part(c.x + 1, ay, Math.cos(a) * 14, Math.sin(a) * 10, 0.4, q % 2 ? '#e8f8a0' : '#f0c848', 0); }
+    const fx = st.healFx || (st.healFx = []), now = performance.now();
+    for (const o of us) {
+      o.hp = Math.min(o.isKing ? kingMax() : o.max, o.hp + heal);
+      if (!(o.ankhFxAt > now - 1800)) { o.ankhFxAt = now; fx.push({ u: o, t: -Math.hypot(o.x - c.x, o.y - c.y) / 120, max: 0.8, big: !!o.isKing }); } // stĺp svetla s krížikmi (ako od kňaza), najviac raz za ~2 s na jedného
+      for (let q = 0; q < 3; q++) part(o.x + (Math.random() - 0.5) * 8, o.y - Math.random() * 10, 0, -10 - Math.random() * 6, 0.6, q % 2 ? '#a8e070' : '#f0c848', 0);
+    }
+    for (const o of bs) { // oprava stavby: zlaté iskry stúpajú z celej stavby
+      o.hp = Math.min(bMaxHp(o), o.hp + rep); const p = bCenter(o);
+      for (let q = 0; q < 5; q++) part(p.x + (Math.random() - 0.5) * 14, p.y - Math.random() * 12, (Math.random() - 0.5) * 4, -12 - Math.random() * 8, 0.7, q % 2 ? '#fff2b0' : '#f0c848', 0);
+    }
+    if (!(b.waveAt > now - 2500)) { b.waveAt = now; st.marks.push({ x: c.x, y: c.y, life: 0.9, max: 0.9, wave: rng * 0.9, heal: true, soft: true }); } // vlna liečenia od obelisku (najviac raz za 2,5 s)
+    b.litAt = now;
     return true;
   }
   // smolná veža: vyleje smolu pod seba a na hradby v okolí – zraní a zlepí (spomalí) každého na zemi pri veži alebo pri tých hradbách
@@ -3483,7 +3494,22 @@
     return true;
   }
   // otočná balista na plošine balistovej veže z PixelLabu: stred plošiny (os otáčania) v bodoch hry
-  const hasTurret = b => !isTreb(b) && !isOssuary(b) && !!BSPR.ballistaTurret;
+  const hasTurret = b => !isTreb(b) && !isOssuary(b) && !isMirror(b) && !!BSPR.ballistaTurret;
+  // zrkadlová veža: stred zrkadla na vrchu veže (odtiaľ ide lúč)
+  const mirrorAt = b => { const c = bCenter(b), spr = bsprOf('ballista', b.lvl); return { x: c.x - 0.5, y: tileY(b.r) + T + 1 - spr.h + 4.5 }; };
+  const mirrorOk = (b, e) => e && !e.dead && e.y >= G.gy0 + 4 && Math.hypot(e.x - bCenter(b).x, e.y - bCenter(b).y) <= bRange(b);
+  // lúč drží cieľ, kým žije a je v dosahu; nový cieľ = nepriateľ s najviac zdravím (obri, bossovia), aj letec
+  function mirrorBeam(b, dt) {
+    if (!mirrorOk(b, b.beamT)) {
+      let best = null;
+      for (const e of st.enemies) if (mirrorOk(b, e) && (!best || e.hp > best.hp)) best = e;
+      if (b.beamT !== best) { b.beamT = best; b.beamTime = 0; if (best) AUDIO.play('beam'); }
+    }
+    if (!b.beamT) { b.cd = Math.min(b.cd, 0); return; }
+    b.beamTime = (b.beamTime || 0) + dt;
+    b.cd -= dt;
+    if (b.cd <= 0) { b.cd = bCd(b); damage(b.beamT, bDmg(b) * mirrorMul(b)); }
+  }
   const turretAt = b => ({ x: tileX(b.c) + bW(b) * T / 2 + 0.75, y: tileY(b.r) + T + 1 - 28.5 });
   // balista: šíp letí rovno cez cieľ až na koniec dosahu a zraní každého na zemi, koho cestou prebodne
   function fireBallista(b) {
@@ -4647,6 +4673,7 @@
       else if (b.kind === 'tower' || b.kind === 'mage' && !iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireFrom(b)) b.cd = bCd(b); }
       else if (b.kind === 'icetower' || iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireIce(b)) b.cd = bCd(b); }
       else if (b.kind === 'pitch') { b.cd -= dt; if (b.cd <= 0 && (isSpirit(b) ? soulDrain(b) : isCobra(b) ? fireCobra(b) : firePitch(b))) b.cd = bCd(b); }
+      else if (isMirror(b)) mirrorBeam(b, dt);
       else if (isOssuary(b)) { } // kostnica nestrieľa: pôsobí mŕtva zem (vstávanie kostlivcov v kill)
       else if (b.kind === 'ballista') { b.cd -= dt; b.fired = Math.max(0, (b.fired || 0) - dt); if (b.cd <= 0 && (isTreb(b) ? fireTrebuchet(b) : fireBallista(b))) b.cd = bCd(b); }
       else if (b.unit) { b.unit.cd -= dt; b.unit.swing = Math.max(0, (b.unit.swing || 0) - dt); if (b.unit.cd <= 0 && fireWallUnit(b)) b.unit.cd = uCd(b.unit); }
@@ -6428,6 +6455,21 @@
   }
 
   // blesk: lomená čiara z neba cez zasiahnutých nepriateľov (biele jadro, žltý okraj)
+  // lúč zrkadlovej veže v jemnej mriežke: zlatý okraj a biele jadro; s rastúcou silou hrubne a jasnie, na cieli iskrí
+  function drawMirrorBeam(b, time) {
+    const m = mirrorAt(b), e = b.beamT, tx = e.x, ty = e.y - e.h * 0.55, k = (mirrorMul(b) - 1) / (MIRROR_DEF.max - 1); // 0 → 1
+    const steps = Math.max(1, Math.round(Math.hypot(tx - m.x, ty - m.y) * 2)), fl = 0.85 + 0.15 * Math.sin(time * 40);
+    const ow = 1 + k * 2, cw = 0.5 + k * 1; // šírka okraja a jadra (v bodoch)
+    g.globalAlpha = (0.35 + 0.35 * k) * fl;
+    for (let s = 0; s <= steps; s++) { const x = m.x + (tx - m.x) * s / steps, y = m.y + (ty - m.y) * s / steps; fpx(x - ow / 2, y - ow / 2, '#f0c848', ow + 0.5, ow + 0.5); }
+    g.globalAlpha = (0.75 + 0.25 * k) * fl;
+    for (let s = 0; s <= steps; s++) { const x = m.x + (tx - m.x) * s / steps, y = m.y + (ty - m.y) * s / steps; fpx(x - cw / 2, y - cw / 2, k > 0.5 ? '#ffffff' : '#fff2b0', cw, cw); }
+    g.globalAlpha = 1;
+    const r = 1 + k * 1.5; // žiara na zrkadle a horiaci bod na cieli
+    fpx(m.x - r, m.y - 0.5, '#fff8ec', r * 2, 1); fpx(m.x - 0.5, m.y - r, '#fff8ec', 1, r * 2);
+    fpx(tx - r, ty - r, '#f0c848', r * 2, r * 2); fpx(tx - r / 2, ty - r / 2, '#ffffff', r, r);
+    if (Math.random() < 0.3 + 0.5 * k) part(tx, ty, (Math.random() - 0.5) * 30, -Math.random() * 24, 0.3, Math.random() < 0.5 ? '#f0c848' : '#fff2b0', 60);
+  }
   function drawBolt(b) {
     g.globalAlpha = Math.min(1, b.life / b.max * 1.6);
     for (let i = 1; i < b.pts.length; i++) {
@@ -6534,11 +6576,12 @@
     if (m.wave) {
       const ease = 1 - Math.pow(1 - t, 2);
       const inner = m.holy ? '248,208,72' : m.heal ? '120,230,90' : m.rage ? '232,72,56' : m.grave ? '53,221,218' : m.roar ? '200,180,140' : m.hide ? '168,108,56' : '168,104,232'; // svätý štít zlatý, uzdravenie zelené, zúrivosť červená, rev prašný, teleport fialový
-      for (const [rr, col, w] of [[m.wave * ease, 'rgba(255,255,255,' + (1 - t) + ')', 2], [m.wave * ease * 0.7, 'rgba(' + inner + ',' + (0.9 * (1 - t)) + ')', 2]]) {
+      const sa = m.soft ? 0.55 : 1; // jemnejšia vlna (obelisk života pulzuje často)
+      for (const [rr, col, w] of [[m.wave * ease, (m.soft ? 'rgba(255,242,176,' : 'rgba(255,255,255,') + sa * (1 - t) + ')', m.soft ? 1 : 2], [m.wave * ease * 0.7, 'rgba(' + inner + ',' + (0.9 * sa * (1 - t)) + ')', m.soft ? 1 : 2]]) {
         g.strokeStyle = col; g.lineWidth = w;
         g.beginPath(); g.ellipse(m.x, m.y, Math.max(1, rr), Math.max(1, rr * 0.7), 0, 0, 6.29); g.stroke();
       }
-      g.globalAlpha = 0.25 * (1 - t); g.fillStyle = m.holy ? '#fff0a0' : m.heal ? '#b0f090' : m.rage ? '#ff8070' : m.grave ? '#aaffff' : m.roar ? '#d8c8a0' : m.hide ? '#e0b880' : '#c8a0ff';
+      g.globalAlpha = 0.25 * (m.soft ? 0.5 : 1) * (1 - t); g.fillStyle = m.holy ? '#fff0a0' : m.heal ? '#b0f090' : m.rage ? '#ff8070' : m.grave ? '#aaffff' : m.roar ? '#d8c8a0' : m.hide ? '#e0b880' : '#c8a0ff';
       g.beginPath(); g.ellipse(m.x, m.y, Math.max(1, m.wave * ease), Math.max(1, m.wave * ease * 0.7), 0, 0, 6.29); g.fill();
       g.globalAlpha = 1; g.lineWidth = 1;
       return;
@@ -7974,6 +8017,7 @@
     for (const dr of st.drops) drawDrop(dr);
     drawAxes();
     for (const b of st.bolts) drawBolt(b);
+    if (isDesert()) for (const b of st.blds) if (isMirror(b) && b.hp > 0 && mirrorOk(b, b.beamT)) drawMirrorBeam(b, time);
     for (const f of st.fallFx) drawFallingFireball(f);
     for (const bl of st.blasts || []) drawBlast(bl);
     for (const cf of st.castFx || []) drawCastSwirl(cf);
@@ -8140,6 +8184,7 @@
     falconry: { name: 'Pavúčie hniezdo', short: 'Pavúky', desc: 'Zo zaborenej svätyne vybiehajú malé rýchle pavúky – obídu líniu a idú po strelcoch a šamanoch' },
     range: { name: 'Strelnica', short: 'Strelnica', desc: 'Vysiela puškárov, ktorí sa držia za bojovníkmi a strieľajú z diaľky' },
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z veže lietajú šípy na hordu v dosahu' },
+    ballista: { name: 'Zrkadlová veža', short: 'Zrkadlo', desc: 'Zlaté zrkadlo vrhá lúč slnka na najsilnejšieho nepriateľa v dosahu – čím dlhšie naň svieti, tým viac berie. Nevylepšuje sa' },
     pitch: { name: 'Hadia veža', short: 'Kobra', desc: 'Zlatá kobra pľuje jed – jed sa na nepriateľovi hromadí a pomaly ho zabíja, najlepšia na silných nepriateľov' },
     mage: { name: 'Obelisk života', short: 'Obelisk', desc: 'Neútočí – lieči vojakov a hrdinu v okolí a pomaly opravuje blízke hradby a stavby' },
     stables: { name: 'Stajne', short: 'Stajne', desc: 'Vysiela jazdcov s puškami na chlpatých zveroch – rýchlo obídu líniu a z pušky strieľajú po strelcoch a šamanoch' },
@@ -8525,6 +8570,7 @@
       else if (b.kind === 'icetower' || iceMage(b)) stats = 'spomalí na ' + (BUILD.icetower.chill + 0.3 * (b.lvl - 1)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (isTreb(b)) stats = 'balvan ' + Math.round(bDmg(b)) + ' celej skupine · dosah ' + Math.round(bRange(b)) + ' · výstrel každých ' + bCd(b).toFixed(1) + ' s';
       else if (isOssuary(b)) stats = 'zamorí pôdu v dosahu ' + Math.round(bRange(b)) + ' · kto na nej padne, vstane ako kostlivec (najviac ' + OSSUARY.max + ')';
+      else if (isMirror(b)) stats = 'lúč ' + Math.round(bDmg(b) / bCd(b)) + '/s, na tom istom cieli rastie až na ' + Math.round(bDmg(b) / bCd(b) * MIRROR_DEF.max) + '/s · dosah ' + Math.round(bRange(b));
       else if (b.kind === 'ballista') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' každému v rade · dosah ' + bRange(b);
       else if (d.range) stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (homeUnit(b)) { const kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[unitOf(b)]; stats = (b.kind === 'falconry' ? 'pavúky' : UNIT_PLURAL[unitOf(b)].toLowerCase()) + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : ''); }
