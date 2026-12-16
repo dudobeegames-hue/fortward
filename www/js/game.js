@@ -73,6 +73,7 @@
   // ľudia: kasárne sa prepínajú medzi rytiermi a kopijníkmi (b.mode = 'spear'); liečiteľ je z kostola, sokoly zo sokoliarne;
   // zbrojnicu stavajú už len orkovia (jama surovcov)
   const homeUnit = b => UNIT_HOME[b.kind] || (b.kind === 'falconry' && isDesert() ? 'rider' : null); // púštni: z pavúčieho hniezda pozemní pavúci (správajú sa ako jazda)
+  const GUN = { reach: 44, cd: 1.3, swing: 0.36 }; // púštny jazdec na zveri (stajne): strieľa z pušky z kratšieho dostrelu ako strelci, bez výpadu po rozbehu
   const SPIDER_KT = { spr: 'dspider', hp: 0.55, dmg: 0.7, spd: 52 }; // malý, rýchly, slabší ako jazdec
   const unitOf = b => b.kind === 'barracks' && b.mode === 'spear' ? 'spear' : b.kind === 'barracks' && b.mode === 'gob' && isOrc() ? 'gob' : homeUnit(b);
   const UNIT_PLURAL = { knight: 'Rytieri', rider: 'Jazdci', spear: 'Kopijníci', gob: 'Goblini' };
@@ -823,7 +824,7 @@
   const ORC_SPR = { soldier: 'orc', spear: 'brute', rider: 'wolf', footArcher: 'garcher', monk: 'shaman', monkCast: 'shaman', craft: 'gobrepair',
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
   const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', falcon: 'ughost', craft: 'ugrave', monk: 'unec', monkCast: 'unec', siegeRam: 'uSiegeRam', siegeCat: 'uSiegeCat' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
-  const DESERT_PLAY_SPR = { soldier: 'desertwar', knight: 'desertwar', spear: 'dualblade', footArcher: 'rifleman', archer: 'rifleman', falcon: 'dspider' }; // púštni: zatiaľ traja z PixelLabu, ostatné ako ľudia
+  const DESERT_PLAY_SPR = { soldier: 'desertwar', knight: 'desertwar', spear: 'dualblade', footArcher: 'rifleman', archer: 'rifleman', falcon: 'dspider', rider: 'dbeast' }; // púštni: zatiaľ traja z PixelLabu, ostatné ako ľudia
   const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || (isDesert() && DESERT_PLAY_SPR[k] && SPR[DESERT_PLAY_SPR[k] + '8'] && DESERT_PLAY_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
@@ -2640,10 +2641,10 @@
     }
   }
 
-  function priorityEnemy(x, y, rad, prio) {
+  function priorityEnemy(x, y, rad, prio, fly) { // fly: aj letci (puškár ich zostrelí)
     let best = null, bd = 1e9;
     for (const e of st.enemies) {
-      if (e.dead || e.d.fly || !prio(e)) continue;
+      if (e.dead || (e.d.fly && !fly) || !prio(e)) continue;
       const d = Math.hypot(e.x - x, e.y - y);
       if (d <= rad && d < bd) { bd = d; best = e; }
     }
@@ -2690,10 +2691,10 @@
   }
   // nepriateľ pri hrade (útočí naň alebo k nemu tesne dorazil) – vojaci ho idú brániť prednostne
   const atHall = e => { if (e.dead || e.d.fly || isAssault()) return false; const hr = hallRect(); return e.x > hr.x0 - 14 && e.x < hr.x1 + 14 && e.y > hr.y0 - 14 && e.y < hr.y1 + 6; };
-  function nearestEnemy(x, y, rad, preferFree, ok) {
+  function nearestEnemy(x, y, rad, preferFree, ok, fly) { // fly: aj letci (puškár ich zostrelí)
     let best = null, bd = 1e9;
     for (const e of st.enemies) {
-      if (e.dead || e.d.fly || (ok && !ok(e))) continue;
+      if (e.dead || (e.d.fly && !fly) || (ok && !ok(e))) continue;
       let d = Math.hypot(e.x - x, e.y - y);
       if (d > rad) continue;
       if (preferFree && e.foe) d += 25;
@@ -2879,28 +2880,29 @@
     skipTick(u, dt);
     if (u.tgt && (u.tgt.dead || far(u.tgt) || skipped(u, u.tgt))) u.tgt = null;
     // jazdec si vyberá strelcov, šamanov a podkopníkov; ostatní najbližšieho
-    if (!u.tgt && u.ktype === 'rider') u.tgt = priorityEnemy(homeX, homeY, aggro, e => RIDER_PRIO(e) && !skipped(u, e));
+    if (!u.tgt && u.ktype === 'rider') u.tgt = priorityEnemy(homeX, homeY, aggro, e => (RIDER_PRIO(e) || (u.gun && e.d.fly)) && !skipped(u, e), u.gun); // puškár ide prednostne aj po letcoch – na tých pechota nedosiahne
     if (u.ktype === 'spear' && !(u.tgt && (u.tgt.d.cav || (!u.isKing && atHall(u.tgt))))) { const c = priorityEnemy(u.x, u.y, 90, e => e.d.cav); if (c) u.tgt = c; } // kopijník vyráža proti jazde
     // hrdina nevyráža po nepriateľovi, ktorého aj tak zničia iní skôr, než k nemu dôjde (inak by len poskakoval tam a späť)
-    if (!u.tgt) u.tgt = u.isKing ? nearestEnemyWhere(u.x, u.y, e => heroReaches(e, aggro) && !doomed(e, heroEta(u, e, 8)), true) : nearestEnemy(homeX, homeY, aggro, true, e => !skipped(u, e));
+    if (!u.tgt) u.tgt = u.isKing ? nearestEnemyWhere(u.x, u.y, e => heroReaches(e, aggro) && !doomed(e, heroEta(u, e, 8)), true) : nearestEnemy(homeX, homeY, aggro, true, e => !skipped(u, e), u.gun);
     const t = u.tgt;
     const cry = st.cryT > 0 ? 1 : 0, spd = (u.spd || 26) * (1 + (CRY_SPD - 1) * cry) * waterMul(u);
     if (cry) dmg *= cryDmg();
     if (u.auraT > 0) { u.auraT -= dt; dmg *= TOTEM.dmg; } // aura šamanovho totemu
     if (t) {
       const d = Math.hypot(t.x - u.x, t.y - u.y);
-      const spear = u.ktype === 'spear', brute = isBrute(u), rider = u.ktype === 'rider', reach = brute ? BRUTE_REACH : spear ? SPEAR_REACH : rider ? 11 : 8, off = brute ? 7 : spear ? 12 : rider ? 7 : 5; // kopijník bodá spoza rytiera, surovec bije kyjom zblízka, kôň (vlk) je dlhší a širší
+      const spear = u.ktype === 'spear', brute = isBrute(u), rider = u.ktype === 'rider' && !u.gun, reach = u.gun ? GUN.reach : brute ? BRUTE_REACH : spear ? SPEAR_REACH : rider ? 11 : 8, off = brute ? 7 : spear ? 12 : rider ? 7 : 5; // kopijník bodá spoza rytiera, surovec bije kyjom zblízka, kôň (vlk) je dlhší a širší
       // strana útoku sa zvolí raz pri novom cieli – pri odtláčaní susedov by sa inak prehadzovala a kone by poskakovali
       if (u.atkT !== t) { u.atkT = t; u.atkSide = u.x < t.x ? -1 : 1; u.inReach = false; u.bestD = d; u.noProg = 0; }
       // tesne pri cieli, no tlačenica či hradba ho ďalej nepustí (pol sekundy sa nepriblížil): udrie odtiaľ, kde stojí
       if (d < u.bestD - 0.5) { u.bestD = d; u.noProg = 0; } else u.noProg += dt;
-      const inReach = (d <= reach + (u.inReach ? 4 : 0) || (d <= reach + 3 && u.noProg > 0.5)) && !campWallBetween(u, t); // kto už bojuje, toho drobné odtlačenie nevytrhne z boja; cez hradbu tábora nie
+      const inReach = (d <= reach + (u.inReach ? 4 : 0) || (d <= reach + 3 && u.noProg > 0.5)) && (u.gun || !campWallBetween(u, t)); // puškár strieľa aj ponad hradbu tábora // kto už bojuje, toho drobné odtlačenie nevytrhne z boja; cez hradbu tábora nie
       u.inReach = inReach;
       // viacerí na jedného: obstúpia ho z bokov a mierne nad/pod sebou, nestoja v jednom bode
       if (!inReach && u.swing > 0) { } // rozbehnutý úder dokončí na mieste – počas švihu sa nepohne (inak by sa so sekerou šmýkal)
       else if (!inReach) {
         let ax = t.x + u.atkSide * off;
         let ay = t.y + 1 + (u.isKing ? 0 : ((u.slot || 0) % 3 - 1) * (rider ? 5 : 4));
+        if (u.gun) { ax = t.x; ay = t.y; } // puškár ide rovno k cieľu, zastane na dostrel
         if (go === moveKnight && !u.climb) { // bod vedľa nepriateľa padol do hradby (nepriateľ za ňou): druhá strana, inak priamo k nemu – cez bránu
           const okAt = x => { const q = tileAt(x, ay); return knightPass(q.c, q.r); };
           if (!okAt(ax)) { if (okAt(t.x - (ax - t.x))) ax = t.x - (ax - t.x); else { ax = t.x; ay = t.y; } }
@@ -2912,6 +2914,15 @@
         }
       }
       else {
+        if (u.gun) { // výstrel z pušky: guľka letí k cieľu (zásah ako od strelca)
+          if (u.cd <= 0) {
+            u.cd = GUN.cd * rageMul(u); u.swing = GUN.swing; u.run = 0;
+            st.proj.push({ k: 'bullet', x: u.x, y: u.y - 12, tgt: t, tx: t.x, ty: t.y - t.h * 0.5, dmg, spd: 380, splash: 0, vx: 0, vy: -1 });
+            muzzleSmoke(u, st.proj[st.proj.length - 1]); AUDIO.play('bullet');
+          }
+          u.swing = Math.max(0, (u.swing || 0) - dt);
+          return;
+        }
         if (!t.foe) t.foe = u;
         if (u.cd <= 0) {
           u.cd = (u.isKing ? heroDef().cd * attrMul('aspd') : brute ? BRUTE_CD : 0.8) * rageMul(u); u.swing = u.isKing ? 0.3 : 0.15; // kráľov úder má dlhší švih (3 snímky)
@@ -2981,7 +2992,7 @@
   function spawnKnight(b, extra, dx) {
     const c = bCenter(b);
     const ktype = unitOf(b) || 'knight', kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[ktype], khp = knightHp(b) * kt.hp;
-    st.soldiers.push({ home: b, extra, gold: goldArmor(b), rage5: bloodRage(b), x: c.x + 1 + (dx || 0), y: tileY(b.r) + T + 1, hp: khp, max: khp, dmg: knightDmg(b) * kt.dmg * topMul(b), spd: kt.spd, spr: kt.spr, ktype, climb: b.kind === 'falconry', cd: 0, tgt: null, anim: 0, flash: 0, dead: false, slot: st.soldierN++ });
+    st.soldiers.push({ home: b, extra, gold: goldArmor(b), rage5: bloodRage(b), x: c.x + 1 + (dx || 0), y: tileY(b.r) + T + 1, hp: khp, max: khp, dmg: knightDmg(b) * kt.dmg * topMul(b), spd: kt.spd, spr: kt.spr, ktype, climb: b.kind === 'falconry', gun: isDesert() && ktype === 'rider', cd: 0, tgt: null, anim: 0, flash: 0, dead: false, slot: st.soldierN++ });
     for (let k = 0; k < 4; k++) part(c.x, tileY(b.r) + T, (Math.random() - 0.5) * 20, -Math.random() * 10, 0.3, '#c6a272', 40);
   }
 
@@ -3520,7 +3531,7 @@
   }
   // výstrel z pušky: záblesk a obláčik dymu pri hlavni smerom k cieľu
   function muzzleSmoke(u, p) {
-    const dx = (p.tgt ? p.tgt.x : p.tx) - u.x, dy = (p.tgt ? p.tgt.y - 6 : p.ty) - (u.y - 9), d = Math.hypot(dx, dy) || 1, mx = u.x + dx / d * 5, my = u.y - 9 + dy / d * 5;
+    const dx = (p.tgt ? p.tgt.x : p.tx) - u.x, dy = (p.tgt ? p.tgt.y - 6 : p.ty) - p.y, d = Math.hypot(dx, dy) || 1, mx = u.x + dx / d * (u.gun ? 9 : 5), my = p.y + dy / d * (u.gun ? 9 : 5);
     part(mx, my, dx / d * 20, dy / d * 20, 0.08, '#fff4c0', 0); // záblesk
     for (let k = 0; k < 4; k++) part(mx, my, dx / d * 8 + (Math.random() - 0.5) * 10, -4 - Math.random() * 8, 0.5 + Math.random() * 0.3, ['#d8d0c0', '#a8a090', '#c8c0b0'][k % 3], -4); // dym
   }
@@ -5211,7 +5222,7 @@
     const mvx = u.x - (u._lx == null ? u.x : u._lx), mvy = u.y - (u._ly == null ? u.y : u._ly);
     u._lx = u.x; u._ly = u.y;
     const t = u.archer ? (u.aimT && !u.aimT.dead ? u.aimT : null) : u.tgt && !u.tgt.dead && !(u.dep && st.phase !== 'battle') ? u.tgt : null; // vojsko útoku pred bojom stojí k hradu
-    const near = t && (u.archer || Math.hypot(t.x - u.x, t.y - u.y) < (u.ktype === 'spear' && !isBrute(u) ? SPEAR_REACH + 5 : 14)); // kopijník bodá z diaľky, surovec zblízka
+    const near = t && (u.archer || Math.hypot(t.x - u.x, t.y - u.y) < (u.gun ? GUN.reach + 6 : u.ktype === 'spear' && !isBrute(u) ? SPEAR_REACH + 5 : 14)); // kopijník bodá z diaľky, surovec zblízka
     // chôdza = jednotka sama kráča (moveTo); drobné odtlačenie susedom chôdza nie je (kôň by inak prepínal snímky klusu),
     // väčšie odtlačenie (viac ako štvrť bodu za snímku) už áno – inak by sa jednotka v rade šmýkala bez krokov
     const d = Math.hypot(mvx, mvy), walked = performance.now() - (u._walkT || 0) < 100 || d > 0.25;
@@ -5231,6 +5242,7 @@
       if (u.swing > 0 || (near && u.cd > ARCHER_CD * 0.6)) return bowFr(set, v, u.swing > 0 ? 0 : (ARCHER_CD - u.cd) / (ARCHER_CD * 0.4), 1);
       if (near) return bowFr(set, v, null, 1 - Math.max(0, u.cd - ARCHER_CD * 0.3) / (ARCHER_CD * 0.3));
     }
+    else if (u.gun) { if (u.swing > 0) return swingFr(v, u.swing, GUN.swing); if (near && !moving) return v.atk[0]; } // puškár: záblesk a dym po výstrele, inak mieri
     else if (u.swing > 0) return swingFr(v, u.swing); // zásah a dokončenie úderu
     else if (near && !moving && u.cd < 0.25) return windFr(v, u.cd > 0.12);  // napriahnutie (4 snímky: napriahnutie, vrchol)
     if (moving) return v.walk[Math.floor((u._wd || 0) / set.stride) % v.walk.length];
@@ -8083,6 +8095,7 @@
   const DESERT_NAMES = { // púštni: vlastné názvy len tam, kde sa stavba líši
     chapel: { name: 'Chrám uzdravenia', short: 'Chrám', desc: 'Vyšle kňaza, ktorý chodí za bojovníkmi a hrdinom a lieči ich' },
     falconry: { name: 'Pavúčie hniezdo', short: 'Pavúky', desc: 'Zo zaborenej svätyne vybiehajú malé rýchle pavúky – obídu líniu a idú po strelcoch a šamanoch' },
+    stables: { name: 'Stajne', short: 'Stajne', desc: 'Vysiela jazdcov s puškami na chlpatých zveroch – rýchlo obídu líniu a z pušky strieľajú po strelcoch a šamanoch' },
     mine: { name: 'Pieskovcová baňa', short: 'Baňa', desc: 'Po každej prežitej vlne z nej prinesú zlato' },
     paving: { name: 'Pieskovcová dlažba', short: 'Pieskovec', desc: 'Veľké kvádre z pieskovca so škárami zanesenými pieskom – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
   };
@@ -8107,7 +8120,7 @@
     kt: { knight: 'Ork', spear: 'Surovec', rider: 'Vlčí jazdec', gob: 'Goblin' }, plural: { knight: 'Orkovia', rider: 'Vlčí jazdci', spear: 'Surovci', gob: 'Goblini' } };
   const UNDEAD_UNITS = { king: { name: 'Hrobový kráľ', spr: 'uking', desc: 'Padlý kráľ vstal z hrobky, obojručným mečom zasiahne celú skupinu.', powers: ['curse', 'guard', 'dread'] }, kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Prízračný rytier', spear: 'Čierny kopijník', rider: 'Kostený jazdec' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Prízrační rytieri', spear: 'Čierni kopijníci', rider: 'Kostení jazdci' }) }; // kliatby, oživovanie, strach
   const DESERT_UNITS = { king: { name: 'Vodca karavány', spr: 'king', desc: 'Vodca kočovných kmeňov púšte, mečom zasiahne celú skupinu.', powers: HUMAN_UNITS.king.powers }, // zatiaľ v podobe kráľa
-    kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Púštny bojovník', spear: 'Dvojčepeľník' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Púštni bojovníci', spear: 'Dvojčepeľníci' }) };
+    kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Púštny bojovník', spear: 'Dvojčepeľník', rider: 'Jazdec s puškou' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Púštni bojovníci', spear: 'Dvojčepeľníci', rider: 'Jazdci s puškami' }) };
   let previewRace = null;
   // novinky misie v rase hráča (za orkov iné poradie veží a orkské mená stavieb)
   const unlockName = u => (BUILD[u.id] && (BUILD_RACE === 'orc' || (isUndead() && UNDEAD_NAMES[u.id]))) ? BUILD[u.id].name : u.name;
@@ -9217,9 +9230,9 @@
   const reachFoe = e => { const t = tileAt(e.x, e.y); return !!armyReach()[t.r * G.cols + t.c]; };
   function assaultKnight(u, dt) {
     skipTick(u, dt);
-    const reach = e => u.climb || reachFoe(e); // pavúk prelezie hradby tábora: dôjde ku každému obrancovi
+    const reach = e => u.climb || u.gun || reachFoe(e); // pavúk prelezie hradby, puškár strieľa ponad ne // pavúk prelezie hradby tábora: dôjde ku každému obrancovi
     if (u.tgt && (u.tgt.dead || Math.hypot(u.tgt.x - u.x, u.tgt.y - u.y) > 70 || skipped(u, u.tgt) || !reach(u.tgt))) u.tgt = null;
-    if (!u.tgt) u.tgt = u.ktype === 'rider' ? priorityEnemy(u.x, u.y, 60, e => RIDER_PRIO(e) && !skipped(u, e) && reach(e)) || nearestEnemy(u.x, u.y, ENGAGE + 10, true, e => !skipped(u, e) && reach(e)) : nearestEnemy(u.x, u.y, ENGAGE + 10, true, e => !skipped(u, e) && reach(e));
+    if (!u.tgt) u.tgt = u.ktype === 'rider' ? priorityEnemy(u.x, u.y, 60, e => (RIDER_PRIO(e) || (u.gun && e.d.fly)) && !skipped(u, e) && reach(e), u.gun) || nearestEnemy(u.x, u.y, ENGAGE + 10, true, e => !skipped(u, e) && reach(e), u.gun) : nearestEnemy(u.x, u.y, ENGAGE + 10, true, e => !skipped(u, e) && reach(e));
     if (u.tgt) { updateFighter(u, dt, u.x, u.y, 60, u.dmg, false, moveKnight); return; }
     const t = nearestReachablePart(u, dt);
     if (!t) { u.flash = Math.max(0, u.flash - dt); return; } // nič na dosah (všetko zbúrané)
@@ -9232,6 +9245,14 @@
     u.flash = Math.max(0, u.flash - dt); u.cd = Math.max(0, u.cd - dt); u.swing = Math.max(0, (u.swing || 0) - dt);
     const cry = st.cryT > 0, spd = (u.spd || 26) * (cry ? CRY_SPD : 1) * waterMul(u);
     const jx = ((u.slot || 0) % 3 - 1) * 4, jy = ((u.slot || 0) % 2) * 2; // viacerí pri jednej stavbe sa rozostúpia
+    if (u.gun && Math.hypot(o.x - u.x, o.y - u.y) <= GUN.reach) { // puškár strieľa do stavby z dostrelu
+      u.aimP = { x: o.x, y: o.y - 6 };
+      if (u.cd > 0) return;
+      u.cd = GUN.cd; u.swing = GUN.swing; u.run = 0;
+      st.proj.push({ k: 'bullet', x: u.x, y: u.y - 12, tgt: null, tx: o.x + (Math.random() - 0.5) * 6, ty: o.y - 6, dmg: u.dmg * (cry ? cryDmg() : 1), spd: 380, splash: 0, vx: 0, vy: -1, campT: o });
+      muzzleSmoke(u, st.proj[st.proj.length - 1]); AUDIO.play('bullet');
+      return;
+    }
     if (Math.hypot(sp.x + jx - u.x, sp.y + jy - u.y) > 3) { moveKnight(u, sp.x + jx, sp.y + jy, spd, dt); u.run = (u.run || 0) + spd * dt; return; }
     u.aimP = { x: o.x, y: o.y - 6 };
     if (u.cd > 0) return;

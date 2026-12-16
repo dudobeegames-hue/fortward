@@ -507,7 +507,8 @@ function initOrcSprites() {
     return Object.assign({}, art, { run: art.run.map((fs, d) => fs.map(fr => shift(fr, Math.round(cy(art.rot[d]) - cy(fr))))) });
   };
   if (typeof DSPIDER_ART !== 'undefined') lazySpr('dspider8', () => buildArt8(levelRun(DSPIDER_ART), null, 3)); // púštny pavúk z PixelLabu (dspider-art.js): z pavúčieho hniezda namiesto sokola; atk = prikrčenie, výpad, hryznutie
-  for (const k of ['desertwar', 'dualblade', 'rifleman', 'dspider']) if (!(k in SPR)) Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] }); // jednotky púštnych hráča (ikony, náhľady)
+  if (typeof DBEAST_ART !== 'undefined') lazySpr('dbeast8', () => buildArt8(DBEAST_ART, null, 4)); // púštny jazdec s puškou na chlpatej zveri z PixelLabu (dbeast-art.js): zo stajní; atk = zamierenie, výstrel, dym
+  for (const k of ['desertwar', 'dualblade', 'rifleman', 'dspider', 'dbeast']) if (!(k in SPR)) Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] }); // jednotky púštnych hráča (ikony, náhľady)
   // kostlivec nemŕtvych z PixelLabu (skeleton-art.js): vstáva z mŕtvej zeme kostnice; státie = 1. snímka chôdze (rotácie môžu mať iné farby), útok zatiaľ nemá
   lazySpr('skel8', () => { if (typeof SKELETON_ART === 'undefined') return null; const set = buildArt8(SKELETON_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; });
   // púštny strelec s puškou s rozšírenou hlavňou (rifleman-art.js): atk = mierenie, výstrel so zábleskom, spätný ráz, sklopenie
