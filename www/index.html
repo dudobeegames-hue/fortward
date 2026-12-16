@@ -525,10 +525,17 @@
   .menuSpace { flex: 0 0 26%; }
   .menuHead { margin: 0; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   #slotList { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-  /* zvitok ukáže asi 4,5 pozície, ostatné sa posúvajú prstom či kolieskom; okraje zoznamu sa jemne strácajú */
-  .paper #slotList { max-height: 326px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 6px 2px; margin: -6px 0; box-sizing: border-box;
-    -webkit-mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 14px), transparent); }
+  /* zvitok ukáže 3 pozície; šípky pri nadpise (alebo potiahnutie prstom) listujú stranami 1–3, 4–6, 7–9 – zvitok sa pritom zvinie a rozvinie */
+  .slotHead { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .paper #slotList { touch-action: pan-y; }
   .paper #slotList .slot { flex-shrink: 0; }
+  .slotArrow { flex: 0 0 28px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 2px 0 rgba(0,0,0,.3)); }
+  .slotArrow img { width: 21px; height: 33px; image-rendering: pixelated; }
+  .slotArrow:active:not(:disabled) { transform: translateY(2px); }
+  .slotArrow:disabled { opacity: .2; cursor: default; filter: grayscale(1); }
+  #slotDots { display: flex; gap: 8px; justify-content: center; margin-top: -2px; }
+  #slotDots i { width: 6px; height: 6px; transform: rotate(45deg); background: rgba(34,61,97,.3); }
+  #slotDots i.on { background: #223d61; }
   /* zvitok s pozíciami */
   .scroll { position: relative; width: calc(100% - 12px); display: flex; flex-direction: column; align-items: center; }
   /* modrý štítok so šípkou visí spod spodnej tyče vľavo; ťuk zvinie zvitok a vráti na úvod */
@@ -561,7 +568,7 @@
   .slotInfo .st { color: var(--gold); }
   .slotInfo .kg { display: inline-flex; align-items: center; gap: 3px; color: #ccd8e7; }
   .slotInfo .kg img { height: 16px; }
-  .slot .slotInfo b.raceN { font-size: 19px; font-weight: 700; color: #192d47; } /* meno národa bežným písmom */
+  .slot .slotInfo b.raceN { font-size: 19px; font-weight: 700; color: #192d47; white-space: normal; line-height: 1.05; overflow: visible; } /* meno národa bežným písmom; dlhé (Púštny ľud) sa na úzkom mobile zalomí na dva riadky, neoreže sa */
   .slotCrest { flex: 0 0 38px; height: 50px; display: grid; place-items: center; }
   .slotCrest img { height: 42px; image-rendering: auto; filter: drop-shadow(0 2px 0 rgba(0,0,0,.25)); }
   .slotPct { flex: 0 0 auto; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 30px; line-height: 1; font-weight: 700; color: #a8700c; text-shadow: 1px 1px 0 rgba(255,245,215,.6); }
@@ -881,14 +888,14 @@
   .shopItem.bundle b { color: var(--gold); font-size: 18px; }
   .shopItem .sil { filter: brightness(0); opacity: .45; }
   .tabScreen.screenOverlay { top: calc(env(safe-area-inset-top) + 43px); bottom: calc(58px + env(safe-area-inset-bottom)); padding-top: 22px; padding-bottom: 40px; }
-  .tabScreen.perksScreen .perkHead { top: -22px; margin: -22px -18px 0; width: calc(100% + 36px); box-sizing: border-box; height: 54px; padding: 0 16px 0 128px;
-    justify-content: center; background: #1c2530; box-shadow: none; }
+  .tabScreen.perksScreen .perkHead { top: -22px; margin: -22px -18px 0; width: calc(100% + 36px); box-sizing: border-box; height: 54px; padding: 0 12px 0 132px; gap: 8px;
+    justify-content: space-between; background: #1c2530; box-shadow: none; } /* nadpis vľavo vedľa portrétu, hviezdy vpravo – na úzkom mobile sa neprekrývajú */
   .tabScreen .perkHead::before, .tabScreen .perkHead::after { content: ''; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; }
   .tabScreen .perkHead::before { top: 7px; bottom: 7px; background: var(--ink); clip-path: polygon(146px 0, 100% 0, 100% 100%, 118px 100%); }
   .tabScreen .perkHead::after { top: 9px; bottom: 9px; background: linear-gradient(#38475a, #2b3747); box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
     clip-path: polygon(148px 0, 100% 0, 100% 100%, 121px 100%); }
-  .tabScreen .perkHead b { position: relative; font-size: 22px; }
-  .tabScreen .perkHead > .pill { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; padding: 2px 7px; }
+  .tabScreen .perkHead b { position: relative; flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: clamp(17px, 5.4vw, 22px); }
+  .tabScreen .perkHead > .pill { position: relative; flex: 0 0 auto; gap: 6px; font-size: 12px; padding: 2px 6px; }
   .setIc .badge, .tabCard .badge, .mapIc .badge { position: absolute; top: -9px; right: -11px; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; border: 2px solid var(--ink);
     background: var(--gold); color: var(--ink); font-style: normal; font-family: 'Pixelify Sans', 'Rubik', sans-serif; font-size: 13px; line-height: 18px; text-align: center; text-shadow: none; }
   .setIc .badge[hidden], .tabCard .badge[hidden], .mapIc .badge[hidden] { display: none; }
@@ -1272,8 +1279,13 @@
     <div class="scroll">
       <div class="rod"></div>
       <div class="paper"><div class="paperIn">
-        <h2 class="menuHead">Vyber pozíciu</h2>
+        <div class="slotHead">
+          <button id="slotPrev" class="slotArrow" title="Predchádzajúce pozície" aria-label="Predchádzajúce pozície"><img alt=""></button>
+          <h2 class="menuHead">Vyber pozíciu</h2>
+          <button id="slotNext" class="slotArrow" title="Ďalšie pozície" aria-label="Ďalšie pozície"><img alt=""></button>
+        </div>
         <div id="slotList"></div>
+        <div id="slotDots"></div>
       </div></div>
       <div class="rod"></div>
       <button id="slotsTag" class="scrollTag" title="Späť" aria-label="Späť"><img alt=""></button>

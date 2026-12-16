@@ -21,9 +21,9 @@
 <div id="slots"></div>
 <p id="ask" class="warn"></p>
 <script>
-  const MISSIONS = 58, SLOTS = 8;
+  const MISSIONS = 58, SLOTS = 9;
   const RESEARCH = ['hall1', 'tower1', 'wall1', 'pit1', 'wallArcher', 'paving', 'mine1', 'barracks1', 'hall2', 'tower2', 'pitch2', 'wall2', 'mine2', 'workshop1', 'pit2', 'barracks2', 'range1', 'hall3', 'tower3', 'pitch3', 'mage3', 'wall3', 'firepit1', 'pit3', 'barracks3', 'range2', 'hedge', 'mine3', 'workshop2', 'chapel1', 'siegeRam', 'spear', 'stables1', 'hall4', 'tower4', 'pitch4', 'mage4', 'ice', 'wall4', 'pit4', 'firepit2', 'barracks4', 'stables2', 'stables3', 'range3', 'range4', 'falconry1', 'falconry2', 'falconry3', 'mine4', 'workshop3', 'chapel2', 'siegeCat', 'hall5', 'tower5', 'pitch5', 'mage5', 'ballista1', 'wall5', 'pit5', 'firepit3', 'barracks5', 'range5', 'stables4', 'stables5', 'falconry4', 'falconry5', 'mine5', 'workshop4', 'chapel3'];
-  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
   const keysOf = n => Object.keys(localStorage).filter(k => k.startsWith('fortward.s' + n + '.'));
   const infoOf = n => { try { return JSON.parse(localStorage.getItem('fortward.s' + n + '.race')) + ', odomknutá misia ' + (localStorage.getItem('fortward.s' + n + '.unlocked') || 1); } catch (e) { return 'rozohraná hra'; } };
   function write(n) {

@@ -290,7 +290,7 @@
   const loadJSON = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } };
   const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
   // ---- 4 pozície na uloženie: postup každej je pod vlastnou predponou (zvuk je spoločný) ----
-  const SLOTS = 8; // ukladacie pozície (zvitok ukáže asi 4,5 a dá sa v ňom posúvať)
+  const SLOTS = 9, SLOT_PAGE = 3; // ukladacie pozície: zvitok ukáže 3 naraz, šípky po bokoch (alebo potiahnutie prstom) prepnú na 4–6 a 7–9
   let SLOT = 1, slotLoaded = false; // slotLoaded: údaje hrdinu v pamäti patria pozícii SLOT (pred prvým načítaním nie)
   const slotKey = (n, k) => 'fortward.s' + n + '.' + k;
   const sk = k => slotKey(SLOT, k);
@@ -10129,7 +10129,7 @@
     p.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], opt);
     for (const el of scrollFollowers(p)) el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (-h) + 'px)' }], opt);
     AUDIO.play('paper');
-    setTimeout(() => { delete p.dataset.rolling; done(); stopScrollAnims(p); }, 650);
+    setTimeout(() => { delete p.dataset.rolling; stopScrollAnims(p); done(); }, 650); // najprv zrušiť zvinutie – done() môže zvitok hneď znova rozvinúť (listovanie pozícií)
   }
   $('slotsTag').addEventListener('click', () => rollUp('slots', showMenu));
   $('raceBack').addEventListener('click', () => { AUDIO.play('click'); showSlots(); });
@@ -10205,7 +10205,7 @@
   const scrollFollowers = p => { const sc = p.parentElement, rods = sc.querySelectorAll('.rod'); return [rods[rods.length - 1], sc.querySelector('.scrollTag')].filter(Boolean); };
   const scrollAnims = p => [p, ...scrollFollowers(p)].flatMap(el => el.getAnimations().filter(a => a.effect && a.effect.getKeyframes().some(k => k.clipPath || (k.transform && k.transform.includes('translateY')))));
   const stopScrollAnims = p => scrollAnims(p).forEach(a => a.cancel());
-  function unrollScroll(anim, screen) {
+  function unrollScroll(anim, screen, quick) { // quick: rozvinutie hneď po zvinutí (listovanie pozícií) – bez čakania a o niečo rýchlejšie
     screen = screen || 'slots';
     const p = $(screen).querySelector('.paper');
     stopScrollAnims(p); // zruší dobehnuté zvinutie, ktoré by papier nechalo orezaný
@@ -10222,10 +10222,10 @@
     if (!anim) return;
     // rozvinutie: papier sa odkrýva orezom zhora nadol a spodná tyč (aj so štítkom Späť) ide posunom s ním;
     // nemení sa výška, takže prehliadač počas animácie neprepočítava rozloženie menu (predtým to na slabších zariadeniach sekalo)
-    const opt = { duration: 900, delay: 300, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' };
+    const opt = { duration: quick ? 650 : 900, delay: quick ? 0 : 300, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' };
     p.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], opt);
     for (const el of scrollFollowers(p)) el.animate([{ transform: 'translateY(' + (-h) + 'px)' }, { transform: 'translateY(0)' }], opt);
-    setTimeout(() => AUDIO.play('paper'), 300); // zvuk spolu s rozvíjaním
+    setTimeout(() => AUDIO.play('paper'), quick ? 0 : 300); // zvuk spolu s rozvíjaním
   }
   // papier a tyče sa kreslia na presnú šírku zvitku – keď sa zvitok rozšíri či zúži (zmena okna, otočenie mobilu),
   // prekreslia sa nanovo; sleduje sa samotný papier, takže sa zmeria až nová šírka (nie stará pred úpravou hry)
@@ -10254,13 +10254,46 @@
     $('title').hidden = true; $('map').hidden = true;
     $('slots').hidden = false;
     AUDIO.music('map');
+    if (!(opts && opts.still)) slotPage = Math.floor((Math.min(SLOTS, Math.max(1, SLOT)) - 1) / SLOT_PAGE); // otvorí sa strana s naposledy hranou pozíciou
+    renderSlotPage();
+    unrollScroll(!(opts && opts.still));
+  }
+  let slotPage = 0;
+  const SLOT_PAGES = Math.ceil(SLOTS / SLOT_PAGE);
+  // šípka na boku zvitku: zlatá s tmavým obrysom, v jemnej mriežke (7×11 bodov, kreslí sa 3×)
+  const slotArrowImg = right => {
+    const rows = ['.....KK', '....KYK', '...KYYK', '..KYYYK', '.KYYYYK', 'KYYYYOK', '.KYYYOK', '..KYYOK', '...KYOK', '....KOK', '.....KK'];
+    let r = '';
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { const c = { K: '#1c140e', Y: '#f8d048', O: '#b88420' }[ch]; if (c) r += '<rect x="' + (right ? 6 - x : x) + '" y="' + y + '" width="1" height="1" fill="' + c + '"/>'; }));
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="21" height="33" viewBox="0 0 7 11" shape-rendering="crispEdges">' + r + '</svg>');
+  };
+  function setSlotPage(p) {
+    p = Math.max(0, Math.min(SLOT_PAGES - 1, p));
+    const paper = $('slots').querySelector('.paper');
+    if (p === slotPage || paper.dataset.rolling) return;
+    slotPage = p;
+    rollUp('slots', () => { renderSlotPage(); unrollScroll(true, 'slots', true); }); // zvitok sa zvinie a rozvinie s ďalšími pozíciami
+  }
+  (() => { // šípky a potiahnutie prstom do strany
+    const prev = $('slotPrev'), next = $('slotNext'), list = $('slotList');
+    prev.querySelector('img').src = slotArrowImg(false); next.querySelector('img').src = slotArrowImg(true);
+    prev.addEventListener('click', () => setSlotPage(slotPage - 1));
+    next.addEventListener('click', () => setSlotPage(slotPage + 1));
+    let sx = null, sy = 0;
+    list.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+    list.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { list.dataset.swiped = '1'; setSlotPage(slotPage + (dx < 0 ? 1 : -1)); } });
+    list.addEventListener('click', e => { if (list.dataset.swiped) { e.stopPropagation(); delete list.dataset.swiped; } }, true); // potiahnutie nie je ťuk na pozíciu
+  })();
+  function renderSlotPage() {
     const box = $('slotList'); box.innerHTML = '';
-    for (let n = 1; n <= SLOTS; n++) {
+    $('slotPrev').disabled = slotPage <= 0; $('slotNext').disabled = slotPage >= SLOT_PAGES - 1;
+    $('slotDots').innerHTML = Array.from({ length: SLOT_PAGES }, (_, i) => '<i' + (i === slotPage ? ' class="on"' : '') + '></i>').join('');
+    for (let n = slotPage * SLOT_PAGE + 1; n <= Math.min(SLOTS, (slotPage + 1) * SLOT_PAGE); n++) {
       const info = slotInfo(n), c = document.createElement('div');
       c.className = 'slot' + (info ? '' : ' empty');
       const rc = info && RACES.find(r => r.name === info.race); // rozohraná pozícia: erb národa, jeho názov a koľko percent hry je prejdených
       c.innerHTML = (info ? '<span class="slotCrest">' + (rc ? '<img src="' + crestURL(rc) + '" alt="">' : '') + '</span><div class="slotInfo"><b class="raceN">' + info.race + '</b></div><span class="slotPct">' + Math.round(info.won / MAX_MISSION * 100) + ' %</span>'
-        : '<span class="slotNum">' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][n - 1] + '</span><div class="slotInfo"><b>Nová hra</b><small>Prázdna pozícia</small></div>') + (info ? '<button class="slotDel" title="Vymazať"><img src="' + TRASH + '" alt="Vymazať"></button>' : '<span class="slotGo"><img src="' + UI_ICONS.plus + '" alt="Nová hra"></span>');
+        : '<span class="slotNum">' + ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n - 1] + '</span><div class="slotInfo"><b>Nová hra</b><small>Prázdna pozícia</small></div>') + (info ? '<button class="slotDel" title="Vymazať"><img src="' + TRASH + '" alt="Vymazať"></button>' : '<span class="slotGo"><img src="' + UI_ICONS.plus + '" alt="Nová hra"></span>');
       c.addEventListener('click', () => { // rozohraná pozícia rovno na ostrov, nová na výber rasy
         AUDIO.play('build');
         afterPress(c, () => {
@@ -10277,8 +10310,6 @@
       });
       box.appendChild(c);
     }
-    if (!(opts && opts.still)) box.scrollTop = 0;
-    unrollScroll(!(opts && opts.still));
   }
   // ---- menu: výber rasy (po výbere sa otvorí mapa) ----
   function showTitle() {
