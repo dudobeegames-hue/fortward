@@ -3829,6 +3829,9 @@
         if (u.repD == null) u.repD = d;
         if (u.repT >= 1) { if (d > 3 && d > u.repD - 2) u.noRepos = 1.5; u.repT = 0; u.repD = d; } // pri presune radu ide s ním (d malé) – to nie je zaseknutie
       } else { u.repT = 0; u.repD = null; }
+      // kto ide na miesto v rade (aj čerstvo zo strelnice), zastaví a strieľa, len čo má hordu na dostrel – nejde cez melu až k nej
+      // a nestrieľa zblízka; na miesto dôjde, keď je po nej (pri presune celého radu v útoku ide s radom)
+      if (u.retreat && !lineMove && st.enemies.some(e => !e.dead && e.y > G.gy0 + 4 && Math.hypot(e.x - u.x, e.y - u.y) <= ARCHER_RANGE)) u.retreat = false;
     }
     if (!u.retreat) for (const e of st.enemies) {
       if (e.dead || e.y <= G.gy0 + 4) continue;
