@@ -1795,6 +1795,13 @@ function initBuildingSprites() {
     DSPR[kind] = poles.length ? artBuilding(Object.assign({}, A, { pennants: [poles], pennantSize: [8, 5], pennantKeep: true }), 0, 'ownFlag') : artBuilding(A, 0, false);
   }
   if (typeof DESERT_ARCHER_ART !== 'undefined') { Object.assign(DESERT_ARCHER_ART, { pennants: [[[22, 0, 1]], [[22, 1, 1]], [[22, 0, 1]], [[22, 0, 1]], [[22, 0, 1]]], pennantSize: [9, 5] }); DSPR.tower = DESERT_ARCHER_ART.lv.map((_, i) => artBuilding(DESERT_ARCHER_ART, i, 'ownFlag')); }
+  // hadia veža púštnych z PixelLabu (desert-cobra-art.js, H2–H5: stavia sa od TH2 na mieste smolnej veže), bez zástavy
+  if (typeof DESERT_COBRA_ART !== 'undefined') { const C = DESERT_COBRA_ART.lv.map((_, i) => artBuilding(DESERT_COBRA_ART, i, false)); DSPR.pitch = [C[0], C[0], C[1], C[2], C[3]]; }
+  // obelisk života púštnych z PixelLabu (desert-ankh-art.js, O3–O5: stavia sa od TH3 na mieste ohnivej veže); holá žrď dostane zlatú zástavku doprava
+  if (typeof DESERT_ANKH_ART !== 'undefined') {
+    const A = DESERT_ANKH_ART.lv.map((rows, i) => { const poles = poleTops(rows, 4); return poles.length ? artBuilding(Object.assign({}, DESERT_ANKH_ART, { pennants: DESERT_ANKH_ART.lv.map((_, j) => j === i ? poles : []), pennantSize: [8, 5], pennantKeep: true }), i, 'ownFlag') : artBuilding(DESERT_ANKH_ART, i, false); });
+    DSPR.mage = [A[0], A[0], A[0], A[1], A[2]];
+  }
   if (typeof UNDEAD_ARCHER_ART !== 'undefined') USPR.tower = UNDEAD_ARCHER_ART.lv.map((_, i) => artBuilding(UNDEAD_ARCHER_ART, i, 'ownFlag'));
   // podporné budovy orkov z PixelLabu (orc-*-art.js): baňa, šamanský stan, opravárska chatrč (tábor hordy si nechá svoje kresby)
   if (typeof ORC_MINE_ART !== 'undefined') OBSPR.mine = artBuilding(ORC_MINE_ART, 0, false);

@@ -208,7 +208,13 @@
   const isOssuary = b => b.kind === 'ballista' && PLAY_RACE === 'undead';
   const OSSUARY = { max: 14, hp: 28, dmg: 3, spd: 20, rise: 0.9 }; // max = najviac kostlivcov naraz
   const OSSUARY_DEF = { range: 10 * T, dmg: 0, cd: 1 }; // dosah = polomer zamorenej pôdy okolo kostnice (hrad lvl5 má zónu 7 radov – kruh siaha aspoň 3 polia za ňu)
-  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : isOssuary(b) ? OSSUARY_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
+  // hadia veža púštnych (na mieste smolnej veže, od TH2): kobra pľuje jed na jedného nepriateľa – jed sa na ňom hromadí (najviac 5×) a pomaly ho zabíja
+  const isCobra = b => b.kind === 'pitch' && isDesert();
+  const COBRA_DEF = { range: 70, dmg: 6, cd: 1.1, stack: 5, dur: 4, dps: 0.35 }; // dps = podiel poškodenia za sekundu na jednu vrstvu jedu
+  // obelisk života púštnych (na mieste ohnivej veže, od TH3): neútočí – lieči vojakov a hrdinu v okolí a pomaly opravuje blízke stavby
+  const isAnkh = b => b.kind === 'mage' && isDesert();
+  const ANKH_DEF = { range: 46, dmg: 0, cd: 1, heal: 5, repair: 4 }; // heal / repair = zdravie za pulz (raz za sekundu), rastie s úrovňou
+  const bDef = b => iceMage(b) ? BUILD.icetower : isSpirit(b) ? SPIRIT_DEF : isBell(b) ? BELL_DEF : isOssuary(b) ? OSSUARY_DEF : isCobra(b) ? COBRA_DEF : isAnkh(b) ? ANKH_DEF : BUILD[b.kind]; // hodnoty streľby (sila, rýchlosť, dosah)
   const bDmg = b => (isTreb(b) ? TREB.dmg : 1) * bDef(b).dmg * lvlMul(b, 0.4) * (SHOOTERS[b.kind] ? 1 + 0.04 * perk('fletching') : 1) * (TRAPS[b.kind] ? 1 + 0.06 * perk('traps') : 1) * (b.spec ? SPECS[b.spec].dmg : 1);
   // trebuchet (balista za orkov): 1,5× dosah, 1,6× sila, ~2,2× pomalší, nevylepšuje sa
   const TREB = { range: 1.5, dmg: 1.6, cd: 2.2, splash: 22 };
@@ -599,7 +605,7 @@
   const resMax = kind => { const L = resLevels(kind); return L.length ? L[L.length - 1].lvl : MAX_LVL; }; // najvyššia úroveň druhu v hre
   // ďalšia úroveň stavby: orkské hradby majú len 3 podoby (úr. 1 → 3 → 5, odomknú sa s TH1, TH3, TH5)
   const nextLvl = (kind, l) => { const n = resLevels(kind).find(r => r.lvl > l); return n ? n.lvl : l + 1; };
-  const dispLvl = (kind, l) => kind === 'wall' && isOrc() ? Math.ceil(l / 2) : kind === 'mage' && isOrc() ? Math.max(1, l - 2) : l; // číslo úrovne, ako ho vidí hráč
+  const dispLvl = (kind, l) => kind === 'wall' && isOrc() ? Math.ceil(l / 2) : kind === 'mage' && (isOrc() || isDesert()) ? Math.max(1, l - 2) : kind === 'pitch' && isDesert() ? Math.max(1, l - 1) : l; // číslo úrovne, ako ho vidí hráč
   const resMin = kind => { const L = resLevels(kind); return L.length ? L[0].lvl : 1; };                    // úroveň, na ktorej sa stavba stavia (smolná veža 2, ohnivá 3)
   // najvyššia úroveň stavby v tejto misii: vyskúmaná a zároveň na ňu stačí úroveň hradu
   function kindCap(kind) {
@@ -3434,6 +3440,26 @@
     }
     return true;
   }
+  // hadia veža: kobra na vrchu veže vypľuje jed na jedného nepriateľa (aj letca)
+  function fireCobra(b) {
+    const c = bCenter(b), spr = bsprOf('pitch', b.lvl), ox = c.x + 1, oy = tileY(b.r) + T + 1 - spr.h + 6; // z tlamy kobry
+    if (!shoot(c.x, c.y, ox, oy, bRange(b), 'cobra', 150, bDmg(b), 0)) return false;
+    for (let k = 0; k < 4; k++) part(ox + (Math.random() - 0.5) * 3, oy, (Math.random() - 0.5) * 10, -4 - Math.random() * 6, 0.35, ['#62a03a', '#a8e070', '#e8f8a0'][k % 3], 30);
+    return true;
+  }
+  // obelisk života: pulz zlatozeleného svetla lieči vojakov a hrdinu v dosahu a opravuje blízke stavby; bez zranených nepulzuje
+  function ankhPulse(b) {
+    const c = bCenter(b), rng = bRange(b), k = lvlMul(b, 0.35), heal = ANKH_DEF.heal * k, rep = ANKH_DEF.repair * k;
+    const us = st.soldiers.concat(st.king && !st.king.dead ? [st.king] : []).filter(o => !o.dead && !o.siege && Math.hypot(o.x - c.x, o.y - c.y) <= rng && o.hp < (o.isKing ? kingMax() : o.max));
+    const bs = st.blds.filter(o => o !== b && o.hp > 0 && !BUILD[o.kind].deco && o.hp < bMaxHp(o) && Math.hypot(bCenter(o).x - c.x, bCenter(o).y - c.y) <= rng);
+    if (!us.length && !bs.length) return false;
+    for (const o of us) { o.hp = Math.min(o.isKing ? kingMax() : o.max, o.hp + heal); for (let q = 0; q < 3; q++) part(o.x + (Math.random() - 0.5) * 8, o.y - Math.random() * 10, 0, -10 - Math.random() * 6, 0.6, q % 2 ? '#a8e070' : '#f0c848', 0); }
+    for (const o of bs) { o.hp = Math.min(bMaxHp(o), o.hp + rep); const p = bCenter(o); part(p.x + (Math.random() - 0.5) * 8, p.y - Math.random() * 6, 0, -8, 0.6, '#f0c848', 0); }
+    b.litAt = performance.now();
+    const ay = tileY(b.r) + T + 1 - bsprOf('mage', b.lvl).h + 8; // ankh na vrchu obelisku zažiari
+    for (let q = 0; q < 6; q++) { const a = q / 6 * 6.28; part(c.x + 1, ay, Math.cos(a) * 14, Math.sin(a) * 10, 0.4, q % 2 ? '#e8f8a0' : '#f0c848', 0); }
+    return true;
+  }
   // smolná veža: vyleje smolu pod seba a na hradby v okolí – zraní a zlepí (spomalí) každého na zemi pri veži alebo pri tých hradbách
   function firePitch(b) {
     const c = bCenter(b), rng = bRange(b);
@@ -4617,9 +4643,10 @@
     for (const b of st.blds) {
       b.flash = Math.max(0, b.flash - dt);
       if (isBell(b)) { b.cd -= dt; if (b.cd <= 0 && ringBell(b)) b.cd = bCd(b); }
+      else if (isAnkh(b)) { b.cd -= dt; if (b.cd <= 0 && ankhPulse(b)) b.cd = bCd(b); }
       else if (b.kind === 'tower' || b.kind === 'mage' && !iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireFrom(b)) b.cd = bCd(b); }
       else if (b.kind === 'icetower' || iceMage(b)) { b.cd -= dt; if (b.cd <= 0 && fireIce(b)) b.cd = bCd(b); }
-      else if (b.kind === 'pitch') { b.cd -= dt; if (b.cd <= 0 && (isSpirit(b) ? soulDrain(b) : firePitch(b))) b.cd = bCd(b); }
+      else if (b.kind === 'pitch') { b.cd -= dt; if (b.cd <= 0 && (isSpirit(b) ? soulDrain(b) : isCobra(b) ? fireCobra(b) : firePitch(b))) b.cd = bCd(b); }
       else if (isOssuary(b)) { } // kostnica nestrieľa: pôsobí mŕtva zem (vstávanie kostlivcov v kill)
       else if (b.kind === 'ballista') { b.cd -= dt; b.fired = Math.max(0, (b.fired || 0) - dt); if (b.cd <= 0 && (isTreb(b) ? fireTrebuchet(b) : fireBallista(b))) b.cd = bCd(b); }
       else if (b.unit) { b.unit.cd -= dt; b.unit.swing = Math.max(0, (b.unit.swing || 0) - dt); if (b.unit.cd <= 0 && fireWallUnit(b)) b.unit.cd = uCd(b.unit); }
@@ -4763,6 +4790,7 @@
         const done = 1 - Math.min(1, dist / p.d0); p.lift = Math.sin(done * Math.PI) * Math.min(p.k === 'pitch' ? 14 : 26, p.d0 * 0.35);
         if (Math.random() < 0.4) part(p.x, p.y - p.lift, (Math.random() - 0.5) * 6, 4, 0.35, p.k === 'pitch' ? (Math.random() < 0.5 ? '#3a2818' : '#1e140c') : Math.random() < 0.5 ? '#7cd04a' : '#4ca02a', 60);
       }
+      if (p.k === 'cobra' && Math.random() < 0.6) part(p.x, p.y, (Math.random() - 0.5) * 6, 2, 0.25, Math.random() < 0.5 ? '#a8e070' : '#62a03a', 20); // kvapky jedu za letiacou slinou
       if (p.k === 'soul' && Math.random() < 0.8) part(p.x, p.y, (Math.random() - 0.5) * 10, -Math.random() * 10, 0.35, Math.random() < 0.5 ? '#35ddda' : '#c8fffa', 0);
       if (p.k === 'spirit' && Math.random() < 0.8) part(p.x, p.y, (Math.random() - 0.5) * 10, -Math.random() * 10, 0.35, Math.random() < 0.5 ? '#9cf060' : '#d8ffa0', 0);
       if (dist <= step) { impact(p); p.done = true; }
@@ -4874,6 +4902,15 @@
       for (let k = 0; k < 12; k++) { const a = Math.PI + Math.random() * Math.PI, v = 12 + Math.random() * 26; part(p.tx, gy - 2, Math.cos(a) * v, Math.sin(a) * v, 0.45, ['#4a3220', '#2a1c12', '#140e08', '#6a4c30'][k % 4], 90); }
       part(p.tx, gy - 3, (Math.random() - 0.5) * 4, -10, 0.8, '#4a4a52', -5); // obláčik dymu z horúcej smoly
       AUDIO.play('hit');
+    } else if (p.k === 'cobra') { // jed kobry: zraní a pridá vrstvu jedu (najviac 5) – otrávený pomaly stráca zdravie, čím viac vrstiev, tým rýchlejšie
+      const e = p.tgt;
+      if (e && !e.dead) {
+        damage(e, p.dmg);
+        if (!(e.venomT > 0)) e.cobraN = 0;
+        e.cobraN = Math.min(COBRA_DEF.stack, (e.cobraN || 0) + 1);
+        e.venomT = Math.max(e.venomT || 0, COBRA_DEF.dur); e.venomDps = Math.max(e.venomDps || 0, p.dmg * COBRA_DEF.dps * e.cobraN);
+      }
+      for (let k = 0; k < 6; k++) { const a = Math.random() * 6.28, v = 8 + Math.random() * 18; part(p.tx, p.ty, Math.cos(a) * v, Math.sin(a) * v - 4, 0.3, ['#e8f8a0', '#a8e070', '#62a03a'][k % 3], 40); }
     } else if (p.k === 'venom') { // jed z kotla: šplechne, okolo zostane mláka, zasiahnutí sú otrávení (jed + spomalenie)
       for (const e of st.enemies) if (!e.dead && !e.d.fly && Math.hypot(e.x - p.tx, (e.y - e.h * 0.5) - p.ty) < 12) {
         e.chillT = Math.max(e.chillT || 0, p.chill || 2); e.venomT = Math.max(e.venomT || 0, p.chill || 2); e.venomDps = Math.max(e.venomDps || 0, p.dmg * 0.4);
@@ -6267,6 +6304,11 @@
       const x = p.x, y = p.y;
       for (let k = 0; k < 8; k++) { g.fillStyle = k < 2 ? '#e8ecf4' : k > 5 ? '#e84838' : '#a86c38'; g.fillRect(r(x - p.vx * k), r(y - p.vy * k), 1, 1); }
       g.fillStyle = PAL.K; g.fillRect(r(x + p.vx), r(y + p.vy), 1, 1);
+      return;
+    }
+    if (p.k === 'cobra') { // jed kobry v jemnej mriežke: tmavozelený obrys, svetlé jadro
+      const x = h2(p.x), y = h2(p.y);
+      fpx(x - 1, y - 1, '#1e4a14', 2.5, 2.5); fpx(x - 0.5, y - 0.5, '#62a03a', 1.5, 1.5); fpx(x - 0.5, y - 0.5, '#e8f8a0');
       return;
     }
     if (p.k === 'pitch') { // chuchvalec smoly v jemnej mriežke: čierny obrys, tmavohnedé telo, slabý lesk; tieň na zemi
@@ -8092,9 +8134,14 @@
     falconry: { name: 'Kolumbárium', short: 'Duchovia', desc: 'Z výklenkov vylietajú duchovia – letia ponad hradby a lovia netopiere, šamanov a podkopníkov; strelci ich ľahko zostrelia' },
     pitch: { name: 'Duchová veža', short: 'Duch', desc: 'Okná veže zablysnú a o chvíľu duchovia vysajú nepriateľovi život – nič neletí, nedá sa uhnúť' },
   };
+  const wunit = type => isDesert() && type === 'archer' ? Object.assign({}, WUNIT[type], { name: 'Puškár' }) : WUNIT[type]; // strelec na hradbe: za púštnych puškár
   const DESERT_NAMES = { // púštni: vlastné názvy len tam, kde sa stavba líši
     chapel: { name: 'Chrám uzdravenia', short: 'Chrám', desc: 'Vyšle kňaza, ktorý chodí za bojovníkmi a hrdinom a lieči ich' },
     falconry: { name: 'Pavúčie hniezdo', short: 'Pavúky', desc: 'Zo zaborenej svätyne vybiehajú malé rýchle pavúky – obídu líniu a idú po strelcoch a šamanoch' },
+    range: { name: 'Strelnica', short: 'Strelnica', desc: 'Vysiela puškárov, ktorí sa držia za bojovníkmi a strieľajú z diaľky' },
+    tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z veže lietajú šípy na hordu v dosahu' },
+    pitch: { name: 'Hadia veža', short: 'Kobra', desc: 'Zlatá kobra pľuje jed – jed sa na nepriateľovi hromadí a pomaly ho zabíja, najlepšia na silných nepriateľov' },
+    mage: { name: 'Obelisk života', short: 'Obelisk', desc: 'Neútočí – lieči vojakov a hrdinu v okolí a pomaly opravuje blízke hradby a stavby' },
     stables: { name: 'Stajne', short: 'Stajne', desc: 'Vysiela jazdcov s puškami na chlpatých zveroch – rýchlo obídu líniu a z pušky strieľajú po strelcoch a šamanoch' },
     mine: { name: 'Pieskovcová baňa', short: 'Baňa', desc: 'Po každej prežitej vlne z nej prinesú zlato' },
     paving: { name: 'Pieskovcová dlažba', short: 'Pieskovec', desc: 'Veľké kvádre z pieskovca so škárami zanesenými pieskom – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
@@ -8439,7 +8486,7 @@
         const free = grp.filter(w => !w.gate && !w.unit && wallNoTower(w)); // strelci na hradbách sa nevylepšujú; nie na vežičky (rohy a konce)
         if (has('wallArcher') && free.length) for (const type in WUNIT) {
           if (type === 'crossbow') continue; // kušník z ponuky vyradený (na hradby len lukostrelec)
-          const wd = WUNIT[type], tid = type === 'archer' ? 'wallArcher' : 'wallCrossbow';
+          const wd = wunit(type), tid = type === 'archer' ? 'wallArcher' : 'wallCrossbow';
           if (!open(tid)) { lockAct(ICONS['u_' + type], wd.name, tid); continue; }
           bulk(after(free[0], { unit: { type, lvl: 1 }, gate: false }), wd.name, free, () => wd.cost, w => { st.gold -= wd.cost; w.unit = { type, lvl: 1, cd: 0.3, spent: wd.cost }; }, 'unit');
         }
@@ -8471,6 +8518,8 @@
       else if (b.kind === 'firepit') stats = 'horenie ' + Math.round(bDmg(b)) + '/s počas ' + FIRE_BURN + ' s';
       else if (b.kind === 'beartrap') stats = 'zastaví na ' + trapStun(b).toFixed(1) + ' s';
       else if (isBell(b)) stats = 'vlna strachu: cúvnu a zastavia sa na ' + (BELL_DEF.fear + BELL_DEF.hold + 0.2 * (b.lvl - 3)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + Math.round(bRange(b)) + ' · každých ' + bCd(b).toFixed(1) + ' s';
+      else if (isCobra(b)) stats = 'jed ' + Math.round(bDmg(b)) + ' + ' + Math.round(bDmg(b) * COBRA_DEF.dps) + '/s za vrstvu (najviac ' + COBRA_DEF.stack + ') · dosah ' + Math.round(bRange(b));
+      else if (isAnkh(b)) stats = 'lieči ' + Math.round(ANKH_DEF.heal * lvlMul(b, 0.35)) + '/s · opravuje ' + Math.round(ANKH_DEF.repair * lvlMul(b, 0.35)) + '/s · dosah ' + Math.round(bRange(b));
       else if (isSpirit(b)) stats = 'vysatie ' + Math.round(bDmg(b)) + ' jednému nepriateľovi · dosah ' + Math.round(bRange(b)) + ' · každé ' + bCd(b).toFixed(1) + ' s';
       else if (b.kind === 'pitch') stats = 'smola ' + Math.round(bDmg(b)) + ' každému pri veži a pri hradbách v okolí · zlepí na ' + (1.5 + 0.2 * (b.lvl - 1)).toFixed(1) + ' s';
       else if (b.kind === 'icetower' || iceMage(b)) stats = 'spomalí na ' + (BUILD.icetower.chill + 0.3 * (b.lvl - 1)).toFixed(1) + ' s · poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
@@ -8480,12 +8529,12 @@
       else if (d.range) stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (homeUnit(b)) { const kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[unitOf(b)]; stats = (b.kind === 'falconry' ? 'pavúky' : UNIT_PLURAL[unitOf(b)].toLowerCase()) + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : ''); }
       else if (b.kind === 'falconry') stats = (isOrc() ? 'netopiere ' : isDesert() ? 'pavúky ' : 'sokoly ') + falconCap(b) + ' · sila ' + Math.round(falconDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '');
-      else if (b.kind === 'range') stats = (isOrc() ? 'strelci ' : 'lukostrelci ') + archerCap(b) + ' · poškodenie ' + Math.round(archerDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '');
+      else if (b.kind === 'range') stats = (isOrc() ? 'strelci ' : isDesert() ? 'puškári ' : 'lukostrelci ') + archerCap(b) + ' · poškodenie ' + Math.round(archerDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '');
       else if (b.kind === 'pit') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · spomalí';
       if (d.hp) stats += (stats ? ' · ' : '') + 'zdravie ' + Math.ceil(b.hp) + '/' + bMaxHp(b);
       if (b.kind === 'stake') stats += ' · útočník sa napichne za ' + Math.round(stakeDmg());
       if (b.kind === 'wall' && b.nb) stats += ' · spojenie +' + Math.round(WALL_LINK * b.nb * 100) + ' %';
-      if (b.unit) stats += ' · ' + WUNIT[b.unit.type].name.toLowerCase() + ' (poškodenie ' + Math.round(uDmg(b.unit)) + ')';
+      if (b.unit) stats += ' · ' + wunit(b.unit.type).name.toLowerCase() + ' (poškodenie ' + Math.round(uDmg(b.unit)) + ')';
       if (b.spec) stats += ' · ' + SPECS[b.spec].name;
       if (b.gate) stats += ' · rytieri cez ňu prejdú';
       if ((homeUnit(b) || b.kind === 'range') && knightsBlocked(b)) stats = '<span class="warn">⚠ vojaci sa nedostanú von</span> · ' + stats;
@@ -8515,7 +8564,7 @@
           if (o.tech) shineTech(btn, o.tech);
         }
       }
-      if (b.kind === 'mage' && !isOrc() && !isBell(b)) { // ohnivá veža sa prepína medzi ohňom a ľadom (zadarmo, kedykoľvek)
+      if (b.kind === 'mage' && !isOrc() && !isBell(b) && !isAnkh(b)) { // ohnivá veža sa prepína medzi ohňom a ľadom (zadarmo, kedykoľvek)
         const ice = iceMage(b);
         if (!open('icetower')) lockAct(after(b, { mode: 'ice' }), 'Ľad', 'icetower', true);
         else shineTech(act(after(b, { mode: ice ? null : 'ice' }), ice ? 'Oheň' : 'Ľad', 'prepnúť', true, () => { b.mode = ice ? null : 'ice'; b.cd = Math.max(b.cd, 0.5); }, 'up', true), 'icetower');
@@ -8537,7 +8586,7 @@
           act(I.actDown, 'Odvolať', '+' + ur, true, () => { st.gold += ur; b.unit = null; }, 'sell', true);
         } else if (!b.gate && has('wallArcher') && wallNoTower(b)) for (const type in WUNIT) { // strelci nie na vežičkách (rohy a konce hradby)
           if (type === 'crossbow') continue; // kušník z ponuky vyradený (na hradby len lukostrelec)
-          const wd = WUNIT[type], tid = type === 'archer' ? 'wallArcher' : 'wallCrossbow';
+          const wd = wunit(type), tid = type === 'archer' ? 'wallArcher' : 'wallCrossbow';
           if (!open(tid)) { lockAct(ICONS['u_' + type], wd.name, tid); continue; }
           shineTech(act(after(b, { unit: { type, lvl: 1 } }), wd.name, coinTxt(wd.cost), st.gold >= wd.cost, () => { st.gold -= wd.cost; b.unit = { type, lvl: 1, cd: 0.3, spent: wd.cost }; }, 'unit'), tid);
         }
@@ -9065,7 +9114,7 @@
   const armyNear = (e, rad) => (st.king && !st.king.dead && Math.hypot(st.king.x - e.x, st.king.y - e.y) < rad) ||
     st.soldiers.some(u => !u.dead && Math.hypot(u.x - e.x, u.y - e.y) < rad);
   const armyName = k => ARMY[k].siege ? BUY[k].name : KTYPES[k] ? KTYPES[k].name
-    : { archer: isOrc() ? 'Goblin strelec' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : isDesert() ? 'Pavúk' : 'Sokol', monk: isOrc() ? 'Šaman' : 'Mních' }[k];
+    : { archer: isOrc() ? 'Goblin strelec' : isDesert() ? 'Puškár' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : isDesert() ? 'Pavúk' : 'Sokol', monk: isOrc() ? 'Šaman' : 'Mních' }[k];
   const armyN = k => k === 'falcon' && isDesert() ? 3 : ARMY[k].n; // pavúkov je v oddiele viac (sú slabší ako sokoly)
   const armyIcon = k => ARMY[k].siege ? ICONS['u_' + BUY[k].siege] : ICONS['u_' + k];
   const armyTech = k => ARMY[k].siege ? BUY[k].siege : k === 'gob' ? 'gobknife' : isOrc() ? ARMY[k].home : { spear: 'armory' }[k] || ARMY[k].home; // ľudia: kopijníci z kasární
@@ -9774,7 +9823,7 @@
   function resDesc(r) {
     const k = resBuild(r), lv = r.lvl > 1 ? 'Úroveň ' + r.lvl + ': silnejšia a odolnejšia. ' : '';
     if (r.kind === 'hall') return 'Dovolí vylepšiť ' + (isOrc() ? 'pevnosť' : 'radnicu') + ' na úroveň ' + r.lvl + ' – rozšíri stavebnú zónu a otvorí výskumy karty ' + ROMAN[r.lvl] + '.';
-    if (r.kind === 'wallArcher') return PLAY_RACE === 'undead' ? 'Na hradbu postavíš kostlivca lukostrelca, ktorý strieľa na hordu ponad hradby.' : 'Na hradbu postavíš lukostrelca, ktorý strieľa na hordu ponad hradby.';
+    if (r.kind === 'wallArcher') return PLAY_RACE === 'undead' ? 'Na hradbu postavíš kostlivca lukostrelca, ktorý strieľa na hordu ponad hradby.' : isDesert() ? 'Na hradbu postavíš puškára, ktorý strieľa na hordu ponad hradby.' : 'Na hradbu postavíš lukostrelca, ktorý strieľa na hordu ponad hradby.';
     if (r.kind === 'spear') return 'Kasárne prepneš na kopijníkov – útočia spoza rytierov a jazdu zastavia aj s trojnásobnou silou.';
     if (r.kind === 'gobknife') return 'Orkský barak prepneš na goblinov s nožíkom – sú slabší ako orkovia, no z baraku ich vyjde trikrát viac (úroveň 1 = 3 goblini).';
     if (r.kind === 'ice') return 'Ohnivú vežu prepneš na ľad – ľadové strely spomalia zasiahnutého aj nepriateľov okolo neho.';
@@ -9783,7 +9832,7 @@
     if (r.kind === 'wall') return lv + 'Brána ide spolu s hradbami. ' + BUILD.wall.desc + '.';
     return lv + (BUILD[k] ? BUILD[k].desc + '.' : '');
   }
-  const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
+  const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : isDesert() ? 'Puškári na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
     ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
   const resBuild = r => r.kind === 'pitch' && isOrc() ? 'icetower' : r.kind; // za orkov je na mieste smolnej veže jedový kotol
   const resName = r => (RES_NAME[r.kind] ? RES_NAME[r.kind]() : BUILD[resBuild(r)].short) + (r.lvl ? ' ' + dispLvl(r.kind, r.lvl) : '');
