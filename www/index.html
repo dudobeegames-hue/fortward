@@ -542,8 +542,9 @@
   /* zvitok s pozíciami */
   .scroll { position: relative; width: calc(100% - 12px); display: flex; flex-direction: column; align-items: center; }
   /* modrý štítok so šípkou visí spod spodnej tyče vľavo; ťuk zvinie zvitok a vráti na úvod */
-  .scrollTag { position: absolute; left: 22px; bottom: -42px; z-index: 0; padding: 0; border: 0; background: none; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); transform-origin: 50% 0; animation: tagSway 2.6s ease-in-out infinite; }
-  .scrollTag img { display: block; width: 32px; height: 48px; image-rendering: pixelated; }
+  .scrollTag { position: absolute; left: 22px; bottom: -42px; z-index: 0; padding: 0; border: 0; background: none; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+  /* hojdanie je na obrázku, nie na tlačidle: tlačidlo pri rozvíjaní zvitku posúva animácia (translateY), ktorá by hojdanie prebila a po skončení by štítok skočil */
+  .scrollTag img { display: block; width: 32px; height: 48px; image-rendering: pixelated; transform-origin: 50% 0; animation: tagSway 2.6s ease-in-out infinite; will-change: transform; }
   .scrollTag:active { transform: translateY(2px); }
   @keyframes tagSway { 50% { transform: rotate(3deg); } }
   .rod { position: relative; z-index: 1; width: calc(100% + 24px); height: 27px; image-rendering: pixelated; background: no-repeat 0 0; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
