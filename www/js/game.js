@@ -621,7 +621,8 @@
   ];
   const RES = []; // všetky položky: { id, kind, lvl, cost, opt, c (karta 1–5) }
   RES_DEF.forEach((card, ci) => card.forEach(([kind, lvl, cost, opt, race]) => RES.push({ id: kind + (lvl || ''), kind, lvl, cost, opt: !!opt, c: ci + 1, race })));
-  const resOn = r => !r.race || r.race.split('|').includes(isDesert() ? 'human' : landRace()); // púštni stavajú ako ľudia, majú teda ľudské výskumy // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
+  const DESERT_SKIP = new Set(['wall2', 'wall3', 'wall5']); // púštni majú len 2 podoby hradieb (DW1, DW2): úroveň 1 a 4, vylepšia sa raz
+  const resOn = r => !(isDesert() && DESERT_SKIP.has(r.id)) && (!r.race || r.race.split('|').includes(isDesert() ? 'human' : landRace())); // púštni stavajú ako ľudia, majú teda ľudské výskumy // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
   const RES_BY = Object.fromEntries(RES.map(r => [r.id, r]));
   st.res = new Set(); // vyskúmané (kúpené) položky; zadarmo (cena 0) platia vždy
   const resHas = id => !!RES_BY[id] && (RES_BY[id].cost === 0 || st.res.has(id));
@@ -633,7 +634,7 @@
   const resMax = kind => { const L = resLevels(kind); return L.length ? L[L.length - 1].lvl : MAX_LVL; }; // najvyššia úroveň druhu v hre
   // ďalšia úroveň stavby: orkské hradby majú len 3 podoby (úr. 1 → 3 → 5, odomknú sa s TH1, TH3, TH5)
   const nextLvl = (kind, l) => { const n = resLevels(kind).find(r => r.lvl > l); return n ? n.lvl : l + 1; };
-  const dispLvl = (kind, l) => kind === 'wall' && isOrc() ? Math.ceil(l / 2) : kind === 'mage' && (isOrc() || isDesert()) ? Math.max(1, l - 2) : kind === 'pitch' && isDesert() ? Math.max(1, l - 1) : l; // číslo úrovne, ako ho vidí hráč
+  const dispLvl = (kind, l) => kind === 'wall' && isOrc() ? Math.ceil(l / 2) : kind === 'wall' && isDesert() ? (l >= 4 ? 2 : 1) : kind === 'mage' && (isOrc() || isDesert()) ? Math.max(1, l - 2) : kind === 'pitch' && isDesert() ? Math.max(1, l - 1) : l; // číslo úrovne, ako ho vidí hráč
   const resMin = kind => { const L = resLevels(kind); return L.length ? L[0].lvl : 1; };                    // úroveň, na ktorej sa stavba stavia (smolná veža 2, ohnivá 3)
   // najvyššia úroveň stavby v tejto misii: vyskúmaná a zároveň na ňu stačí úroveň hradu
   function kindCap(kind) {
@@ -2578,6 +2579,7 @@
   const soldierFights = u => !!(u.inReach && u.tgt && !u.tgt.dead);
   // keď bojuje len jeden z dvojice, druhý uhne aj zaňho (spolu sa rozostúpia rovnako); keď bojujú obaja, rozostupujú sa pomaly
   const holdK = (a, b) => Math.max(a, b) < 1 ? 1 : 2 / (a + b);
+  const heavyFoe = e => !!(e.d.ram || e.d.giant);
   function separate() {
     const es = st.enemies.filter(e => !e.d.fly);
     const hold = es.map(e => enemyFights(e) ? FIGHT_HOLD : 1);
@@ -2586,7 +2588,13 @@
       const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
       const min = (a.w + b.w) * 0.3;
       if (d2 > min * min || d2 < 0.01) continue;
-      const d = Math.sqrt(d2), push = (min - d) * 0.25 * holdK(hold[i], hold[j]);
+      const d = Math.sqrt(d2), ha = heavyFoe(a), hb = heavyFoe(b);
+      if (ha !== hb) { // ťažký stroj či obor má prednosť: sám sa neodtláča, uhne mu aj strelec, ktorý práve strieľa (inak by sa baranidlo zaseklo za strelcami)
+        const p2 = (min - d) * 0.5, o = ha ? b : a, sgn = ha ? 1 : -1;
+        o.x += sgn * dx / d * p2; o.y += sgn * dy / d * p2 * 0.5;
+        continue;
+      }
+      const push = (min - d) * 0.25 * holdK(hold[i], hold[j]);
       a.x -= dx / d * push * hold[i]; a.y -= dy / d * push * hold[i] * 0.5;
       b.x += dx / d * push * hold[j]; b.y += dy / d * push * hold[j] * 0.5;
     }
@@ -5246,13 +5254,9 @@
         fr = enemy8Frame(e, set8); x = Math.round(e.x - fr.w / 2); y = Math.round(e.y - fr.h) + U8_PB;
       }
       shadow(e.x, e.y, Math.ceil(e.w * 0.35));
-      if (e.d.boss) {
-        g.globalCompositeOperation = 'lighter';
-        g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian || e.d.colossus ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian || e.d.colossus ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
-        g.beginPath(); g.ellipse(e.x, e.y - e.h / 2, e.w * 0.75, e.h * 0.7, 0, 0, 6.29); g.fill();
-        g.globalCompositeOperation = 'source-over';
-      }
+      if (e.d.boss) drawBossAura(e, time, e.w, e.h, false);
       g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, x, y, fr.w, fr.h);
+      if (e.d.boss) drawBossAura(e, time, e.w, e.h, true);
       if (!(e.flash > 0)) drawInfGlow(fr, x, y, time, e.ph);
       if (e.stunT > 0) drawEnemyStun(e, Math.round(e.y - e.h), time);
       return;
@@ -5294,14 +5298,50 @@
     const x = Math.round(e.x - fr.w / 2);
     const y = Math.round(e.y - fr.h + (e.lunge > 0 ? 2 : 0) + (walking && fi ? 1 : 0));
     shadow(e.x, e.y, Math.ceil(fr.w * 0.35));
-    if (e.d.boss) {
-      g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(200,40,20,' + ((e.d.giant || e.d.guardian || e.d.colossus ? 0.07 : 0.18) + Math.sin(time * 5) * (e.d.giant || e.d.guardian || e.d.colossus ? 0.04 : 0.08)) + ')'; // obra a strážcu (veľké postavy) žiara nezakryje
-      g.beginPath(); g.ellipse(e.x, e.y - fr.h / 2, fr.w * 0.75, fr.h * 0.7, 0, 0, 6.29); g.fill();
-      g.globalCompositeOperation = 'source-over';
-    }
+    if (e.d.boss) drawBossAura(e, time, fr.w, fr.h, false);
     g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, x, y);
+    if (e.d.boss) drawBossAura(e, time, fr.w, fr.h, true);
     if (e.stunT > 0) drawEnemyStun(e, y, time);
+  }
+  // aura bossa v jemnej mriežke (namiesto jednoduchej červenej elipsy): pod nohami pulzuje žiara, okolo nej sa točia dva runové kruhy
+  // (vonkajší čiarkovaný, vnútorný opačne s jasnými značkami), po okraji šľahajú plamienky; pred postavou stúpajú žeravé iskry
+  // front = false: všetko na zemi (kreslí sa pred postavou), true: iskry pred ňou
+  function drawBossAura(e, time, w, h, front) {
+    const big = e.d.giant || e.d.guardian || e.d.colossus, ph = e.ph || 0, cx = e.x, cy = e.y - 0.5;
+    const rx = Math.max(8, w * (big ? 0.5 : 0.62)), ry = rx * 0.42, pulse = 0.5 + 0.5 * Math.sin(time * 3 + ph);
+    if (!front) { // bežné miešanie farieb (nie prisvetlenie): na svetlom piesku by červená zbledla do oranžovej
+      g.globalAlpha = 0.2 + 0.08 * pulse; g.fillStyle = '#a81010'; g.beginPath(); g.ellipse(cx, cy, rx * 1.05, ry * 1.05, 0, 0, 6.29); g.fill(); // žiara na zemi
+      g.globalAlpha = 0.18 + 0.1 * pulse; g.fillStyle = '#e02818'; g.beginPath(); g.ellipse(cx, cy, rx * 0.55, ry * 0.55, 0, 0, 6.29); g.fill();
+      const n = Math.max(40, Math.round(rx * 8));
+      for (let j = 0; j < n; j++) { // vonkajší kruh: čiarky sa pomaly točia
+        const ang = j / n * 6.283 + time * 0.5, k = j % 8;
+        if (k > 4) continue;
+        const x = cx + Math.cos(ang) * rx, y = cy + Math.sin(ang) * ry;
+        g.globalAlpha = 0.7; fpx(x, y + 0.5, '#5a0808'); // tmavý lem – kruh je zreteľný aj na svetlej zemi
+        g.globalAlpha = 0.65 + 0.35 * pulse; fpx(x, y, k === 0 ? '#ffc0a0' : '#ff3020');
+      }
+      const m = Math.max(28, Math.round(rx * 5.5));
+      for (let j = 0; j < m; j++) { // vnútorný kruh točí opačne, každý siedmy bod je jasná runa (krížik)
+        const ang = j / m * 6.283 - time * 0.8, x = cx + Math.cos(ang) * rx * 0.72, y = cy + Math.sin(ang) * ry * 0.72;
+        g.globalAlpha = 0.75; fpx(x, y, '#b81818');
+        if (j % 7 === 0) { g.globalAlpha = 0.6 + 0.4 * pulse; fpx(x - 0.5, y, '#ffb090'); fpx(x + 0.5, y, '#ffb090'); fpx(x, y - 0.5, '#fff0e0'); }
+      }
+      for (let k = 0; k < 16; k++) { // plamienky po okraji (vzadu aj vpredu – ležia na zemi okolo nôh)
+        const ang = k / 16 * 6.283 + ph, fl = Math.sin(time * 7 + k * 1.9 + ph), hh = (big ? 4 : 3) + 2 * fl;
+        if (hh <= 0.5) continue;
+        const x = cx + Math.cos(ang) * rx * 0.95, y = cy + Math.sin(ang) * ry * 0.95;
+        for (let t = 0; t < hh; t += 0.5) { const q = t / hh; g.globalAlpha = (1 - q) * 0.85; fpx(x + Math.sin(time * 5 + k + t) * 0.3 * q, y - t, q < 0.35 ? '#ffd0a0' : q < 0.7 ? '#ff5028' : '#b81010'); }
+      }
+    } else {
+      const N = big ? 14 : 10, top = h + 6;
+      for (let k = 0; k < N; k++) { // žeravé iskry stúpajú okolo postavy, kývu sa a hasnú
+        const u = (time * (0.35 + (k % 3) * 0.08) + k * 0.137 + ph) % 1, a0 = k * 2.399 + ph;
+        const x = cx + Math.cos(a0) * rx * (0.85 - u * 0.35) + Math.sin(time * 2 + k) * 0.8, y = cy + Math.sin(a0) * ry * 0.8 - u * top;
+        g.globalAlpha = (1 - u) * (k % 3 ? 0.8 : 1); fpx(x, y, u < 0.3 ? '#fff0d0' : k % 2 ? '#ff8040' : '#ff3020');
+        if (k % 3 === 0 && u < 0.6) { g.globalAlpha = (1 - u) * 0.4; fpx(x, y + 0.5, '#c81818'); } // krátky chvost
+      }
+    }
+    g.globalAlpha = 1;
   }
   // omráčený: okolo hlavy krúžia hviezdičky (top = vrch postavy)
   function drawEnemyStun(e, top, time) {
