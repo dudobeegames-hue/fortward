@@ -672,6 +672,7 @@ function initSprites() {
   lazySpr('unec8', () => { const set = buildArt8(UNEC_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; }); // nekromant (krypta nemŕtvych): zaklínanie = ruka, palica hore, úder so zábleskom, doznenie (snímky skontrolované)
   Object.defineProperty(SPR, 'unec', { configurable: true, enumerable: true, get: () => [SPR.unec8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
+  if (typeof DGOLEM_ART !== 'undefined') { lazySpr('dgolem8', buildDesertGolem8); Object.defineProperty(SPR, 'dgolem', { configurable: true, enumerable: true, get: () => [SPR.dgolem8[2].idle] }); } // púštny golem (hrdina za púštnych)
   if (typeof DKING_ART !== 'undefined') { lazySpr('dking8', buildDesertKing8); Object.defineProperty(SPR, 'dking', { configurable: true, enumerable: true, get: () => [SPR.dking8[2].idle] }); } // vodca karavány (hrdina za púštnych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   if (typeof UDK_ART !== 'undefined') { lazySpr('udk8', buildDeathKnight8); Object.defineProperty(SPR, 'udk', { configurable: true, enumerable: true, get: () => [SPR.udk8[2].idle] }); } // rytierka smrti (hrdinka za nemŕtvych)
@@ -2120,6 +2121,13 @@ const buildUndeadKing8 = () => {
 const buildDesertKing8 = () => {
   const set = buildArt8(DKING_ART, null, 3.2);
   set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: vrchol, sek, dobeh; napriahnutie = 1. snímka
+  for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze
+  return set;
+};
+// púštny golem z PixelLabu (dgolem-art.js): útok = päste hore a úder o zem (zdvih, vrchol, dopad, návrat); tlakovú vlnu pri dopade kreslí hra
+const buildDesertGolem8 = () => {
+  const set = buildArt8(DGOLEM_ART, null, 3.6);
+  set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: päste hore, dopad, návrat; zdvih = 1. snímka
   for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze
   return set;
 };

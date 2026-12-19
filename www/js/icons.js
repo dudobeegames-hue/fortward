@@ -444,6 +444,36 @@ const UI_ICONS = (() => {
     }
     for (const [x, y] of [[10, 21], [18, 20], [3, 22], [25, 21], [11, 6], [19, 9]]) put(x, y, '#fff8ec'); // iskry
   });
+  // schopnosti púštneho golema (jemná mriežka 28 × 28): dupot (kamenná päsť udrie o zem, praskliny a dve vlny),
+  // kamenné telo (pieskovcový kváder s vytesanými škárami a svetlou hranou), pohltenie pieskom (piesočný vír s tmavou dierou)
+  const spellStomp = fine(28, 28, put => {
+    for (const [R, col] of [[13, '#e8dcc4'], [9, '#d8bc8c']]) for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, x = 14 + Math.cos(a) * R, y = 22 + Math.sin(a) * R * 0.38; if (y > 18) put(Math.floor(x), Math.floor(y), col); } // vlny po zemi (predná polovica)
+    for (const [dx, L] of [[-1, 8], [1, 7], [0.25, 5]]) for (let r = 0; r < L; r += 0.5) put(Math.floor(14 + dx * r + Math.sin(r) * 0.6), Math.floor(23 + Math.abs(dx) * r * 0.3), '#3a2a1c'); // praskliny
+    for (let y = 6; y < 21; y++) for (let x = 7; x < 21; x++) { // kamenná päsť kĺbmi nadol: zápästie hore, štyri prsty dole, palec cez prsty
+      if (y < 10 && (x < 10 || x > 17)) continue; // zápästie je užšie
+      const edge = y === 6 || y === 20 || (y < 10 ? x === 10 || x === 17 : x === 7 || x === 20) || (y === 10 && (x < 10 || x > 17));
+      const finger = y >= 14 && (x === 10 || x === 14 || x === 17), thumb = (y === 11 || y === 13) && x < 15 || (x === 15 && y > 11 && y < 13);
+      put(x, y, edge ? '#3a2a1c' : finger || thumb ? '#6b4a12' : y < 10 ? (x < 12 ? '#d8bc8c' : '#a8885a') : y === 12 && x < 15 ? '#e8dcc4' : x < 10 || y < 13 && x < 12 ? '#d8bc8c' : x > 18 ? '#a8885a' : '#c8a878');
+    }
+    for (const x of [5, 23]) for (let y = 3; y < 10; y++) if (y % 3) put(x, y, '#fff2b0'); // čiary švihu nadol
+    for (let y = 0; y < 5; y++) if (y % 2 === 0) put(14, y, '#fff2b0');
+    for (const [x, y] of [[5, 16], [22, 15], [4, 12], [24, 11], [7, 9], [21, 8]]) put(x, y, '#d8bc8c'); // odletujúci piesok
+  });
+  const spellStone = fine(28, 28, put => {
+    for (let y = 2; y < 26; y++) for (let x = 4; x < 24; x++) {
+      const cx = Math.abs(x + 0.5 - 14), cy = y + 0.5;
+      if (cx > 10 - Math.max(0, cy - 18) * 0.9) continue; // spodok sa zužuje ako pancier
+      const out = cx > 9 - Math.max(0, cy - 18) * 0.9 || y === 2, seam = y === 9 || y === 16 || (x === 14 && y > 2 && y < 9) || ((x === 9 || x === 19) && y > 9 && y < 16) || (x === 14 && y > 16);
+      put(x, y, out ? '#3a2a1c' : seam ? '#6b4a12' : (x - y) > 8 ? '#8a6a40' : y < 6 && x < 12 ? '#e8dcc4' : x < 10 ? '#d8bc8c' : '#c8a878');
+    }
+    for (const [x, y] of [[11, 12], [12, 13], [17, 20], [18, 21], [19, 5], [20, 6]]) put(x, y, '#5a3a24'); // drobné praskliny
+    for (const [x, y] of [[6, 4], [7, 3]]) put(x, y, '#fff2b0'); // odlesk
+  });
+  const spellSink = fine(28, 28, put => {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot((x + 0.5 - 14) / 13, (y + 0.5 - 15) / 9); if (r < 1) put(x, y, r > 0.93 ? '#e8dcc4' : r < 0.22 ? '#2a2018' : r < 0.4 ? '#5a3a24' : r < 0.7 ? '#a8885a' : '#c8a878'); } // jama
+    for (let k = 0; k < 200; k++) { const t = k / 200, ang = t * Math.PI * 6, r = 1 - t * 0.78, x = 14 + Math.cos(ang) * 12 * r, y = 15 + Math.sin(ang) * 8 * r; put(Math.floor(x), Math.floor(y), t > 0.75 ? '#3a2a1c' : Math.sin(ang) < 0 ? '#e8dcc4' : '#8a6a40'); } // špirála stekajúceho piesku
+    for (const [x, y] of [[3, 4], [24, 3], [9, 2], [19, 5]]) put(x, y, '#d8bc8c');
+  });
   // schopnosti pána duchov: roj duchov (traja tyrkysoví duchovia), vysatie duše (vlniaci sa lúč do pazúra), reťaze duší (hrdzavé reťaze s okovom)
   const GH = ['...ooo...', '..olllo..', '.olcccco.', '.ocececo.', '.occccco.', 'occccccco', 'occccccco', '.occccco.', '.occcco..', '..occo...', '...oo....'];
   const GHC = { o: '#1e8a88', c: '#35ddda', l: '#c8fffa', e: '#0e0e14' };
@@ -925,6 +955,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
