@@ -5879,7 +5879,7 @@
           if (b.holyT > 0) holyGlow(gh, x0, y0 - 15, b.holyT, time); // brána prekrýva hradbu – leskne sa aj ona
           for (const fx of [x0 + 2, x0 + 12]) {
             const wv = Math.floor(time * 6 + fx * 0.7) % 2;
-            const fl = FLAG_COL[BUILD_RACE];
+            const fl = flagCol();
             g.fillStyle = '#4a4e60'; g.fillRect(fx, y0 - 20, 1, 5);
             g.fillStyle = fl[0]; g.fillRect(fx + 1, y0 - 20 + wv, 4, 2);
             g.fillStyle = fl[1]; g.fillRect(fx + 1, y0 - 20 + wv, 2, 1);
@@ -5984,16 +5984,10 @@
   }
   const joinsBuilding = (c, r) => { const o = occAt(c, r); return !!o && o !== HALL && o.kind !== 'wall' && !!JOINERS[o.kind]; };
 
-  // stanovište hrdinu: zapichnutá zástavka v rase hráča a krúžok na zemi
-  function drawPost(p, time) {
-    const fl = FLAG_COL[BUILD_RACE], x = Math.round(p.x), y = Math.round(p.y), wv = Math.floor(time * 5) % 2;
-    g.globalAlpha = 0.5; g.strokeStyle = fl[1]; g.lineWidth = 1; g.beginPath(); g.ellipse(x + 0.5, y + 0.5, 6, 3, 0, 0, 6.29); g.stroke(); g.globalAlpha = 1;
-    g.fillStyle = '#3e2614'; g.fillRect(x, y - 9, 1, 10);
-    g.fillStyle = fl[0]; g.fillRect(x + 1, y - 9 + wv, 4, 3);
-    g.fillStyle = fl[1]; g.fillRect(x + 1, y - 9 + wv, 2, 1);
-  }
+
   // farby vlajok hráča: [súkno, svetlý okraj, cíp] – ľudia modré, orkovia oranžové
-  const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'] };
+  const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'], desert: ['#e0b028', '#fff0a8', '#fff8ec'] }; // púštni žlté (stavajú ako ľudia, zástavy však majú svoje)
+  const flagCol = () => FLAG_COL[isDesert() ? 'desert' : BUILD_RACE];
   function drawHall(time) {
     const spr = bsprOf('hall', st.hallLvl);
     // hrad z PixelLabu: presne na stred (buffer má polovičné body) a o 4 body nižšie, aby bočné múry sedeli na hradby v prednom rade
@@ -6003,7 +5997,7 @@
     drawDmgFire(st.hallHp / hallMax(), x + spr.w / 2, y + spr.h - 6, spr, time, 5, true); // poškodený hrad horí
     if (spr.hd) return drawHallFire(x, y); // kresba z PixelLabu má vlastnú zástavu
     // vlajky: radnica ľudí modré na stožiaroch veží, pevnosť orkov oranžové na kôloch pri krajoch hradieb
-    const fl = FLAG_COL[BUILD_RACE], orc = BUILD_RACE === 'orc';
+    const fl = flagCol(), orc = BUILD_RACE === 'orc';
     const stake = y + spr.h - 50 + (st.hallLvl === 1 ? 24 : 16); // vrch kolov bočných hradieb pevnosti (vyššie úrovne sú vyššie)
     for (const fx of orc ? [x + 9, x + 45] : [x + 7, x + 42]) {
       const wv = Math.floor(time * 6 + fx) % 2, fy = orc ? stake - 8 : y;
@@ -7908,7 +7902,6 @@
     if (playing && st.camp) for (const o of st.camp.parts) if (o.role === 'trap') drawPit({ kind: o.kind, c: o.c, r: o.r, lvl: 1, armT: o.armT }, time); // pasce tábora tiež na zemi
     if (st.phase === 'build') drawBuildOverlay(time);
     for (const m of st.marks) drawMark(m);
-    if (st.king && st.king.post && !st.king.dead && st.phase === 'battle') drawPost(st.king.post, time);
     if (playing) drawShadows(); // vrhnuté tiene budov a veží na zemi
     drawPools(time);
     drawClouds(time); // jedový mrak leží na zemi pod nohami jednotiek
@@ -8227,6 +8220,7 @@
     }
     document.body.classList.toggle('orcs', isOrc()); // rozhranie v rase hráča (napr. oranžový neón noviniek)
     document.body.classList.toggle('undead', isUndead()); // nemŕtvi: tyrkysové okná a neón
+    document.body.classList.toggle('desert', isDesert()); // púštni: žlté okná a neón
     document.body.classList.toggle('desert', isDesert());
     const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : isDesert() ? DESERT_UNITS : HUMAN_UNITS;
     Object.assign(HEROES.king, U.king);
