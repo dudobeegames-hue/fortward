@@ -10361,7 +10361,9 @@
     p.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], opt);
     for (const el of scrollFollowers(p)) el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(' + (-h) + 'px)' }], opt);
     AUDIO.play('paper');
-    setTimeout(() => { delete p.dataset.rolling; stopScrollAnims(p); done(); }, 650); // najprv zrušiť zvinutie – done() môže zvitok hneď znova rozvinúť (listovanie pozícií)
+    // zvinutie ostane (fill forwards), kým ho nezruší ďalšie rozvinutie (unrollScroll to robí hneď na začiatku) – keby sa zrušilo tu,
+    // zvitok by pri návrate do menu na okamih preblikol celý, kým ho úvodná obrazovka po prelínaní neskryje
+    setTimeout(() => { delete p.dataset.rolling; done(); }, 650);
   }
   $('slotsTag').addEventListener('click', () => rollUp('slots', showMenu));
   $('raceBack').addEventListener('click', () => { AUDIO.play('click'); showSlots(); });
