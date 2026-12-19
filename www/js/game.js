@@ -120,6 +120,10 @@
     charge:    { name: 'Nápor',        cdKey: 'chargeCd', cd: 14, range: 90 },
     hide:      { name: 'Medvedia koža', cdKey: 'hideCd',  cd: 22, instant: true, dur: 6, R: 40 },
     feast:     { name: 'Krvavá hostina', cdKey: 'feastCd', cd: 24, instant: true, dur: 8 },
+    // vodca karavány (púštni)
+    sand:      { name: 'Piesočná búrka', cdKey: 'sandCd', cd: 20, dur: 5, R: 26 },
+    bless:     { name: 'Požehnanie slnka', cdKey: 'blessCd', cd: 26, instant: true, dur: 6, R: 50 },
+    wrath:     { name: 'Hnev slnka',   cdKey: 'wrathCd',  cd: 36, instant: true, R: 72, n: 5 },
   };
   // zúrivosť: zasiahnutí orkovia a náčelník útočia o 50 % rýchlejšie (kratšie čakanie medzi údermi), ale dostávajú o 20 % viac
   const rageMul = u => u.rageT > 0 ? 1 / 1.5 : 1;
@@ -442,6 +446,9 @@
     hex:       { name: 'Zakliatie',    desc: 'Nepriateľa v dosahu natrvalo premení na netopiera, ktorý sa pridá k orkom a napáda svojich. Špeciál zakľaje viacerých.', icon: 'sp_hex' },
     swarm:     { name: 'Roj duchov',   desc: 'Z pána duchov vybehne roj duchov (5, s rozšíreniami 8, 10 a 13) a každý sa sám vrhne na najbližšieho nepriateľa. Pri náraze zraní aj tých okolo.', icon: 'sp_swarm' },
     drain:     { name: 'Vysatie duše', desc: 'Lúč 3 s vysáva život najsilnejšiemu nepriateľovi na zvolenom mieste a čo mu vezme, vráti hradu.', icon: 'sp_drain' },
+    sand:      { name: 'Piesočná búrka', desc: 'Víchor piesku na zvolenom mieste 5 s oslepuje a spomaľuje každého v ňom, aj letcov, a obrusuje ich.', icon: 'sp_sand' },
+    bless:     { name: 'Požehnanie slnka', desc: 'Slnko ožiari vodcu a vojakov okolo neho: vylieči ich a 6 s dostávajú o 30 % menšie poškodenie.', icon: 'sp_bless' },
+    wrath:     { name: 'Hnev slnka',   desc: 'Z neba udrie päť slnečných lúčov do najsilnejších nepriateľov okolo vodcu – zrania ich a zapália.', icon: 'sp_wrath' },
     undying:   { name: 'Návrat z hrobu', desc: 'Pasívna – spustí sa sama. Keď Pán duchov padne, hneď vstane, ale do konca vlny dostáva dvojnásobné poškodenie. Raz za vlnu.', icon: 'sp_undying' },
     reap:      { name: 'Žatva',        desc: 'Rytierka švihne kosou dookola, zraní všetkých okolo seba a za každého zasiahnutého sa trochu vylieči.', icon: 'sp_reap' },
     oath:      { name: 'Prísaha za hrobom', desc: 'Na 10 s nemôže padnúť: rana, ktorá by ju zabila, ju nechá stáť a na 3 s je nezraniteľná.', icon: 'sp_oath' },
@@ -515,6 +522,9 @@
     banner:    { k: 'R', name: 'Vysoký prápor',     txt: t => 'prápor chráni o ' + 25 * t + ' % ďalej' },
     charge:    { k: 'R', name: 'Dlhý nápor',        txt: t => 'nápor o ' + 25 * t + ' % dlhší' },
     hide:      { name: 'Kamenná koža',              txt: t => 'zastaví ' + (50 + 10 * t) + ' % poškodenia' },
+    sand:      { k: 'R', name: 'Púštny víchor',     txt: t => 'búrka zasiahne o ' + 25 * t + ' % väčšie územie' },
+    bless:     { name: 'Slnečný pancier',           txt: t => 'zastaví ' + (30 + 5 * t) + ' % poškodenia' },
+    wrath:     { name: 'Slnečný dážď',              txt: t => 'udrie ' + (5 + t) + ' lúčov' },
     feast:     { name: 'Krvilačnosť',               txt: t => 'lieči sa ' + (50 + 25 * t) + ' % zo zásahu' },
   };
   // kúzlo so špeciálom: väčší dosah (R, šírka steny, dĺžka hodu či náporu)
@@ -536,7 +546,7 @@
   }
   // čo schopnosť s úrovňou zlepšuje: sila (pow) a/alebo trvanie (dur); nabíjanie sa skracuje vždy
   const ABIL_FX = { volley: 'pow', freeze: 'dur', lightning: 'pow', fireball: 'pow', warcry: 'dur', shield: 'dur', heal: 'pow', firewall: 'pow dur', teleport: 'pow',
-    rage: 'dur', roar: 'pow', axe: 'pow', curse: 'dur', guard: 'pow dur', dread: 'dur', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur', swarm: 'pow', drain: 'pow dur', undying: 'pow', reap: 'pow', oath: 'dur', banner: 'dur' };
+    rage: 'dur', roar: 'pow', axe: 'pow', curse: 'dur', guard: 'pow dur', dread: 'dur', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur', swarm: 'pow', drain: 'pow dur', undying: 'pow', reap: 'pow', oath: 'dur', banner: 'dur', sand: 'pow dur', bless: 'dur', wrath: 'pow' };
   // hrdina má čo robiť (vybrať bonus, schopnosť, minúť bod) – jeho panel v HUD pri stavaní žiari
   const heroTodo = () => emptySlots() > 0 || (attrFree() > 0 && ATTRS.some(a => attr(a.id) < ATTR_MAX)) || kingMeta.slots.some(sid => sid && abilPending(sid) > 0);
   function gainKingXp(n) {
@@ -1551,7 +1561,7 @@
     Object.assign(st, {
       wave: 0, chestRun: 0, gold: Math.round((DIFF.startGold + DIFF.startGoldMission * (diffM(st.mission) - 1)) * (1 + 0.05 * perk('treasury'))), hallLvl: 1, volleyLvl: 1, volleyT: 0, boss: null, buildTab: 'towers', tool: null, sel: null, shake: 0, soldierN: 0,
       blds: [], paving: {}, enemies: [], soldiers: [], form: null, proj: [], eproj: [], drops: [], parts: [], texts: [], marks: [], spawnQ: [],
-      cryT: 0, cryCd: 0, freezeCd: 0, fireCd: 0, boltCd: 0, shieldCd: 0, healCd: 0, fwCd: 0, tpCd: 0, rageCd: 0, roarCd: 0, axeCd: 0, axes: [], curseCd: 0, guardCd: 0, dreadCd: 0, curseFx: [], totemCd: 0, poisonCd: 0, hexCd: 0, totems: [], clouds: [], pools: [], chargeCd: 0, hideCd: 0, feastCd: 0, swarmCd: 0, drainCd: 0, undyCd: 0, soulBeam: null, reapCd: 0, oathCd: 0, bannerCd: 0, banners: [], reapFx: [], shields: [], fireWalls: [], heroDead: {},
+      cryT: 0, cryCd: 0, freezeCd: 0, fireCd: 0, boltCd: 0, shieldCd: 0, healCd: 0, fwCd: 0, tpCd: 0, rageCd: 0, roarCd: 0, axeCd: 0, axes: [], curseCd: 0, guardCd: 0, dreadCd: 0, curseFx: [], totemCd: 0, poisonCd: 0, hexCd: 0, totems: [], clouds: [], pools: [], chargeCd: 0, hideCd: 0, feastCd: 0, swarmCd: 0, drainCd: 0, undyCd: 0, soulBeam: null, reapCd: 0, oathCd: 0, bannerCd: 0, banners: [], sandCd: 0, blessCd: 0, wrathCd: 0, sunRays: [], reapFx: [], shields: [], fireWalls: [], heroDead: {},
       spellSel: null, siegeOrder: [], siegePick: null, fallFx: [], blasts: [], healFx: [], bolts: [], hallHolyT: 0, stance: isAssaultM(st.mission) && !st.endless ? 'attack' : 'defend', introPan: null, // v misiách začína armáda v obrane, pri útoku na hrad útočí
     });
     rebuildOcc(); // nová misia: zabudni obsadenie políčok aj cesty hordy z predošlej hry
@@ -1660,9 +1670,9 @@
   function clearHeroFx() {
     st.cryT = 0; st.spellSel = null;
     st.fireWalls = []; st.pitchFires = []; st.shields = []; st.fallFx = []; st.bolts = []; st.blasts = []; st.healFx = []; st.castFx = [];
-    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.corpses = []; st.acidPools = []; st.axes = [];
+    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.sunRays = []; st.corpses = []; st.acidPools = []; st.axes = [];
     const k = st.king; // zúrivosť, medvedia koža, hostina a rozbehnutý nápor sa do ďalšej vlny neprenesú
-    if (k) { k.revived = false; k.rageT = 0; k.hideT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
+    if (k) { k.revived = false; k.rageT = 0; k.hideT = 0; k.sunT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
     syncHeroHome();
     st.hallHolyT = 0; for (const b of st.blds) b.holyT = 0;
     for (const s of st.soldiers) s.stunT = 0;
@@ -2613,7 +2623,7 @@
     }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
     if (u.isKing && u.immT > 0) return; // rytierka po prísahe za hrobom: chvíľu nezraniteľná
-    u.hp -= dmg * bannerMul(u) * (u.isKing && u.revived ? 2 - 0.25 * spT('undying') : 1) * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
+    u.hp -= dmg * bannerMul(u) * (u.isKing && u.revived ? 2 - 0.25 * spT('undying') : 1) * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1) * (u.sunT > 0 ? 0.7 - 0.05 * spT('bless') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
     part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, u.skel ? '#d8ccb0' : '#e84838', 100); // kostlivec nekrváca
     if (u.isKing && u.hp <= 0 && u.oathT > 0) { // prísaha za hrobom: nepadne, ostane s 1 životom a chvíľu je nezraniteľná
       u.hp = 1; u.oathT = 0; u.immT = u.oathImm || 3;
@@ -4278,6 +4288,30 @@
       st.dreadCd = spCd(id); AUDIO.play('bell'); AUDIO.play('boom'); banner('Kráľovský des!');
       return true;
     }
+    if (id === 'sand') { // piesočná búrka: víchor piesku na mieste spomaľuje a obrusuje všetkých v ňom (aj letcov)
+      st.clouds.push({ sand: true, x, y, t: sp.dur * dm, max: sp.dur * dm, R: sp.R, dps: 5 * pow, tick: 0, seed: Math.random() * 6 });
+      for (let q = 0; q < 24; q++) { const a = Math.random() * 6.28, r = Math.random() * sp.R; part(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.6, -Math.sin(a) * 30, Math.cos(a) * 18 - 6, 0.6, q % 3 ? '#d8b878' : '#f0dca8', 0); }
+      st.sandCd = spCd(id); AUDIO.play('fire'); banner('Piesočná búrka!');
+      return true;
+    }
+    if (id === 'bless') { // požehnanie slnka: vylieči vodcu a vojakov okolo a na chvíľu im zmenší poškodenie
+      const dur = sp.dur * dm, fx = st.healFx || (st.healFx = []);
+      k.hp = Math.min(kingMax(), k.hp + kingMax() * 0.25 * pow); k.sunT = dur; fx.push({ u: k, t: 0, max: 1, big: true });
+      for (const s of st.soldiers) if (!s.dead && !s.siege && Math.hypot(s.x - k.x, (s.y - k.y) / 0.7) < sp.R) { s.hp = Math.min(s.max, s.hp + s.max * 0.3 * pow); s.sunT = dur; fx.push({ u: s, t: -Math.hypot(s.x - k.x, s.y - k.y) / 120, max: 0.8 }); }
+      st.marks.push({ x: k.x, y: k.y, life: 0.7, max: 0.7, wave: sp.R * 0.8, holy: true });
+      for (let q = 0; q < 30; q++) { const a = Math.random() * 6.28, r = Math.random() * sp.R * 0.6; part(k.x + Math.cos(a) * r, k.y + Math.sin(a) * r * 0.6, 0, -18 - Math.random() * 10, 0.7, q % 2 ? '#f0c848' : '#fff2b0', 0); }
+      st.blessCd = spCd(id); AUDIO.play('unlock'); banner('Požehnanie slnka!');
+      return true;
+    }
+    if (id === 'wrath') { // hnev slnka: lúče z neba udrú do najsilnejších nepriateľov okolo vodcu jeden po druhom
+      const n = sp.n + spT('wrath');
+      const pick = st.enemies.filter(e => !e.dead && e.y >= G.gy0 + 4 && Math.hypot(e.x - k.x, (e.y - k.y) / 0.7) < sp.R).sort((a, b) => b.hp - a.hp).slice(0, n);
+      if (!pick.length) { AUDIO.play('deny'); return false; } // bez nepriateľov v dosahu sa nezošle
+      pick.forEach((e, i) => st.sunRays.push({ e, x: e.x, y: e.y, delay: i * 0.14, t: 0.5, dmg: 22 * pow, burn: 4 * pow }));
+      st.shake = Math.max(st.shake, 0.25);
+      st.wrathCd = spCd(id); AUDIO.play('beam'); banner('Hnev slnka!');
+      return true;
+    }
     if (id === 'totem') { // totem duchov: zapichne sa na miesto a lieči orkov a hrdinu okolo seba
       st.totems.push({ x, y, t: sp.dur * dm, R: sp.R });
       for (let q = 0; q < 20; q++) part(x + (Math.random() - 0.5) * 10, y - Math.random() * 6, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.5, q % 2 ? '#9cf060' : '#c6a272', 60);
@@ -4463,11 +4497,23 @@
       c.t -= dt; c.tick -= dt;
       if (c.tick <= 0) { // zásah jedu dvakrát za sekundu, nie každú snímku
         c.tick = 0.5;
-        for (const e of st.enemies) if (!e.dead && !e.d.fly && Math.hypot(e.x - c.x, (e.y - c.y) / 0.7) < c.R) { damage(e, c.dps * 0.5); e.chillT = Math.max(e.chillT || 0, 0.8); }
+        for (const e of st.enemies) if (!e.dead && (c.sand || !e.d.fly) && Math.hypot(e.x - c.x, (e.y - c.y) / 0.7) < c.R) { damage(e, c.dps * 0.5); e.chillT = Math.max(e.chillT || 0, c.sand ? 1 : 0.8); }
       }
+      if (c.sand) continue; // piesočná búrka má vlastné zrnká (drawSand)
       if (Math.random() < dt * 10) part(c.x + (Math.random() - 0.5) * c.R * 1.6, c.y - Math.random() * 6, (Math.random() - 0.5) * 4, -6 - Math.random() * 6, 0.8, Math.random() < 0.5 ? '#62c030' : '#9cf060', 0);
     }
     st.clouds = st.clouds.filter(c => c.t > 0);
+    for (const r of st.sunRays || []) { // lúč hnevu slnka: po oneskorení dopadne, zraní a zapáli cieľ (alebo miesto, kde stál)
+      if (r.delay > 0) { r.delay -= dt; if (r.e && !r.e.dead) { r.x = r.e.x; r.y = r.e.y; } continue; }
+      if (!r.hit) {
+        r.hit = true;
+        if (r.e && !r.e.dead) { damage(r.e, r.dmg); r.e.burnT = Math.max(r.e.burnT || 0, 3); r.e.burnDps = Math.max(r.e.burnDps || 0, r.burn); }
+        for (let q = 0; q < 12; q++) { const a = Math.random() * 6.28, v = 14 + Math.random() * 30; part(r.x, r.y - 2, Math.cos(a) * v, Math.sin(a) * v * 0.6 - 10, 0.45, ['#fff8ec', '#f0c848', '#d8a830'][q % 3], 60); }
+        AUDIO.play('fire');
+      }
+      r.t -= dt;
+    }
+    st.sunRays = (st.sunRays || []).filter(r => r.delay > 0 || r.t > 0);
     for (const pl of st.pools) { // kto vojde do mláky jedu, toho spomalí a otrávi
       pl.t -= dt; pl.tick -= dt;
       if (pl.tick <= 0) {
@@ -4497,8 +4543,35 @@
   }
   // jedový mrak: výrazný žiarivý zelený plyn, ktorý šľahá ako oheň – nad žiariacou škvrnou na zemi sa vlnia jazyky plynu
   // (tmavá päta, jasný vrch, svetlé jadro), mihocú sa, rastú a klesajú; pod nimi aditívna žiara (jemná mriežka)
+  // piesočná búrka v jemnej mriežke: piesková škvrna na zemi, nad ňou krúžia zrnká piesku a prachové pásy v rôznych výškach
+  function drawSand(c, time) {
+    const a = Math.min(1, c.t / 0.4, (c.max - c.t) / 0.3 + 0.2), R = c.R, ry = R * 0.6;
+    g.globalAlpha = 0.45 * a; g.fillStyle = '#c8a060'; g.beginPath(); g.ellipse(c.x, c.y, R, ry, 0, 0, 6.29); g.fill();
+    g.globalAlpha = 0.35 * a; g.fillStyle = '#e8d098'; g.beginPath(); g.ellipse(c.x, c.y - 3, R * 0.75, ry * 0.7, 0, 0, 6.29); g.fill();
+    for (let k = 0; k < 130; k++) { // zrnká: každé krúži po svojom polomere a výške, vnútorné rýchlejšie
+      const u = (k * 0.618034 + c.seed) % 1, rr = 0.2 + 0.8 * ((k * 0.381966) % 1), h = (k * 7 % 13) * 1.6;
+      const ang = u * 6.283 + time * (3.2 - rr * 1.6), x = c.x + Math.cos(ang) * R * rr, y = c.y + Math.sin(ang) * ry * rr - h;
+      g.globalAlpha = a * (0.75 + 0.25 * Math.sin(ang * 2 + k)); fpx(x, y, k % 4 === 0 ? '#fff0c8' : k % 3 === 0 ? '#8a5a28' : '#e0c080', k % 3 === 0 ? 1 : 0.5, k % 3 === 0 ? 1 : 0.5);
+    }
+    for (let b = 0; b < 4; b++) { // prachové pásy (oblúky víchra) v rôznych výškach, chvost bledne
+      const ph = time * (2.4 + b * 0.5) + b * 1.7, hh = 2 + b * 4, rf = 0.9 - b * 0.16;
+      for (let j = 0; j < 34; j++) { const ang = ph + j * 0.07; g.globalAlpha = a * 0.85 * (j / 34); fpx(c.x + Math.cos(ang) * R * rf, c.y + Math.sin(ang) * ry * rf - hh, j > 28 ? '#fff0c8' : '#e8cc90', 1.5, 1); }
+    }
+    g.globalAlpha = 1;
+  }
+  // lúč hnevu slnka: zlatý stĺp svetla z neba s bielym jadrom; pri dopade sa rozšíri a dohasne, na zemi žiari kruh
+  function drawSunRay(r) {
+    if (r.delay > 0.12) return;
+    const pre = r.delay > 0, p = pre ? 0 : 1 - r.t / 0.5, a = pre ? 0.35 : 1 - p, top = r.y - 140, w = pre ? 1 : 2.5 + 2 * (1 - p);
+    g.globalAlpha = 0.45 * a; for (let y = top; y < r.y; y += 0.5) fpx(r.x - w, y, '#f0c848', w * 2, 0.5);
+    g.globalAlpha = 0.9 * a; for (let y = top; y < r.y; y += 0.5) fpx(r.x - w * 0.35, y, y > r.y - 30 ? '#ffffff' : '#fff2b0', w * 0.7, 0.5);
+    if (!pre) { g.globalAlpha = 0.6 * a; g.strokeStyle = '#f0c848'; g.lineWidth = 0.5; g.beginPath(); g.ellipse(r.x, r.y, 6 + 10 * p, (6 + 10 * p) * 0.5, 0, 0, 6.29); g.stroke(); }
+    g.globalAlpha = 1;
+  }
   function drawClouds(time) {
+    for (const c of st.clouds) if (c.sand) drawSand(c, time);
     for (const c of st.clouds) {
+      if (c.sand) continue;
       const a = Math.min(1, c.t / 0.4, (c.max - c.t) / 0.4 + 0.15), R = c.R, ry = R * 0.55;
       g.save();
       g.globalCompositeOperation = 'lighter'; // žiara plynu na zemi
@@ -4610,6 +4683,7 @@
         u.hideT -= dt;
         if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 8, u.y - 4 - Math.random() * 10, (Math.random() - 0.5) * 6, -10, 0.5, Math.random() < 0.6 ? '#a86c38' : '#eee6cc', 0);
       }
+      if (u.sunT > 0) { u.sunT -= dt; if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 8, u.y - 2 - Math.random() * 14, 0, -12, 0.5, Math.random() < 0.6 ? '#f0c848' : '#fff2b0', 0); } // požehnanie slnka: zlaté iskry
       if (u.oathT > 0) { u.oathT -= dt; if (Math.random() < dt * 5) part(u.x + (Math.random() - 0.5) * 8, u.y - 2 - Math.random() * 14, 0, -10, 0.5, Math.random() < 0.5 ? '#54406e' : '#35ddda', 0); } // prísaha za hrobom
       if (u.immT > 0) { u.immT -= dt; if (Math.random() < dt * 14) part(u.x + (Math.random() - 0.5) * 10, u.y - Math.random() * 16, (Math.random() - 0.5) * 8, -16, 0.4, Math.random() < 0.5 ? '#aaffff' : '#35ddda', 0); } // nezraniteľná
       if (u.feastT > 0) { u.feastT -= dt; if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 10, u.y - 6 - Math.random() * 12, 0, -8, 0.5, Math.random() < 0.6 ? '#c81818' : '#ff6a50', 0); }
@@ -4860,7 +4934,7 @@
     st.volleyT = Math.max(0, st.volleyT - dt);
     st.cryT = Math.max(0, st.cryT - dt); st.cryCd = Math.max(0, st.cryCd - dt);
     st.freezeCd = Math.max(0, st.freezeCd - dt); st.fireCd = Math.max(0, st.fireCd - dt); st.boltCd = Math.max(0, st.boltCd - dt);
-    for (const key of ['shieldCd', 'healCd', 'fwCd', 'tpCd', 'rageCd', 'roarCd', 'axeCd', 'curseCd', 'guardCd', 'dreadCd', 'totemCd', 'poisonCd', 'hexCd', 'chargeCd', 'hideCd', 'feastCd', 'swarmCd', 'drainCd', 'reapCd', 'oathCd', 'bannerCd']) st[key] = Math.max(0, (st[key] || 0) - dt);
+    for (const key of ['shieldCd', 'healCd', 'fwCd', 'tpCd', 'rageCd', 'roarCd', 'axeCd', 'curseCd', 'guardCd', 'dreadCd', 'totemCd', 'poisonCd', 'hexCd', 'chargeCd', 'hideCd', 'feastCd', 'swarmCd', 'drainCd', 'reapCd', 'oathCd', 'bannerCd', 'sandCd', 'blessCd', 'wrathCd']) st[key] = Math.max(0, (st[key] || 0) - dt);
     updateShamanFx(dt);
     updateChiefFx(dt);
     for (const f of st.fallFx) { // padajúca ohnivá guľa s chvostom iskier
@@ -8010,6 +8084,7 @@
     for (const dr of st.drops) drawDrop(dr);
     drawAxes();
     for (const b of st.bolts) drawBolt(b);
+    for (const r of st.sunRays || []) drawSunRay(r);
     if (isDesert()) for (const b of st.blds) if (isMirror(b) && b.hp > 0 && mirrorOk(b, b.beamT)) drawMirrorBeam(b, time);
     for (const f of st.fallFx) drawFallingFireball(f);
     for (const bl of st.blasts || []) drawBlast(bl);
@@ -8204,7 +8279,7 @@
   const ORC_UNITS = { king: { name: 'Náčelník', spr: 'chief', desc: 'Surový vodca hordy, sekerou zasiahne celú skupinu.', powers: ['rage', 'roar', 'axe'] },
     kt: { knight: 'Ork', spear: 'Surovec', rider: 'Vlčí jazdec', gob: 'Goblin' }, plural: { knight: 'Orkovia', rider: 'Vlčí jazdci', spear: 'Surovci', gob: 'Goblini' } };
   const UNDEAD_UNITS = { king: { name: 'Hrobový kráľ', spr: 'uking', desc: 'Padlý kráľ vstal z hrobky, obojručným mečom zasiahne celú skupinu.', powers: ['curse', 'guard', 'dread'] }, kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Prízračný rytier', spear: 'Čierny kopijník', rider: 'Kostený jazdec' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Prízrační rytieri', spear: 'Čierni kopijníci', rider: 'Kostení jazdci' }) }; // kliatby, oživovanie, strach
-  const DESERT_UNITS = { king: { name: 'Vodca karavány', spr: 'king', desc: 'Vodca kočovných kmeňov púšte, mečom zasiahne celú skupinu.', powers: HUMAN_UNITS.king.powers }, // zatiaľ v podobe kráľa
+  const DESERT_UNITS = { king: { name: 'Vodca karavány', spr: typeof DKING_ART !== 'undefined' ? 'dking' : 'king', desc: 'Vodca kočovných kmeňov púšte, zlatým chopešom zasiahne celú skupinu.', powers: ['sand', 'bless', 'wrath'] }, // vlastná kresba z PixelLabu (dking-art.js) a vlastné schopnosti
     kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Púštny bojovník', spear: 'Dvojčepeľník', rider: 'Jazdec s puškou' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Púštni bojovníci', spear: 'Dvojčepeľníci', rider: 'Jazdci s puškami' }) };
   let previewRace = null;
   // novinky misie v rase hráča (za orkov iné poradie veží a orkské mená stavieb)
@@ -8320,10 +8395,11 @@
       sp_curse: UI_ICONS.spellCurse, sp_guard: UI_ICONS.spellGuard, sp_dread: UI_ICONS.spellDread,
       sp_charge: UI_ICONS.spellCharge, sp_hide: UI_ICONS.spellHide, sp_feast: UI_ICONS.spellFeast,
       sp_swarm: UI_ICONS.spellSwarm, sp_drain: UI_ICONS.spellDrain, sp_undying: UI_ICONS.spellUndying,
-      sp_reap: UI_ICONS.spellReap, sp_oath: UI_ICONS.spellOath, sp_banner: UI_ICONS.spellBanner });
+      sp_reap: UI_ICONS.spellReap, sp_oath: UI_ICONS.spellOath, sp_banner: UI_ICONS.spellBanner,
+      sp_sand: UI_ICONS.spellSand, sp_bless: UI_ICONS.spellBless, sp_wrath: UI_ICONS.spellWrath });
     const SPI = { volley: 'sp_volley', fireball: 'sp_fire', freeze: 'sp_frost', lightning: 'sp_bolt', warcry: 'sp_warcry', shield: 'sp_shield', heal: 'sp_heal', firewall: 'sp_firewall', teleport: 'sp_teleport',
       rage: 'sp_rage', roar: 'sp_roar', axe: 'sp_axe', curse: 'sp_curse', guard: 'sp_guard', dread: 'sp_dread', totem: 'sp_totem', poison: 'sp_poison', hex: 'sp_hex',
-      charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', undying: 'sp_undying', reap: 'sp_reap', oath: 'sp_oath', banner: 'sp_banner' };
+      charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', undying: 'sp_undying', reap: 'sp_reap', oath: 'sp_oath', banner: 'sp_banner', sand: 'sp_sand', bless: 'sp_bless', wrath: 'sp_wrath' };
     document.querySelectorAll('.spell').forEach(b => { b.querySelector('img').src = ICONS[SPI[b.dataset.spell]]; });
     ICONS.gem = spriteURL(SPR.gem[0], 4);
     ICONS.chest = spriteURL(SPR.chest[0], 4);

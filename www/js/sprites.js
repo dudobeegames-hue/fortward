@@ -672,6 +672,7 @@ function initSprites() {
   lazySpr('unec8', () => { const set = buildArt8(UNEC_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; }); // nekromant (krypta nemŕtvych): zaklínanie = ruka, palica hore, úder so zábleskom, doznenie (snímky skontrolované)
   Object.defineProperty(SPR, 'unec', { configurable: true, enumerable: true, get: () => [SPR.unec8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
+  if (typeof DKING_ART !== 'undefined') { lazySpr('dking8', buildDesertKing8); Object.defineProperty(SPR, 'dking', { configurable: true, enumerable: true, get: () => [SPR.dking8[2].idle] }); } // vodca karavány (hrdina za púštnych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   if (typeof UDK_ART !== 'undefined') { lazySpr('udk8', buildDeathKnight8); Object.defineProperty(SPR, 'udk', { configurable: true, enumerable: true, get: () => [SPR.udk8[2].idle] }); } // rytierka smrti (hrdinka za nemŕtvych)
   if (typeof UWRAITH_ART !== 'undefined') { lazySpr('uwraith8', buildWraith8); Object.defineProperty(SPR, 'uwraith', { configurable: true, enumerable: true, get: () => [SPR.uwraith8[2].idle] }); } // pán duchov (hrdina za nemŕtvych)
@@ -2113,6 +2114,13 @@ const buildUndeadKing8 = () => {
   const set = buildArt8(UKING_ART, null, 3.2);
   set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: vrchol, zásah, dokončenie; napriahnutie = 1. snímka
   for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze (rotácie z PixelLabu môžu mať iné farby)
+  return set;
+};
+// vodca karavány z PixelLabu (dking-art.js): útok = široký sek chopešom (napriahnutie, vrchol za plecom, sek so zlatým oblúkom, dobeh)
+const buildDesertKing8 = () => {
+  const set = buildArt8(DKING_ART, null, 3.2);
+  set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: vrchol, sek, dobeh; napriahnutie = 1. snímka
+  for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze
   return set;
 };
 const buildChief8 = () => {

@@ -416,6 +416,34 @@ const UI_ICONS = (() => {
     for (let y = 0; y <= 1; y++) for (let x = 12; x <= 15; x++) put(x, y, x < 14 ? '#d8a050' : '#a87a3a'); // hlavica
     for (const [x, y] of [[9, 25], [18, 25], [11, 26], [17, 26]]) put(x, y, '#8a6440'); // hlina spod čepele
   });
+  // schopnosti vodcu karavány (jemná mriežka 28 × 28): piesočná búrka (víchor piesku nad dunou), požehnanie slnka
+  // (zlatý slnečný kotúč s lúčmi, z neho padá svetlo), hnev slnka (tri zlaté lúče z neba udierajú do zeme)
+  const spellSand = fine(28, 28, put => {
+    for (let y = 20; y < 28; y++) for (let x = 0; x < 28; x++) { const top = 22 + Math.round(Math.sin(x * 0.35) * 2); if (y >= top) put(x, y, y === top ? '#f0dca8' : (x + y) % 6 === 0 ? '#a87a3a' : '#d8b878'); } // duna
+    for (let k = 0; k < 260; k++) { // špirála víchra: od stredu von, svetlejšia navrchu
+      const t = k / 260, ang = t * Math.PI * 5.2, r = 1.5 + t * 11, x = 14 + Math.cos(ang) * r, y = 12 + Math.sin(ang) * r * 0.62;
+      if (x < 0 || x >= 28 || y < 0 || y >= 28) continue;
+      put(Math.floor(x), Math.floor(y), t < 0.3 ? '#fff0c8' : Math.sin(ang) < 0 ? '#f0dca8' : t > 0.8 ? '#a87a3a' : '#d8b878');
+    }
+    for (const [x, y] of [[3, 4], [24, 3], [26, 9], [1, 13], [22, 18], [6, 19]]) put(x, y, '#f0dca8'); // zrnká
+  });
+  const spellBless = fine(28, 28, put => {
+    for (let k = 0; k < 16; k++) { // lúče okolo kotúča
+      const ang = k / 16 * Math.PI * 2, L = k % 2 ? 11 : 13;
+      for (let r = 7; r <= L; r += 0.5) put(Math.floor(14 + Math.cos(ang) * r), Math.floor(11 + Math.sin(ang) * r), r > L - 2 ? '#d8a830' : '#f0c848');
+    }
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const r = Math.hypot(x + 0.5 - 14, y + 0.5 - 11); if (r < 6.5) put(x, y, r > 5.6 ? '#6b4a12' : r < 2.5 ? '#ffffff' : (x - y) > 3 ? '#d8a830' : r < 4.2 ? '#fff2b0' : '#f0c848'); } // kotúč s obrysom
+    for (let y = 19; y < 27; y++) for (const [x, c] of [[9, '#fff2b0'], [14, '#ffffff'], [19, '#fff2b0']]) if ((y + x) % 3) put(x, y, c); // padajúce svetlo
+    for (const [x, y] of [[6, 24], [22, 23], [12, 26], [17, 25]]) put(x, y, '#f0c848'); // iskry
+  });
+  const spellWrath = fine(28, 28, put => {
+    for (let x = 2; x < 26; x++) put(x, 25, x % 4 ? '#a87a3a' : '#6b4a12'), put(x, 26, '#6b4a12'); // zem
+    for (const [cx, w, top] of [[6, 1, 3], [14, 2, 0], [22, 1, 5]]) {
+      for (let y = top; y <= 24; y++) for (let x = cx - w - 1; x <= cx + w + 1; x++) put(x, y, Math.abs(x - cx) > w ? '#d8a830' : Math.abs(x - cx) === w && w > 0 ? '#f0c848' : y > 16 ? '#ffffff' : '#fff2b0'); // stĺp: zlatý okraj, svetlé jadro
+      for (let k = 0; k < 12; k++) { const a = Math.PI + k / 11 * Math.PI; put(Math.floor(cx + Math.cos(a) * (w + 4)), Math.floor(24 + Math.sin(a) * 2), '#fff2b0'); } // záblesk dopadu
+    }
+    for (const [x, y] of [[10, 21], [18, 20], [3, 22], [25, 21], [11, 6], [19, 9]]) put(x, y, '#fff8ec'); // iskry
+  });
   // schopnosti pána duchov: roj duchov (traja tyrkysoví duchovia), vysatie duše (vlniaci sa lúč do pazúra), reťaze duší (hrdzavé reťaze s okovom)
   const GH = ['...ooo...', '..olllo..', '.olcccco.', '.ocececo.', '.occccco.', 'occccccco', 'occccccco', '.occccco.', '.occcco..', '..occo...', '...oo....'];
   const GHC = { o: '#1e8a88', c: '#35ddda', l: '#c8fffa', e: '#0e0e14' };
@@ -897,6 +925,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
