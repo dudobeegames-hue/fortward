@@ -672,6 +672,7 @@ function initSprites() {
   lazySpr('unec8', () => { const set = buildArt8(UNEC_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; }); // nekromant (krypta nemŕtvych): zaklínanie = ruka, palica hore, úder so zábleskom, doznenie (snímky skontrolované)
   Object.defineProperty(SPR, 'unec', { configurable: true, enumerable: true, get: () => [SPR.unec8[2].idle] });
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
+  if (typeof DJACKAL_ART !== 'undefined') { lazySpr('djackal8', buildDesertJackal8); Object.defineProperty(SPR, 'djackal', { configurable: true, enumerable: true, get: () => [SPR.djackal8[2].idle] }); } // šakalí mág (hrdina za púštnych)
   if (typeof DGOLEM_ART !== 'undefined') { lazySpr('dgolem8', buildDesertGolem8); Object.defineProperty(SPR, 'dgolem', { configurable: true, enumerable: true, get: () => [SPR.dgolem8[2].idle] }); } // púštny golem (hrdina za púštnych)
   if (typeof DKING_ART !== 'undefined') { lazySpr('dking8', buildDesertKing8); Object.defineProperty(SPR, 'dking', { configurable: true, enumerable: true, get: () => [SPR.dking8[2].idle] }); } // vodca karavány (hrdina za púštnych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
@@ -2125,6 +2126,20 @@ const buildDesertKing8 = () => {
   return set;
 };
 // púštny golem z PixelLabu (dgolem-art.js): útok = päste hore a úder o zem (zdvih, vrchol, dopad, návrat); tlakovú vlnu pri dopade kreslí hra
+// šakalí mág z PixelLabu (djackal-art.js): útok = kameň na palici vzplanie, palica hore, výboj vpred, doznenie; kúzlo vyletí z červeného kameňa
+const buildDesertJackal8 = () => {
+  const set = buildArt8(DJACKAL_ART, null, 3.2);
+  set.cast = true; set.seq = [1, 2, 3]; set.seqT = 0.26;
+  set.forEach((v, d) => {
+    v.slash = v.atk[2]; v.idle = v.walk[0];
+    const fr = v.atk[2], W = fr.c.width, H = fr.c.height, k = W / fr.w, px = fr.px.data, fx = W / 2, fy = H - U8_PB * k;
+    let sx = 0, sy = 0, n = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (px[i + 3] && px[i] > 190 && px[i + 1] < 150 && px[i + 2] < 150) { sx += x; sy += y; n++; } } // červený kameň (a výboj) na palici
+    if (!n) { const a = d * Math.PI / 4; sx = fx + Math.cos(a) * 8 * k; sy = fy - 16 * k; n = 1; }
+    v.tip = { x: (sx / n - fx) / k, y: (sy / n - fy) / k };
+  });
+  return set;
+};
 const buildDesertGolem8 = () => {
   const set = buildArt8(DGOLEM_ART, null, 3.6);
   set.seq = [1, 2, 3]; set.seqT = 0.3; // počas úderu: päste hore, dopad, návrat; zdvih = 1. snímka

@@ -474,6 +474,38 @@ const UI_ICONS = (() => {
     for (let k = 0; k < 200; k++) { const t = k / 200, ang = t * Math.PI * 6, r = 1 - t * 0.78, x = 14 + Math.cos(ang) * 12 * r, y = 15 + Math.sin(ang) * 8 * r; put(Math.floor(x), Math.floor(y), t > 0.75 ? '#3a2a1c' : Math.sin(ang) < 0 ? '#e8dcc4' : '#8a6a40'); } // špirála stekajúceho piesku
     for (const [x, y] of [[3, 4], [24, 3], [9, 2], [19, 5]]) put(x, y, '#d8bc8c');
   });
+  // schopnosti šakalieho mága (jemná mriežka 28 × 28): krvavé oko (otvorené oko s červenou dúhovkou a lúčmi), váženie srdca
+  // (zlaté váhy, na jednej misce červené srdce, na druhej pierko), krvavý lúč (lomený červený lúč cez tri body)
+  const spellEye = fine(28, 28, put => {
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; for (let r = 11; r <= 13; r += 0.5) put(Math.floor(14 + Math.cos(a) * r), Math.floor(14 + Math.sin(a) * r * 0.8), r > 12.5 ? '#7a0c10' : '#c81818'); } // lúče
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) {
+      const dx = x + 0.5 - 14, dy = y + 0.5 - 14, e = dx * dx / 100 + dy * dy / 30; if (e > 1) continue;
+      const r = Math.hypot(dx, dy * 1.1);
+      put(x, y, e > 0.82 ? '#2a2018' : r < 1.8 ? '#0e0b08' : r < 4.6 ? (r < 3 ? '#ff5040' : '#c81818') : dy < -2 ? '#ffd8c8' : '#e8dcc4');
+    }
+    put(12, 12, '#ffffff'); put(13, 12, '#ffffff');
+  });
+  const spellJudge = fine(28, 28, put => {
+    for (let y = 4; y < 25; y++) put(13, y, '#a8781c'), put(14, y, '#d8a830'); // stĺp
+    for (let x = 8; x < 20; x++) put(x, 25, '#6b4a12'), put(x, 26, '#6b4a12'); // podstavec
+    for (let x = 3; x < 25; x++) put(x, 6 + Math.round((x - 14) * 0.1), x === 3 || x === 24 ? '#6b4a12' : '#f0c848'); // rameno (mierne naklonené)
+    put(13, 3, '#fff2b0'); put(14, 3, '#f0c848');
+    for (const [cx, cy] of [[5, 15], [23, 17]]) { // misky na šnúrkach
+      for (let y = 7; y < cy; y++) { put(cx - 3 + Math.round((y - 7) * 0 ), y, '#a8781c'); put(cx + 3, y, '#a8781c'); }
+      for (let x = cx - 4; x <= cx + 4; x++) put(x, cy, '#d8a830'), put(x, cy + 1, x === cx - 4 || x === cx + 4 ? '#6b4a12' : '#a8781c');
+    }
+    for (const [x, y] of [[3, 12], [4, 12], [6, 12], [7, 12], [2, 13], [3, 13], [4, 13], [5, 13], [6, 13], [7, 13], [8, 13], [3, 14], [4, 14], [5, 14], [6, 14], [7, 14], [4, 15], [5, 15], [6, 15]]) put(x, y - 1, y === 12 ? '#ff5040' : '#c81818'); // srdce
+    put(4, 11, '#ffc0a8');
+    for (let k = 0; k < 7; k++) { put(20 + k, 15 - Math.round(k * 0.5), '#fff8ec'); if (k > 0 && k < 6) put(20 + k, 16 - Math.round(k * 0.5), '#e8dcc4'); } // pierko
+  });
+  const spellChain = fine(28, 28, put => {
+    const P = [[3, 24], [11, 13], [17, 18], [25, 4]];
+    for (let i = 0; i < 3; i++) {
+      const [x0, y0] = P[i], [x1, y1] = P[i + 1], n = 40;
+      for (let j = 0; j <= n; j++) { const f = j / n, w = Math.sin(f * 15 + i) * 1.2, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + w; put(Math.floor(x) - 1, Math.floor(y), '#7a0c10'); put(Math.floor(x) + 1, Math.floor(y), '#7a0c10'); put(Math.floor(x), Math.floor(y), j % 3 ? '#ff5040' : '#ffe0d0'); }
+    }
+    for (const [x, y] of P.slice(1)) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; put(Math.floor(x + Math.cos(a) * 2.5), Math.floor(y + Math.sin(a) * 2.5), '#ffc0a8'); } // záblesky zásahov
+  });
   // schopnosti pána duchov: roj duchov (traja tyrkysoví duchovia), vysatie duše (vlniaci sa lúč do pazúra), reťaze duší (hrdzavé reťaze s okovom)
   const GH = ['...ooo...', '..olllo..', '.olcccco.', '.ocececo.', '.occccco.', 'occccccco', 'occccccco', '.occccco.', '.occcco..', '..occo...', '...oo....'];
   const GHC = { o: '#1e8a88', c: '#35ddda', l: '#c8fffa', e: '#0e0e14' };
@@ -955,6 +987,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
