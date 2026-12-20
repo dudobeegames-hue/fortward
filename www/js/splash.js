@@ -63,6 +63,7 @@ const SPLASH = (() => {
           btn.classList.remove('pressed');
           try { if (!api.onPlay) throw new Error('hra sa nenačítala' + (bootErr ? ': ' + bootErr : '')); api.onPlay(); } // menu sa pripraví pod obrázkom
           catch (e) { showErr(e && e.message || String(e)); leaving = false; return; } // chyba: obrázok ostane, tlačidlo sa dá stlačiť znova a chyba je na obrazovke
+          btns.classList.add('gone');                  // tlačidlá zmiznú hneď – zvitok sa rozvíja pod miznúcim obrázkom a nesmú cezeň presvitať
           el.classList.add('out'); hideT = setTimeout(() => { el.hidden = true; leaving = false; }, 900);
         }, 0);
       };
@@ -75,6 +76,7 @@ const SPLASH = (() => {
     clearTimeout(hideT); leaving = false;
     el.hidden = false; void el.offsetWidth;            // aby sa obrázok plynulo zjavil
     el.classList.remove('out');
+    const btns = document.getElementById('splashBtns'); if (btns) btns.classList.remove('gone'); // tlačidlá sa zjavia spolu s obrázkom
     if (shown) setTimeout(() => { if (!el.hidden && !el.classList.contains('out')) shown(); }, 850);
   }
   return api;

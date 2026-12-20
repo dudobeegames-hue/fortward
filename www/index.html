@@ -478,6 +478,7 @@
   #loadBar.hide { opacity: 0; }
   #splashBtns.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -35px) scale(1); }
   #splashBtns.hide { opacity: 0; pointer-events: none; }
+  #splashBtns.gone { opacity: 0; pointer-events: none; transition: none; } /* po ťuknutí na Hrať: preč hneď, nie postupne (pod obrázkom sa už rozvíja zvitok) */
   .greenBtn, .grayBtn {
     width: 270px; height: 64px; box-sizing: border-box; padding: 0 0 6px; border: 3px solid var(--ink); border-radius: 14px;
     font-size: 24px; font-weight: 700; color: #fff;
