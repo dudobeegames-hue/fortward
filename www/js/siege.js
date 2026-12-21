@@ -352,6 +352,8 @@ function initSiegeSprites() {
   lazySpr('mammoth8', () => buildSiege8(voxMammoth, 2.2));
   lazySpr('uSiegeRam8', () => typeof UNDEAD_RAM_ART !== 'undefined' ? buildSiegeArt8(UNDEAD_RAM_ART, Array(8).fill(23.5)) : SPR.siegeRam8); // kostený baran nemŕtvych z PixelLabu (undead-ram-art.js; jazda a úder dorobené tools/uram-anim.py), ide sám
   lazySpr('uSiegeCat8', () => typeof UNDEAD_CAT_ART !== 'undefined' ? buildSiegeArt8(UNDEAD_CAT_ART, [21.5, 23.5, 24, 23.5, 21.5, 24, 23.5, 24]) : SPR.siegeCat8); // lebkomet nemŕtvych z PixelLabu (undead-catapult-art.js; jazda a výstrel na sever dorobené tools/ucat-anim.py)
+  lazySpr('dSiegeRam8', () => typeof DESERT_RAM_ART !== 'undefined' ? buildSiegeArt8(DESERT_RAM_ART, Array(8).fill(23.5)) : SPR.siegeRam8); // Amonov baran púštnych z PixelLabu (desert-ram-art.js; jazda a úder dorobené tools/dsiege-anim.py), ide sám
+  lazySpr('dSiegeCat8', () => typeof DESERT_CAT_ART !== 'undefined' ? buildSiegeArt8(DESERT_CAT_ART, [26.5, 28, 29, 28, 26.5, 28, 27.5, 28]) : SPR.siegeCat8); // slnečný vrhač púštnych z PixelLabu (desert-catapult-art.js; plátno o 8 bodov vyššie – rameno s balvanom pri výstrele)
   lazySpr('oSiegeRam8', () => typeof ORC_RAM_ART !== 'undefined' ? buildSiegeArt8(ORC_RAM_ART, Array(8).fill(23.5)) : SPR.ram8); // orkský baran z PixelLabu (orc-ram-art.js; o 2 body vyššie plátno ako ľudské – kotva nižšie), inak voxelový
   // orkský vrhač z PixelLabu (orc-catapult-art.js): hádže sud horiacej smoly; plátno 80×76 (rameno pri výstrele siaha vysoko) – kotva o 9 bodov nižšie ako pri ľudskom katapulte
   lazySpr('oSiegeCat8', () => typeof ORC_CAT_ART !== 'undefined' ? buildSiegeArt8(ORC_CAT_ART, [30.5, 29, 26.5, 29, 30.5, 29, 26.5, 29]) : buildSiege8((f, act) => orcify(voxCat(f, act))));
