@@ -389,7 +389,7 @@
   };
   const HERO_IDS = Object.keys(HEROES);
   // hrdinovia rasy hráča: za ľudí kráľ, paladin a čarodejka, za orkov náčelník (na mieste kráľa) a orkskí hrdinovia
-  const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : 'human'));
+  const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : 'human')); // elfovia majú zatiaľ ľudských hrdinov (v zelenom)
   const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {}, abx: {} }); // attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
   const kingMeta = newHeroMeta(); // vždy údaje práve nasadeného hrdinu (st.hero); ostatní sú uložení každý zvlášť
   const heroDef = () => HEROES[st.hero] || HEROES.king;
@@ -635,7 +635,7 @@
   const RES = []; // všetky položky: { id, kind, lvl, cost, opt, c (karta 1–5) }
   RES_DEF.forEach((card, ci) => card.forEach(([kind, lvl, cost, opt, race]) => RES.push({ id: kind + (lvl || ''), kind, lvl, cost, opt: !!opt, c: ci + 1, race })));
   const DESERT_SKIP = new Set(['wall2', 'wall3', 'wall5', 'ice', 'hedge']); // púštni majú len 2 podoby hradieb (DW1, DW2): úroveň 1 a 4, vylepšia sa raz; ľadový plameň ani živý plot nemajú
-  const resOn = r => !(isDesert() && DESERT_SKIP.has(r.id)) && (!r.race || r.race.split('|').includes(isDesert() ? 'human' : landRace())); // púštni stavajú ako ľudia, majú teda ľudské výskumy // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
+  const resOn = r => !(isDesert() && DESERT_SKIP.has(r.id)) && (!r.race || r.race.split('|').includes(isDesert() || isElf() ? 'human' : landRace())); // púštni stavajú ako ľudia, majú teda ľudské výskumy // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
   const RES_BY = Object.fromEntries(RES.map(r => [r.id, r]));
   st.res = new Set(); // vyskúmané (kúpené) položky; zadarmo (cena 0) platia vždy
   const resHas = id => !!RES_BY[id] && (RES_BY[id].cost === 0 || st.res.has(id));
@@ -669,11 +669,11 @@
   const has = id => { const r = resItemOf(id); return id === 'stake' ? isOrc() : (isUndead() && NO_UNDEAD.has(id)) || (isDesert() && NO_DESERT.has(id)) ? false : r ? resHas(r.id) : st.tech.has(id); }; // nemŕtvi nemajú dlažbu ani živý plot
   const needHall = id => { const r = resItemOf(id); return r ? r.c : 1; };          // úroveň hradu, ktorú vec v misii potrebuje
   const open = id => has(id) && (isAssault() || st.hallLvl >= needHall(id));     // dá sa práve teraz v misii použiť (pri útoku na hrad radnica nie je)
-  const hallWord = () => isOrc() ? 'pevnosť' : isDesert() ? 'chrám' : 'hrad';
+  const hallWord = () => isOrc() ? 'pevnosť' : isDesert() ? 'chrám' : isElf() ? 'strom' : 'hrad';
   // meno hlavnej budovy v textoch: radnica ľudí (aj nemŕtvych), pevnosť orkov, chrám slnka púštnych
-  const hallName = () => isOrc() ? 'Pevnosť' : isDesert() ? 'Chrám slnka' : 'Radnica';
-  const hallAcc = () => isOrc() ? 'pevnosť' : isDesert() ? 'chrám slnka' : 'radnicu'; // 4. pád (vylepšiť …)
-  const hallFell = () => isOrc() ? 'Pevnosť padla!' : isDesert() ? 'Chrám slnka padol!' : 'Radnica padla!';
+  const hallName = () => isOrc() ? 'Pevnosť' : isDesert() ? 'Chrám slnka' : isElf() ? 'Kráľovský strom' : 'Radnica';
+  const hallAcc = () => isOrc() ? 'pevnosť' : isDesert() ? 'chrám slnka' : isElf() ? 'kráľovský strom' : 'radnicu'; // 4. pád (vylepšiť …)
+  const hallFell = () => isOrc() ? 'Pevnosť padla!' : isDesert() ? 'Chrám slnka padol!' : isElf() ? 'Kráľovský strom padol!' : 'Radnica padla!';
   // karta výskumu je otvorená, keď sú vyskúmané všetky povinné výskumy predošlej karty
   const resCardOpen = c => c <= 1 || RES.every(r => r.c !== c - 1 || r.opt || !resOn(r) || resHas(r.id));
   // prečo sa položka nedá kúpiť (null = dá sa)
@@ -764,6 +764,21 @@
       e.target.style.setProperty('--shine-delay', -(dur * 0.55 - 0.5).toFixed(2) + 's');
     }
   }, true);
+  // zablokovanie ovládania počas automatického posunu obrazovky (výskum, karta hrdinu, prekreslenie mapy po víťazstve):
+  // priehľadná vrstva cez celú obrazovku zachytí ťuky, ťahanie aj koliesko; viac dôvodov naraz (kľúče), poistka 15 s
+  const inputLockEl = document.createElement('div');
+  inputLockEl.id = 'inputLock'; inputLockEl.hidden = true;
+  for (const ev of ['wheel', 'touchmove']) inputLockEl.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  for (const ev of ['pointerdown', 'pointerup', 'click', 'mousedown', 'touchstart']) inputLockEl.addEventListener(ev, e => { e.stopPropagation(); e.preventDefault(); }, { passive: false });
+  document.body.appendChild(inputLockEl);
+  const inputHolds = new Map();
+  function inputHold(key, on) {
+    if (!on === !inputHolds.has(key)) return;
+    if (on) inputHolds.set(key, setTimeout(() => inputHold(key, false), 15000)); else { clearTimeout(inputHolds.get(key)); inputHolds.delete(key); }
+    inputLockEl.hidden = !inputHolds.size;
+  }
+  let lockSeq = 0;
+  const lockInput = ms => { const k = 't' + (++lockSeq); inputHold(k, true); setTimeout(() => inputHold(k, false), ms); };
   // pridá lesk na kartu, kým na ňu hráč neťukne
   function shineIf(el, on, seen) {
     if (!el || !on) return el;
@@ -782,7 +797,8 @@
   const bCap = () => Math.min(lvlCap(), st.hallLvl);
   const LVL_NAME = ['', 'drevo', 'kameň', 'kameň s kovaním', 'tmavé opevnenie', 'kráľovský kameň'];
   const DESERT_LVL_NAME = ['', 'kočovný tábor', 'veľký stan', 'pieskovcový chrám', 'zlatý chrám', 'biely chrám']; // podoby chrámu slnka (DTH1–5)
-  const lvlName = l => (isDesert() ? DESERT_LVL_NAME : LVL_NAME)[l];
+  const ELF_LVL_NAME = ['', 'lesný tábor', 'lesná sieň', 'sieň pod stromom', 'elfský palác', 'kráľovský strom']; // podoby elfského hradu (ETH1–5)
+  const lvlName = l => (isDesert() ? DESERT_LVL_NAME : isElf() ? ELF_LVL_NAME : LVL_NAME)[l];
   const saveProgress = () => { try { localStorage.setItem(sk('unlocked'), String(st.unlocked)); } catch (e) { } };
   // načíta postup zvolenej pozície do hry
   function loadSlot(n) {
@@ -851,8 +867,9 @@
   const mapViewBottom = () => mapCamMax() + H - mapBarH() * DPR / S; // najnižší viditeľný riadok mapy (pri posunutí nadol)
   const isOrc = () => st.race === 'Orkovia';
   const isUndead = () => st.race === 'Nemŕtvi'; // nemŕtvi: zatiaľ stavajú a bojujú ako ľudia, vlastná je citadela a duchová veža
+  const isElf = () => st.race === 'Elfovia'; // elfovia (2026-12-21): stavajú a bojujú ako ľudia v zelenom, vlastný je kráľovský strom
   const isDesert = () => st.race === 'Púštny ľud'; // púštni (2026-12-12): stavajú a bojujú ako ľudia, vlastný je chrám slnka a púštne jednotky
-  const landRace = () => isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : 'human'; // rasa vlastného územia (začína sa na ňom)
+  const landRace = () => isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : isElf() ? 'elf' : 'human'; // rasa vlastného územia (začína sa na ňom)
   // územie, ktorého mapa je práve zobrazená (st.land); poradie území aj čísla misií závisia od rasy hráča (orderLands vo world.js)
   const curLand = () => landById(st.land) || LANDS[0];
   const nodeOf = m => m - curLand().first;    // index uzla (provincie) mapy pre misiu m
@@ -879,7 +896,7 @@
     archer: 'garcher', knight: 'orc', siegeRam: 'oSiegeRam', siegeCat: 'oSiegeCat' };
   const UNDEAD_SPR = { footArcher: 'uarcher', archer: 'uarcher', soldier: 'uphantom', knight: 'uphantom', spear: 'ulancer', rider: 'urider', falcon: 'ughost', craft: 'ugrave', monk: 'unec', monkCast: 'unec', siegeRam: 'uSiegeRam', siegeCat: 'uSiegeCat' }; // jednotky hráča za nemŕtvych: kostlivec lukostrelec, prízračný rytier (vznáša sa), čierny kopijník
   const DESERT_PLAY_SPR = { soldier: 'desertwar', knight: 'desertwar', spear: 'dualblade', footArcher: 'rifleman', archer: 'rifleman', falcon: 'dspider', rider: 'dbeast', monk: 'dpriest', monkCast: 'dpriest', craft: 'dmason', siegeRam: 'dSiegeRam', siegeCat: 'dSiegeCat' }; // púštni: zatiaľ traja z PixelLabu, ostatné ako ľudia
-  const raceSpr = k => (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || (isDesert() && DESERT_PLAY_SPR[k] && SPR[DESERT_PLAY_SPR[k] + '8'] && DESERT_PLAY_SPR[k]) || k;
+  const raceSpr = k => isElf() ? elfSprKey(k === 'monkCast' ? 'monk' : k) : (isOrc() && ORC_SPR[k]) || (isUndead() && UNDEAD_SPR[k]) || (isDesert() && DESERT_PLAY_SPR[k] && SPR[DESERT_PLAY_SPR[k] + '8'] && DESERT_PLAY_SPR[k]) || k;
   // za orkov útočia ľudia: rovnaké druhy nepriateľov, vzhľad ľudských jednotiek (goblin → rytier, ork → kopijník, …)
   // surovec = ťažký rytier (tmavá oceľ), vojvodca a veľkráľ = kapitán jazdy v pozlátenej zbroji
   // stará hrubá kresba (hknight, captain, warlord, orcKing, bear, sapper) sa už nepoužíva: bossov hrajú hrdinovia a zlatí vojaci v jemnej kresbe
@@ -5676,6 +5693,7 @@
     g.restore();
   }
   function drawFighter(u, sprName) {
+    const base = sprName.startsWith('e_') ? sprName.slice(2) : sprName; // elfovia: zelená kópia ľudskej sady (e_…)
     if (u.rage5 && !u.dead) drawRage5(u.x, u.y, performance.now() / 1000, u.slot);
     if (u.siege) return drawSiege8(u, SPR[sprName + '8']);
     if (sprName === 'monkCast') sprName = 'monk'; // liečiteľ v 8 smeroch má kúzlo medzi snímkami útoku
@@ -5715,9 +5733,9 @@
       if (u.revived) { g.globalAlpha = 0.72 + 0.12 * Math.sin(performance.now() / 160); if (Math.random() < 0.3) part(u.x + (Math.random() - 0.5) * 10, u.y - Math.random() * 18, 0, -12, 0.5, Math.random() < 0.5 ? '#35ddda' : '#aaffff', -6); } // po návrate z hrobu je priesvitný a dymí z neho tyrkysová duša
       g.drawImage(u.flash > 0 ? fr.f : fr.c, Math.round(u.x - fr.w / 2), Math.round(u.y - fr.h) + K8_PB, fr.w, fr.h);
       g.globalAlpha = 1; // pod chodidlami je miesto na zbraň (jemná kresba paladina: w×h v bodoch hry)
-      if (sprName === 'paladin') drawSmash(u);
+      if (base === 'paladin') drawSmash(u);
       else if (heroDef().range) { if (!hero8(sprName).cast) drawCastFlare(u, hero8(sprName)[u.face8], heroDef().proj); } // čarodejka: oheň je v kresbe, bez oblúka meča
-      else if (u.swing > 0 && !hero8(sprName).seq) drawSlash(u.x, u.y - (sprName === 'bearlord' ? 13 : 9), u.face8 * Math.PI / 4, 1 - u.swing / 0.3); // jazdec na medveďovi udiera zhora
+      else if (u.swing > 0 && !hero8(sprName).seq) drawSlash(u.x, u.y - (base === 'bearlord' ? 13 : 9), u.face8 * Math.PI / 4, 1 - u.swing / 0.3); // jazdec na medveďovi udiera zhora
       cryAura(u, true);
       return;
     }
@@ -5727,7 +5745,7 @@
     shadow(u.x, u.y, 4);
     cryAura(u, !!u.isKing, true);
     g.drawImage(u.flash > 0 ? fr.f : fr.c, x, y);
-    if (sprName === 'sorc' && Math.random() < 0.25) part(x + 12, y + 1, (Math.random() - 0.5) * 4, -8 - Math.random() * 6, 0.35, Math.random() < 0.5 ? '#fff070' : '#f87830', 0); // plamienok na palici
+    if (base === 'sorc' && Math.random() < 0.25) part(x + 12, y + 1, (Math.random() - 0.5) * 4, -8 - Math.random() * 6, 0.35, Math.random() < 0.5 ? '#fff070' : '#f87830', 0); // plamienok na palici
     cryAura(u, !!u.isKing); // pokrik
     if (u.stunT > 0) { // hviezdičky nad omráčeným
       const t = performance.now() / 1000;
@@ -6312,8 +6330,8 @@
 
 
   // farby vlajok hráča: [súkno, svetlý okraj, cíp] – ľudia modré, orkovia oranžové
-  const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'], desert: ['#e0b028', '#fff0a8', '#fff8ec'] }; // púštni žlté (stavajú ako ľudia, zástavy však majú svoje)
-  const flagCol = () => FLAG_COL[isDesert() ? 'desert' : BUILD_RACE];
+  const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'], desert: ['#e0b028', '#fff0a8', '#fff8ec'], elf: ['#3a8a3a', '#90d070', '#f8d048'] }; // púštni žlté (stavajú ako ľudia, zástavy však majú svoje)
+  const flagCol = () => FLAG_COL[isDesert() ? 'desert' : isElf() ? 'elf' : BUILD_RACE];
   function drawHall(time) {
     const spr = bsprOf('hall', st.hallLvl);
     // hrad z PixelLabu: presne na stred (buffer má polovičné body) a o 4 body nižšie, aby bočné múry sedeli na hradby v prednom rade
@@ -6962,6 +6980,7 @@
   const MAP_FLAG_COL = { human: ['#162050', '#2e4a9a', '#3c64c8', '#6a8ee0', '#a8c4f8'], orc: ['#5a2408', '#a84a10', '#e87818', '#f8b048', '#ffd890'],
     undead: ['#0a3a3a', '#1e8a88', '#35ddda', '#7aeee8', '#c8fffa'], // nemŕtvi: tyrkysová zástava
     desert: ['#5a3a08', '#a87a14', '#e0b028', '#f4d060', '#fff0a8'], // púštni: zlatá zástava
+    elf: ['#123a18', '#25692a', '#3a8a3a', '#6cb85a', '#b0e090'], // elfovia: zelená zástava
     swarm: ['#360e10', '#621c1e', '#8e2c2c', '#b84a46', '#de8a84'] }; // červená zástava osád v moci roja
   function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
@@ -7040,9 +7059,9 @@
   const provState = i => { const num = missionAt(i); return num < st.unlocked || (num === 1 && curLand() === LANDS[0]) ? 'ours' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
-  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46], undead: [53, 221, 218], desert: [255, 214, 80] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46], undead: [53, 221, 218], desert: [255, 214, 80], elf: [70, 190, 80] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
   const SWARM_BAND = 0.45; // pás roja na hraniciach je tlmený (menej výrazný ako farba hráča)
-  const PROV_KEYS = ['blue', 'red', 'purple', 'undead', 'desert'], ownKey = () => ({ orc: 'red', undead: 'undead', desert: 'desert' })[landRace()] || 'blue'; // pás pri hraniciach vo farbe rasy hráča (vlajky): ľudia modrá, orkovia oranžová, nemŕtvi tyrkysová, púštni zlatá
+  const PROV_KEYS = ['blue', 'red', 'purple', 'undead', 'desert', 'elf'], ownKey = () => ({ orc: 'red', undead: 'undead', desert: 'desert', elf: 'elf' })[landRace()] || 'blue'; // pás pri hraniciach vo farbe rasy hráča (vlajky): ľudia modrá, orkovia oranžová, nemŕtvi tyrkysová, púštni zlatá
   // jemná mapa (island.provR): pásy po polovičných bodoch, plynulejší nábeh farby, každý pás orezaný na svoju provinciu
   const BAND_F = [0.92, 0.8, 0.62, 0.46, 0.32, 0.2, 0.1];
   function provLayersFine() {
@@ -7436,7 +7455,7 @@
   // (ľudia bledomodrí, orkovia oranžoví); nehýbe sa – bez vĺn, lodí a ohňov. Hráč ju prepína ikonkou vľavo dole ----
   let mapStyle = 'live'; // každá nová aj načítaná hra začína živou mapou; námornícka platí len do ďalšieho načítania
   // rasa, ktorá provinciu drží (nie strana hráča): za orkov je „horda“ protivník, teda ľudia
-  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : curLand().race === 'undead' ? 'undead' : curLand().race === 'desert' ? 'desert' : 'human') : myRace();
+  const provRace = i => provOwner(i) === 1 ? (swarmHeld(missionAt(i)) ? 'swarm' : curLand().race === 'orc' ? 'orc' : curLand().race === 'undead' ? 'undead' : curLand().race === 'desert' ? 'desert' : curLand().race === 'elf' ? 'elf' : 'human') : myRace();
   // tóny papierovej mapy (od tieňa k svetlu) – všetko sa kreslí po bodoch a ditheruje (Bayer 4×4) do týchto rámp
   const PR = Object.fromEntries(Object.entries({
     paper:  ['#4a3420', '#664a2c', '#84653c', '#a2804e', '#bc9a62', '#d0b276', '#dfc68c', '#ead6a2', '#f3e4b8'],
@@ -7548,7 +7567,7 @@
           if (!hit[pv]) { const gy = (col[0] + col[1] + col[2]) / 3; col = col.map(c => Math.max(0, Math.min(255, gy + (c - gy) * 1.4))); } // držané regióny ešte sýtejšie
           // hranice ako na živej mape: pás vo farbe rasy, ktorá provinciu drží (napadnutá: farba útočníka), v strede tenká tmavá čiara
           const pb = pd[i];
-          if (pb < BAND_A.length) { const bc = PROV_COL[hit[pv] ? (race === 'orc' ? 'blue' : 'red') : ({ orc: 'red', undead: 'undead', desert: 'desert' })[race] || 'blue'], al = BAND_A[pb]; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
+          if (pb < BAND_A.length) { const bc = PROV_COL[hit[pv] ? (race === 'orc' ? 'blue' : 'red') : ({ orc: 'red', undead: 'undead', desert: 'desert', elf: 'elf' })[race] || 'blue'], al = BAND_A[pb]; col = [0, 1, 2].map(ch => col[ch] + (bc[ch] - col[ch]) * al); }
           const x1 = x < PW - 1 ? P[i + 1] : 255, y1 = y < PH - 1 ? P[i + PW] : 255;
           if ((x1 !== 255 && x1 !== pv) || (y1 !== 255 && y1 !== pv)) col = col.map((c, ch) => c + ([24, 18, 12][ch] - c) * 0.59);
         }
@@ -8269,7 +8288,7 @@
         const sp = SPR[raceSpr(BUY[o.key].siege) + '8'][6].idle; // otočený k horde
         objs.push({ y: o.y, f: () => { shadow(o.x, o.y, 9); g.drawImage(sp.c, Math.round(o.x - sp.ax), Math.round(o.y - sp.ay), sp.w, sp.h); } });
       }
-      if (st.king && !st.king.dead) objs.push({ y: st.king.y, f: () => sunk(st.king, () => drawFighter(st.king, heroDef().spr)) });
+      if (st.king && !st.king.dead) objs.push({ y: st.king.y, f: () => sunk(st.king, () => drawFighter(st.king, isElf() ? elfSprKey(heroDef().spr) : heroDef().spr)) });
       else if (st.king && kingLying(st.king)) objs.push({ y: st.king.y, f: () => drawDeadKing(st.king, time) });
     }
     for (const w of st.bells || []) objs.push({ y: -1e9, f: () => drawBellWave(w, performance.now()) }); // vlna zvona po zemi (pod stavbami a postavami)
@@ -8558,12 +8577,13 @@
   const UNDEAD_UNITS = { king: { name: 'Hrobový kráľ', spr: 'uking', desc: 'Padlý kráľ vstal z hrobky, obojručným mečom zasiahne celú skupinu.', powers: ['curse', 'guard', 'dread'] }, kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Prízračný rytier', spear: 'Čierny kopijník', rider: 'Kostený jazdec' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Prízrační rytieri', spear: 'Čierni kopijníci', rider: 'Kostení jazdci' }) }; // kliatby, oživovanie, strach
   const DESERT_UNITS = { king: { name: 'Vodca karavány', spr: typeof DKING_ART !== 'undefined' ? 'dking' : 'king', desc: 'Vodca kočovných kmeňov púšte, zlatým chopešom zasiahne celú skupinu.', powers: ['sand', 'bless', 'wrath'] }, // vlastná kresba z PixelLabu (dking-art.js) a vlastné schopnosti
     kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Púštny bojovník', spear: 'Dvojčepeľník', rider: 'Jazdec s puškou' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Púštni bojovníci', spear: 'Dvojčepeľníci', rider: 'Jazdci s puškami' }) };
+  const ELF_UNITS = { king: Object.assign({}, HUMAN_UNITS.king, { name: 'Elfský kráľ', desc: 'Vládca pralesa, mečom zasiahne celú skupinu.' }), kt: HUMAN_UNITS.kt, plural: HUMAN_UNITS.plural }; // zatiaľ ľudské jednotky v zelenom
   let previewRace = null;
   // novinky misie v rase hráča (za orkov iné poradie veží a orkské mená stavieb)
   const unlockName = u => (BUILD[u.id] && (BUILD_RACE === 'orc' || (isUndead() && UNDEAD_NAMES[u.id]))) ? BUILD[u.id].name : u.name;
   function applyRace() {
     BUILD_RACE = isOrc() ? 'orc' : 'human';
-    PLAY_RACE = isUndead() ? 'undead' : isDesert() ? 'desert' : BUILD_RACE;
+    PLAY_RACE = isUndead() ? 'undead' : isDesert() ? 'desert' : isElf() ? 'elf' : BUILD_RACE;
     UNLOCK_RACE = BUILD_RACE;
     if (LANDS[0].race !== landRace()) { // vlastné územie rasy ide prvé; mapa sa otvorí na ňom (loadSlot potom vyberie územie podľa postupu)
       orderLands(landRace()); worldMis = null; worldGeom = null; swarmOrd = null;
@@ -8574,7 +8594,8 @@
     document.body.classList.toggle('undead', isUndead()); // nemŕtvi: tyrkysové okná a neón
     document.body.classList.toggle('desert', isDesert()); // púštni: žlté okná a neón
     document.body.classList.toggle('desert', isDesert());
-    const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : isDesert() ? DESERT_UNITS : HUMAN_UNITS;
+    document.body.classList.toggle('elf', isElf()); // elfovia: zelené okná a neón
+    const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : isDesert() ? DESERT_UNITS : isElf() ? ELF_UNITS : HUMAN_UNITS;
     Object.assign(HEROES.king, U.king);
     for (const k in KTYPES) KTYPES[k].name = U.kt[k];
     Object.assign(UNIT_PLURAL, U.plural);
@@ -8631,7 +8652,10 @@
     ICONS.u_spear = unitIcon('spear'); ICONS.u_gob = unitIcon('gobknife'); ICONS.u_rider = unitIcon('rider'); ICONS.u_monk = unitIcon('monk'); ICONS.u_craft = unitIcon('craft'); // aj oddiely pri útoku na hrad
     ICONS.u_falcon = isOrc() ? unitIcon('bat') : unitIcon('falcon'); // netopier (bat-art.js) či sokol z PixelLabu // sokol z PixelLabu
     for (const k of ['siegeRam', 'siegeCat']) { const sp = SPR[raceSpr(k) + "8"][1].idle; ICONS['u_' + k] = sp.hd ? spriteURL(trimmed({ c: sp.c, sil: sp.sil, w: sp.c.width, h: sp.c.height }), 1) : spriteURL(trimmed(sp), 2); } // jemná kresba v jej rozlíšení
-    ICONS.king = ICONS.hero_king = heroPortrait(SPR[HEROES.king.spr + '8'] || SPR.king8, 18);
+    const hs = k => SPR[(isElf() ? elfSprKey(k) : k) + '8']; // elfovia: portréty hrdinov v zelenom
+    ICONS.king = ICONS.hero_king = heroPortrait(hs(HEROES.king.spr) || SPR.king8, 18);
+    if (SPR.paladin8) ICONS.hero_paladin = heroPortrait(hs('paladin'), 20);
+    if (SPR.sorc8) ICONS.hero_sorc = heroPortrait(hs('sorc'), 20);
     ICONS.paving = spriteURL({ c: paveAt(0, 0), w: T, h: T }, 3); // kamenná dlažba či orkské dosky
     ICONS.hedge = sprIcon(BSPR.hedge); ICONS.mud = spriteURL(BSPR.mud, 3);
     // ikony nepriateľov (novinky na mape, úspechy): za orkov ľudské jednotky
@@ -8740,7 +8764,7 @@
   const NO_UNDEAD = new Set(['paving', 'hedge', 'mud']); // nemŕtvi nestavajú dlažbu ani živý plot
   const NO_DESERT = new Set(['hedge', 'icetower']); // púštni nemajú živý plot ani ľadový plameň (obelisk života sa neprepína)
   const BUILD_TABS = [
-    { id: 'hall',    get name() { return isDesert() ? 'Chrám' : 'Radnica'; }, kinds: ['paving', 'hedge', 'mud'] }, // hrdina (a oživenie) a ozdoby
+    { id: 'hall',    get name() { return isDesert() ? 'Chrám' : isElf() ? 'Strom' : 'Radnica'; }, kinds: ['paving', 'hedge', 'mud'] }, // hrdina (a oživenie) a ozdoby
     { id: 'towers',  name: 'Veže',    kinds: ['tower', 'pitch', 'mage', 'icetower', 'ballista'] },
     { id: 'walls',   name: 'Hradby',  kinds: ['wall', 'stake', 'pit', 'firepit'] },
     { id: 'army',    name: 'Vojsko',  kinds: ['barracks', 'range', 'stables', 'armory', 'falconry'] },
@@ -10085,7 +10109,7 @@
       const r = document.createElement('div');
       if (m.lvl < KING_SLOT_LVL[i]) { r.className = 'hSkill lock'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Slot ' + (i + 1) + '</b><small>odomkne sa na úrovni ' + KING_SLOT_LVL[i] + '</small></span>'; sl.appendChild(r); return; }
       if (!sid) {
-        r.className = 'hSkill empty'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Voľný slot</b><small>vyber schopnosť – výber je natrvalo</small></span><button class="huPlus pick">Vybrať</button>';
+        r.className = 'hSkill empty'; r.innerHTML = '<img src="' + UI_ICONS.plus + '" alt=""><span class="i"><b>Voľný slot</b><small>vyber schopnosť – výber je natrvalo</small></span><button class="huPlus pick' + (active ? ' shine' : '') + '">Vybrať</button>'; // nasadený hrdina: tlačidlo sa leskne, kým si schopnosť nevyberie
         r.querySelector('button').addEventListener('click', () => { if (!active) { AUDIO.play('deny'); toast('Schopnosť vyberieš, keď hrdinu nasadíš'); return; } openSkillPick(i, id); });
         sl.appendChild(r); return;
       }
@@ -10150,7 +10174,7 @@
       const b = document.createElement('button');
       b.className = 'skillOpt' + (id === st.hero ? ' cur' : '') + (dead ? ' dead' : '');
       b.innerHTML = '<img class="hp" src="' + heroIcon(id) + '" alt=""><span><b>' + h.name + ' · úr. ' + m.lvl + '</b><small>' +
-        (id === st.hero ? 'Nasadený' + (dead ? ' – ' + (h.fem ? 'padla' : 'padol') + ', oživ v ' + (isDesert() ? 'chráme' : 'radnici') : '') : dead ? (h.fem ? 'Padla' : 'Padol') + ' – po nasadení ho oživ v ' + (isDesert() ? 'chráme' : 'radnici') : h.desc) + '</small></span>';
+        (id === st.hero ? 'Nasadený' + (dead ? ' – ' + (h.fem ? 'padla' : 'padol') + ', oživ v ' + (isDesert() ? 'chráme' : isElf() ? 'kráľovskom strome' : 'radnici') : '') : dead ? (h.fem ? 'Padla' : 'Padol') + ' – po nasadení ho oživ v ' + (isDesert() ? 'chráme' : isElf() ? 'kráľovskom strome' : 'radnici') : h.desc) + '</small></span>';
       b.addEventListener('click', () => { $('heroPick').hidden = true; if (id !== st.hero) switchHero(id); });
       box.appendChild(b);
     }
@@ -10204,7 +10228,7 @@
     $('perks').hidden = t !== 'hall'; $('heroes').hidden = t !== 'heroes'; $('trophies').hidden = t !== 'trophies'; $('shop').hidden = t !== 'shop';
     if (t === 'shop') renderShop();
     if (t === 'hall') renderPerks();
-    if (t === 'heroes') { renderHeroes(); const cur = document.querySelector('#heroList .hero.cur'); if (cur) { const hd = document.querySelector('#heroes .perkHead'); $('heroes').scrollTop = Math.max(0, cur.offsetTop - (hd ? hd.offsetHeight : 54) - 30); } } // otvorí sa pri nasadenom hrdinovi
+    if (t === 'heroes') { renderHeroes(); const cur = document.querySelector('#heroList .hero.cur'); if (cur) { const hd = document.querySelector('#heroes .perkHead'); $('heroes').scrollTop = Math.max(0, cur.offsetTop - (hd ? hd.offsetHeight : 54) - 30); } requestAnimationFrame(() => focusSkillPick($('heroes'))); } // otvorí sa pri nasadenom hrdinovi
     if (t === 'trophies') {
       checkAch(); renderTrophies();
       achSeen = Math.max(achSeen, ...ACH.map(a => ach[a.id] || 0)); saveJSON(sk('achSeen'), achSeen); // po prezretí odznak zmizne
@@ -10231,7 +10255,7 @@
     if (r.kind === 'wall') return lv + 'Brána ide spolu s hradbami. ' + BUILD.wall.desc + '.';
     return lv + (BUILD[k] ? BUILD[k].desc + '.' : '');
   }
-  const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : isDesert() ? 'Chrám' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : isDesert() ? 'Puškári na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : isDesert() ? 'Dvojčepeľníci' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
+  const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : isDesert() ? 'Chrám' : isElf() ? 'Kráľovský strom' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : isDesert() ? 'Puškári na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : isDesert() ? 'Dvojčepeľníci' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
     ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => isUndead() || isDesert() || isOrc() ? BUY.cat.name : 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
   const resBuild = r => r.kind === 'pitch' && isOrc() ? 'icetower' : r.kind; // za orkov je na mieste smolnej veže jedový kotol
   const resName = r => (RES_NAME[r.kind] ? RES_NAME[r.kind]() : BUILD[resBuild(r)].short) + (r.lvl ? ' ' + dispLvl(r.kind, r.lvl) : '');
@@ -10264,10 +10288,11 @@
     renderResearch(); renderMapHead();
     if (next) { // obrazovka sa plynulo posunie hore na ďalšiu kartu, jej hrad potom zabliká
       const scr = $('research'), card = $('resList').querySelectorAll('.resCard')[5 - next];
+      inputHold('resScroll', true); // kým obrazovka dobehne na novú kartu, hráč ju neposunie (efekt by nevidel)
       setTimeout(() => { // pomalý plynulý posun (1,8 s, rozbeh a dobeh), potom hrad zabliká
         AUDIO.play('unlock');
         const y0 = scr.scrollTop, y1 = Math.max(0, card.offsetTop - 62), t0 = performance.now(), DUR = 1800;
-        const step = now => { const p = Math.min(1, (now - t0) / DUR), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; scr.scrollTop = y0 + (y1 - y0) * e; if (p < 1) requestAnimationFrame(step); };
+        const step = now => { const p = Math.min(1, (now - t0) / DUR), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; scr.scrollTop = y0 + (y1 - y0) * e; if (p < 1) requestAnimationFrame(step); else inputHold('resScroll', false); };
         requestAnimationFrame(step);
       }, 600);
     }
@@ -10361,8 +10386,13 @@
   }
 
   // animácia cestičky k novoodomknutej misii
+  let mapFocusHold = null; // po víťazstve: čaká sa na kartičky noviniek ('deck') alebo na dobeh kamery k novému hradu ('cam')
   function mapTick(dt) {
     sailTick(dt);
+    // po vyhratej misii sa mapa prekresľuje (prefarbenie provincie, plavba, posun k novému hradu) – ovládanie stojí, kým
+    // sa neukážu kartičky noviniek, alebo (bez noviniek) kým kamera nedobehne
+    if (mapFocusHold === 'cam' && Math.abs(mapCamTarget - mapCam) < 0.5 && Math.abs(mapCamXTarget - mapCamX) < 0.5) mapFocusHold = null;
+    inputHold('mapAnim', st.phase === 'map' && !!(st.provAnim || st.mapAnim || st.sail || mapFocusHold));
     if (st.provAnim && st.phase === 'map') { st.provAnim.t += dt / 2; if (st.provAnim.t >= 1) st.provAnim = null; return; } // chodník a kartičky až po prefarbení
     const a = st.mapAnim;
     if (!a || st.phase !== 'map') return;
@@ -10375,7 +10405,8 @@
         focusMapNode(st.mapSel);
         AUDIO.play('unlock');
         const nm = st.mapSel;
-        setTimeout(() => { if (st.phase === 'map') showUnlockDeck(nm); }, 400); // kartičky nových nepriateľov hneď po prefarbení provincie (nečaká sa, kým nový región dobliká)
+        mapFocusHold = unlockItems(nm).length ? 'deck' : 'cam';
+        setTimeout(() => { if (mapFocusHold === 'deck') mapFocusHold = null; if (st.phase === 'map') showUnlockDeck(nm); }, 400); // kartičky nových nepriateľov hneď po prefarbení provincie (nečaká sa, kým nový región dobliká)
       }
     }
   }
@@ -10434,6 +10465,14 @@
     if (SPEC[id]) out.push(SPEC[id].txt(x.sp));
     return out.join(' · ');
   };
+  // po otvorení karty hrdinu: ak čaká výber novej schopnosti, obraz sa plynule posunie na tlačidlo Vybrať (to sa leskne)
+  function focusSkillPick(scroller) {
+    const b = scroller && scroller.querySelector('.hero.cur .hSkill.empty .pick');
+    if (!b) return;
+    const top = b.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - scroller.clientHeight / 2 + b.offsetHeight / 2;
+    lockInput(700); // počas posunu hráč obraz neposúva (inak by tlačidlo minul)
+    scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
   function renderHeroUp() { // okno hrdinu v boji: tá istá karta ako v ponuke hrdinov na mape
     const box = $('huBonus'); box.innerHTML = ''; box.appendChild(heroCardEl(st.hero));
     $('huSwap').hidden = ownedHeroes().length < 2 || st.phase === 'map';
@@ -10443,6 +10482,7 @@
     AUDIO.play('click');
     renderHeroUp();
     $('heroUp').hidden = false;
+    requestAnimationFrame(() => focusSkillPick($('heroUp')));
   }
   const closeHeroUp = () => { $('heroUp').hidden = true; updateHud(); if (st.phase === 'build') renderBuild(); if (!$('map').hidden) { renderMapBar(); if (mapTab === 'heroes') renderHeroes(); } };
   $('huClose').addEventListener('click', () => { AUDIO.play('click'); closeHeroUp(); });
@@ -10528,9 +10568,9 @@
   const RACES = [
     { name: 'Ľudia',      key: 'ludia',     state: 'open',            desc: 'Rytieri, kamenné hradby a odvážni hrdinovia.',  perks: ['hradby', 'rytieri', 'hrdinovia'] },
     { name: 'Orkovia',    key: 'orkovia',   state: 'open',            desc: 'Surová sila a nekonečné hordy.',                 perks: ['sila', 'hordy', 'besnenie'] },
-    { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'open',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
-    { name: 'Elfovia',    key: 'elfovia',   state: 'soon',            desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
     { name: 'Púštny ľud', key: 'pustny',    state: 'open',                  desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
+    { name: 'Elfovia',    key: 'elfovia',   state: 'open',            desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
+    { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'open',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
     { name: 'Severania',  key: 'severania', state: 'soon',            desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },
   ];
   const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [27, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)

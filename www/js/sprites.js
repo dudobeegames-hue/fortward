@@ -1485,6 +1485,67 @@ function infectCanvas(src, race) { // vráti prefarbené plátno (raz na plátno
   return c;
 }
 
+// ---- elfovia (2026-12-21): stavajú a bojujú ako ľudia, len ich modrá je zelená ----
+// modré pixely (odtieň 195–265°) sa otočia na lesnú zelenú; jas aj sýtosť ostanú, takže tieňovanie kresby sedí
+const ELF_HUE_SHIFT = 108;
+function elfRecolor(id) {
+  const a = id.data;
+  for (let i = 0; i < a.length; i += 4) {
+    if (!a[i + 3]) continue;
+    const [h, s, v] = rgbHSV(a[i], a[i + 1], a[i + 2]);
+    if (h < 195 || h > 265 || s < 0.18) continue;
+    const H = (h - ELF_HUE_SHIFT) / 60, C = v * s, X = C * (1 - Math.abs((H % 2) - 1)), m = v - C;
+    const [r, g, b] = H < 1 ? [C, X, 0] : H < 2 ? [X, C, 0] : H < 3 ? [0, C, X] : H < 4 ? [0, X, C] : H < 5 ? [X, 0, C] : [C, 0, X];
+    a[i] = Math.round((r + m) * 255); a[i + 1] = Math.round((g + m) * 255); a[i + 2] = Math.round((b + m) * 255);
+  }
+  return id;
+}
+const ELF_C = new WeakMap();
+function elfCanvas(src) { // zelená kópia plátna (raz na plátno)
+  if (!src || !src.getContext) return src;
+  let c = ELF_C.get(src); if (c) return c;
+  const W = src.width, H = src.height;
+  c = document.createElement('canvas'); c.width = W; c.height = H;
+  if (W && H) c.getContext('2d').putImageData(elfRecolor(src.getContext('2d').getImageData(0, 0, W, H)), 0, 0);
+  ELF_C.set(src, c);
+  return c;
+}
+// zelená kópia sprite-u (stavba alebo snímka jednotky): plátno, snímky zástav, pixely; záblesk a silueta sa dorobia z nového plátna
+const ELF_S = new WeakMap();
+function elfSprite(spr) {
+  if (!spr || typeof spr !== 'object' || !spr.c) return spr;
+  let o = ELF_S.get(spr); if (o) return o;
+  o = {};
+  for (const k of Object.keys(spr)) if (k !== 'c' && k !== 'px' && k !== 'f' && k !== 'sil' && k !== '_url') o[k] = spr[k];
+  o.c = elfCanvas(spr.c);
+  if (spr.px) o.px = o.c.getContext('2d').getImageData(0, 0, o.c.width, o.c.height);
+  if (spr.frames) { o.frames = spr.frames.map(elfCanvas); if (spr.frames.noShadow) o.frames.noShadow = spr.frames.noShadow; }
+  if (spr.lit) o.lit = elfSprite(spr.lit);
+  if (Object.getOwnPropertyDescriptor(spr, 'f') && Object.getOwnPropertyDescriptor(spr, 'f').get) lazyVariants(o);
+  else { if (spr.f) o.f = spr.f; if (spr.sil) o.sil = spr.sil; }
+  ELF_S.set(spr, o);
+  return o;
+}
+// zelená kópia sady jednotky (8 smerov so snímkami idle/run/atk…, alebo stará sada ako pole sprite-ov)
+function elfSet(set) {
+  if (!set || set.vox) return set;
+  if (set._elf) return set._elf;
+  const conv = x => Array.isArray(x) ? x.map(conv) : x && x.c ? elfSprite(x) : x;
+  const out = set.map(v => v && v.c ? elfSprite(v) : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).map(k => [k, conv(v[k])])) : conv(v));
+  for (const k of Object.keys(set)) if (isNaN(+k)) out[k] = set[k];
+  Object.defineProperty(set, '_elf', { value: out, enumerable: false });
+  return out;
+}
+// SPR['e_' + meno]: zelená podoba sady (aj 8-smerovej a zlatej) – vyrobí sa až pri prvom použití
+function elfSprKey(k) {
+  const e = 'e_' + k;
+  for (const suf of ['', '8', 'G8']) if (!(e + suf in SPR) && SPR[k + suf]) {
+    let v = null;
+    Object.defineProperty(SPR, e + suf, { configurable: true, enumerable: false, get: () => v || (v = elfSet(SPR[k + suf])) });
+  }
+  return e;
+}
+
 // nakazená kópia 8-smerovej sady (vyrobí sa raz pri prvom použití a ostane v sade)
 function infectSet(set, race) {
   if (!set || set.vox) return set;

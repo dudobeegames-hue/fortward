@@ -95,7 +95,7 @@ const campUnitLabel = (pc, q) => pc.opts ? campUnits(pc, q).map(u => pc.opts[u])
 // rasa územia misie (hra ju nastaví; editor hradov nie): na území inej rasy je srdcom tábora jej hrad
 // (Piesočný ostrov púštny palác, Popolavý ostrov citadela nemŕtvych)
 let campLand = () => null;
-const LAND_HALL = { desert: () => [typeof DSPR !== 'undefined' && DSPR.hall, 'Chrám slnka'], undead: () => [typeof USPR !== 'undefined' && USPR.hall, 'Citadela nemŕtvych'] };
+const LAND_HALL = { elf: () => [typeof ESPR !== 'undefined' && ESPR.hall, 'Kráľovský strom'], desert: () => [typeof DSPR !== 'undefined' && DSPR.hall, 'Chrám slnka'], undead: () => [typeof USPR !== 'undefined' && USPR.hall, 'Citadela nemŕtvych'] };
 const campLandHall = () => { const f = LAND_HALL[campLand()], d = f && f(); return d && d[0] ? { lv: d[0], name: d[1], race: campLand() } : null; };
 for (const r of ['orc', 'human']) { const h = CAMP_PIECES[r].hall, spr = h.spr, name = h.name; Object.assign(h, { spr: (o, t) => { const L = campLandHall(); return L ? L.lv[campLvl(o)] : spr(o, t); } }); Object.defineProperty(h, 'name', { get: () => { const L = campLandHall(); return L ? L.name : name; } }); }
 // úroveň stavby hradu (1–5, v uložení q.l): ako budovy hráča – viac zdravia a sily; lvlArt = mení aj vzhľad, ostatné majú číslo

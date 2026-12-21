@@ -645,12 +645,12 @@ const PAPER = (() => {
     const cx = c.getContext('2d'), id = cx.createImageData(FW, FH), d = id.data;
     d.set(img);
     for (let fk = 0; fk < FW * FH; fk++) {
-      if (!fl[fk] || item[fk]) continue;
-      const q = fk * 4, pb = fpd[fk];
-      if (pb < BAND_FINE.length) { const rc = raceOf(fp[fk]), bc = LIVE_COL[rc] || LIVE_COL.human, al = BAND_FINE[pb] * (rc === 'swarm' ? SWARM_BAND : 1); for (let ch = 0; ch < 3; ch++) d[q + ch] += (bc[ch] - d[q + ch]) * al; }
+      if (!fl[fk]) continue;
+      const q = fk * 4, pb = fpd[fk], it = item[fk] ? 0.75 : 1; // stromy a iné kresby: pás o niečo slabší, tenká hranica plná (prales je celý v stromoch – inak by hranice nebolo vidieť)
+      if (pb < BAND_FINE.length) { const rc = raceOf(fp[fk]), bc = LIVE_COL[rc] || LIVE_COL.human, al = BAND_FINE[pb] * it * (rc === 'swarm' ? SWARM_BAND : 1); for (let ch = 0; ch < 3; ch++) d[q + ch] += (bc[ch] - d[q + ch]) * al; }
       const x = fk % FW, y = (fk / FW) | 0;
       const a = x < FW - 1 && fl[fk + 1] ? fp[fk + 1] : fp[fk], b = y < FH - 1 && fl[fk + FW] ? fp[fk + FW] : fp[fk];
-      if (a !== fp[fk] || b !== fp[fk]) { d[q] += (24 - d[q]) * 0.6; d[q + 1] += (18 - d[q + 1]) * 0.6; d[q + 2] += (12 - d[q + 2]) * 0.6; } // tenká hranica
+      if (a !== fp[fk] || b !== fp[fk]) { const k2 = 0.6; d[q] += (24 - d[q]) * k2; d[q + 1] += (18 - d[q + 1]) * k2; d[q + 2] += (12 - d[q + 2]) * k2; } // tenká hranica
     }
     cx.putImageData(id, 0, 0);
     // príboj v jemných pixeloch pri brehu (fine: hra ho kreslí po pol bode), hrebene vĺn v bodoch – rovnako ako paintLive
