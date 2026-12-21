@@ -9486,7 +9486,7 @@
   // a vyrazia so začiatkom vlny; naraz najviac 2 z každého druhu (aj s tými, čo už sú na bojisku)
   const BUY = {
     ram:   { cost: 90,  siege: 'siegeRam',   get name() { return isUndead() ? 'Kostený baran' : isDesert() ? 'Amonov baran' : 'Baranidlo'; }, get plural() { return isUndead() ? 'kostené barany' : isDesert() ? 'Amonove barany' : 'baranidlá'; } }, // nemŕtvi: kostený baran ide sám (undead-ram-art.js)
-    cat:   { cost: 120, siege: 'siegeCat',   get name() { return isUndead() ? 'Lebkomet' : isDesert() ? 'Slnečný vrhač' : 'Voz. katapult'; }, get plural() { return isUndead() ? 'lebkomety' : isDesert() ? 'slnečné vrhače' : 'katapulty'; } }, // nemŕtvi: lebkomet hádže horiace lebky (undead-catapult-art.js)
+    cat:   { cost: 120, siege: 'siegeCat',   get name() { return isUndead() ? 'Lebkomet' : isDesert() ? 'Slnečný vrhač' : isOrc() ? 'Orkský vrhač' : 'Voz. katapult'; }, get plural() { return isUndead() ? 'lebkomety' : isOrc() ? 'orkské vrhače' : isDesert() ? 'slnečné vrhače' : 'katapulty'; } }, // nemŕtvi: lebkomet hádže horiace lebky (undead-catapult-art.js)
   };
   const SIEGE_MAX = 2;
   // ---- útok na hrad: posledná misia ostrova (za ľudí aj za orkov) ----
@@ -9512,7 +9512,7 @@
   const armyNear = (e, rad) => (st.king && !st.king.dead && Math.hypot(st.king.x - e.x, st.king.y - e.y) < rad) ||
     st.soldiers.some(u => !u.dead && Math.hypot(u.x - e.x, u.y - e.y) < rad);
   const armyName = k => ARMY[k].siege ? BUY[k].name : KTYPES[k] ? KTYPES[k].name
-    : { archer: isOrc() ? 'Goblin strelec' : isDesert() ? 'Puškár' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : isDesert() ? 'Pavúk' : 'Sokol', monk: isOrc() ? 'Šaman' : isDesert() ? 'Kňaz slnka' : 'Mních' }[k];
+    : { archer: isOrc() ? 'Goblin strelec' : isDesert() ? 'Puškár' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : isDesert() ? 'Pavúk' : 'Sokol', monk: isOrc() ? 'Šaman' : isUndead() ? 'Nekromant' : isDesert() ? 'Kňaz slnka' : 'Mních' }[k];
   const armyN = k => k === 'falcon' && isDesert() ? 3 : ARMY[k].n; // pavúkov je v oddiele viac (sú slabší ako sokoly)
   const armyIcon = k => ARMY[k].siege ? ICONS['u_' + BUY[k].siege] : ICONS['u_' + k];
   const armyTech = k => ARMY[k].siege ? BUY[k].siege : k === 'gob' ? 'gobknife' : isOrc() ? ARMY[k].home : { spear: 'armory' }[k] || ARMY[k].home; // ľudia: kopijníci z kasární
@@ -10222,16 +10222,17 @@
     const k = resBuild(r), lv = r.lvl > 1 ? 'Úroveň ' + r.lvl + ': silnejšia a odolnejšia. ' : '';
     if (r.kind === 'hall') return 'Dovolí vylepšiť ' + hallAcc() + ' na úroveň ' + r.lvl + ' – rozšíri stavebnú zónu a otvorí výskumy karty ' + ROMAN[r.lvl] + '.';
     if (r.kind === 'wallArcher') return PLAY_RACE === 'undead' ? 'Na hradbu postavíš kostlivca lukostrelca, ktorý strieľa na hordu ponad hradby.' : isDesert() ? 'Na hradbu postavíš puškára, ktorý strieľa na hordu ponad hradby.' : 'Na hradbu postavíš lukostrelca, ktorý strieľa na hordu ponad hradby.';
+    if (r.kind === 'spear' && isOrc()) return 'Vysiela surovcov – silných bijcov s kyjom, ktorých úder omráči; sú silní proti jazde.';
     if (r.kind === 'spear') return isDesert() ? 'Kasárne prepneš na dvojčepeľníkov – útočia spoza púštnych bojovníkov a jazdu zastavia aj s trojnásobnou silou.' : 'Kasárne prepneš na kopijníkov – útočia spoza rytierov a jazdu zastavia aj s trojnásobnou silou.';
     if (r.kind === 'gobknife') return 'Orkský barak prepneš na goblinov s nožíkom – sú slabší ako orkovia, no z baraku ich vyjde trikrát viac (úroveň 1 = 3 goblini).';
     if (r.kind === 'ice') return 'Ohnivú vežu prepneš na ľad – ľadové strely spomalia zasiahnutého aj nepriateľov okolo neho.';
     if (r.kind === 'siegeRam') return 'Obliehací stroj zo záložky Stroje – ide na tábor hordy a rozbíja jeho stavby.';
-    if (r.kind === 'siegeCat') return 'Obliehací stroj zo záložky Stroje – z diaľky ostreľuje balvanmi stavby tábora.';
+    if (r.kind === 'siegeCat') return 'Obliehací stroj zo záložky Stroje – z diaľky ostreľuje ' + (isOrc() ? 'sudmi horiacej smoly' : 'balvanmi') + ' stavby tábora.';
     if (r.kind === 'wall') return lv + 'Brána ide spolu s hradbami. ' + BUILD.wall.desc + '.';
     return lv + (BUILD[k] ? BUILD[k].desc + '.' : '');
   }
   const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : isDesert() ? 'Chrám' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : isDesert() ? 'Puškári na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : isDesert() ? 'Dvojčepeľníci' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
-    ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => isUndead() || isDesert() ? BUY.cat.name : 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
+    ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => isUndead() || isDesert() || isOrc() ? BUY.cat.name : 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
   const resBuild = r => r.kind === 'pitch' && isOrc() ? 'icetower' : r.kind; // za orkov je na mieste smolnej veže jedový kotol
   const resName = r => (RES_NAME[r.kind] ? RES_NAME[r.kind]() : BUILD[resBuild(r)].short) + (r.lvl ? ' ' + dispLvl(r.kind, r.lvl) : '');
   function resIcon(r) {
