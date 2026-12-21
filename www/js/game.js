@@ -10533,7 +10533,7 @@
     { name: 'Púštny ľud', key: 'pustny',    state: 'open',                  desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
     { name: 'Severania',  key: 'severania', state: 'soon',            desc: 'Ľadové fjordy, runy a vlčie svorky.',            perks: ['runy', 'vlci', 'mráz'] },
   ];
-  const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [26, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)
+  const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [27, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)
   const crestURL = r => 'img/erby/' + r.key + '.png';
   // ---- menu: 4 pozície na uloženie ----
   // červený pixelový kôš na vymazanie pozície (14×16 bodov)

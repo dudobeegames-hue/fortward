@@ -57,7 +57,9 @@ chainR = CHAIN_R + SPAN_SIDE + SPAN_MID + sx
 chainBot = CHAIN_BOT + sy
 crests = {}
 for key, folder in RACES.items():
-    im = Image.open(os.path.join(SRC, folder, 'rotations', folder + '.png')).convert('RGBA')
+    rd = os.path.join(SRC, folder, 'rotations')
+    fn = folder + '.png' if os.path.exists(os.path.join(rd, folder + '.png')) else sorted(f for f in os.listdir(rd) if f.endswith('.png'))[0]  # vymenený erb môže mať iné meno
+    im = Image.open(os.path.join(rd, fn)).convert('RGBA')
     cr = im.crop(im.getbbox())
     cr.save(os.path.join(OUT, key + '.png'))
     cp = cr.load()
