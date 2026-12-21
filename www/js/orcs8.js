@@ -498,6 +498,12 @@ function initOrcSprites() {
   lazySpr('gobknife8', () => buildArt8(GOBKNIFE_ART, null, 3));
   // piesoční ľudia z PixelLabu, jemná kresba: dunový šabliar so štítom (desertwar-art.js) a bojovník s dvoma čepeľami (dualblade-art.js)
   lazySpr('desertwar8', () => buildArt8(DESERTWAR_ART, null, 3));
+  // kňaz slnka (púštni, kaplnka): liečenie = palica hore, slnečný kotúč sa rozžiari, plný jas, doznenie (snímky skontrolované)
+  lazySpr('dpriest8', () => { if (typeof DPRIEST_ART === 'undefined') return undefined; const set = buildArt8(DPRIEST_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
+  Object.defineProperty(SPR, 'dpriest', { configurable: true, enumerable: true, get: () => SPR.dpriest8 && [SPR.dpriest8[2].idle] });
+  // kamenár opravár (púštni, dielňa): práca = zdvihnutie paličky, vrchol, úder do dláta, odskok (snímky skontrolované)
+  lazySpr('dmason8', () => { if (typeof DMASON_ART === 'undefined') return undefined; const set = buildArt8(DMASON_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; });
+  Object.defineProperty(SPR, 'dmason', { configurable: true, enumerable: true, get: () => SPR.dmason8 && [SPR.dmason8[2].idle] });
   lazySpr('dualblade8', () => buildArt8(DUALBLADE_ART, null, 3));
   // pavúk z PixelLabu v behu celý poskakuje hore (telo o 1–2,5 bodu nad státím) – vyzeralo to, že sa vznáša;
   // snímky behu posunieme tak, aby telo ostalo v rovnakej výške ako pri státí a hýbali sa len nohy
