@@ -132,6 +132,14 @@
     eye:       { name: 'Krvavé oko',   cdKey: 'eyeCd',    cd: 20, dur: 6, R: 24 },
     judge:     { name: 'Váženie srdca', cdKey: 'judgeCd', cd: 30, instant: true, R: 60 },
     chain:     { name: 'Krvavý lúč',   cdKey: 'chainCd',  cd: 16, instant: true, R: 80, n: 5 },
+    // elfský kráľ
+    gale:      { name: 'Listový víchor', cdKey: 'galeCd', cd: 20, range: 125, R: 15 },
+    moon:      { name: 'Mesačná čepeľ', cdKey: 'moonCd',  cd: 26, instant: true, dur: 8, reach: 70 },
+    rebirth:   { name: 'Znovuzrodenie', cdKey: 'rebirthCd', cd: 32, instant: true, dur: 10, R: 56 },
+    // strážca hája
+    roots:     { name: 'Koreňová vlna', cdKey: 'rootsCd', cd: 18, range: 95, hold: 2.5 },
+    thorns:    { name: 'Tŕnistá kôra', cdKey: 'thornsCd', cd: 24, instant: true, dur: 8 },
+    grasp:     { name: 'Objatie hája', cdKey: 'graspCd',  cd: 26, instant: true, R: 62 },
   };
   // zúrivosť: zasiahnutí orkovia a náčelník útočia o 50 % rýchlejšie (kratšie čakanie medzi údermi), ale dostávajú o 20 % viac
   const rageMul = u => u.rageT > 0 ? 1 / 1.5 : 1;
@@ -383,13 +391,17 @@
     djackal: { name: 'Šakalí mág', spr: 'djackal', hp: 0.7, dmg: 1.1, cd: 1.35, spd: 24, range: 72, proj: 'red', race: 'desert', regen: 0.4, xp: 1.15,
       powers: ['eye', 'judge', 'chain'], price: 300,
       desc: 'Kúzelník s hlavou šakala. Zdvihne palicu a červený kameň ožiari nepriateľa ďaleko pred ním, aj letcov. Vydrží však málo.' },
+    // hrdinovia elfov (race: 'elf'); elfský kráľ je kráľ v podobe elfov
+    etree:   { name: 'Strážca hája', spr: 'etree', hp: 1.9, dmg: 1.0, cd: 1.35, spd: 18, reach: 32, race: 'elf', quake: true, leaf: true, regen: 1.0, xp: 0.85,
+      powers: ['roots', 'thorns', 'grasp'], price: 300,
+      desc: 'Prastarý chodiaci strom. Jeho rany sa samy hoja najrýchlejšie zo všetkých a každý úder konármi o zem zasiahne celú skupinu okolo.' },
     obear:   { name: 'Medvedí vojvoda', spr: 'bearlord', hp: 1.8, dmg: 0.85, cd: 1.1, spd: 21, reach: 32, race: 'orc', regen: 0.6, xp: 0.85,
       powers: ['charge', 'hide', 'feast'], price: 300,
       desc: 'Ťažký jazdec na obrnenom medveďovi. Vydrží najviac zo všetkých, nápor rozhádže celú hordu.' },
   };
   const HERO_IDS = Object.keys(HEROES);
   // hrdinovia rasy hráča: za ľudí kráľ, paladin a čarodejka, za orkov náčelník (na mieste kráľa) a orkskí hrdinovia
-  const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : 'human')); // elfovia majú zatiaľ ľudských hrdinov (v zelenom)
+  const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : isElf() ? 'elf' : 'human'));
   const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {}, abx: {} }); // attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
   const kingMeta = newHeroMeta(); // vždy údaje práve nasadeného hrdinu (st.hero); ostatní sú uložení každý zvlášť
   const heroDef = () => HEROES[st.hero] || HEROES.king;
@@ -470,6 +482,12 @@
     judge:     { name: 'Váženie srdca', desc: 'Mág odváži srdcia nepriateľov okolo seba: oslabených (pod 30 % života) hneď skolí, ostatných zraní. Bossov len zraní.', icon: 'sp_judge' },
     chain:     { name: 'Krvavý lúč',   desc: 'Z kameňa vyrazí červený lúč, ktorý preskočí na päť nepriateľov za sebou, aj na letcov, a každého zraní.', icon: 'sp_chain' },
     sink:      { name: 'Pohltenie pieskom', desc: 'Na zvolenom mieste sa otvorí tekutý piesok: 4 s drží nepriateľov na zemi na mieste, nemôžu útočiť a piesok ich drví (bossov len spomalí).', icon: 'sp_sink' },
+    gale:      { name: 'Listový víchor', desc: 'Vír listov sa valí od kráľa cez zvolené miesto, reže každého v ceste, aj letcov, a menších nepriateľov odnesie so sebou. Bossov len spomalí.', icon: 'sp_gale' },
+    moon:      { name: 'Mesačná čepeľ', desc: 'Na 8 s sa kráľov meč rozžiari: každý úder vyšle letiaci kosák mesačného svetla, ktorý prejde cez všetkých nepriateľov v rade.', icon: 'sp_moon' },
+    rebirth:   { name: 'Znovuzrodenie', desc: 'Vojaci okolo kráľa dostanú na 10 s semienko života: kto padne, hneď raz vstane s polovicou zdravia.', icon: 'sp_rebirth' },
+    roots:     { name: 'Koreňová vlna', desc: 'Od strážcu k zvolenému miestu vyrazí zo zeme rad koreňov, aj popod hradby. Prebodnú každého na zemi a 2,5 s ho držia na mieste (bossov len krátko).', icon: 'sp_roots' },
+    thorns:    { name: 'Tŕnistá kôra', desc: 'Strážcovi na 8 s narastú tŕne: dostáva o 35 % menšie poškodenie a kto ho udrie zblízka, zraní sa vlastnou ranou.', icon: 'sp_thorns' },
+    grasp:     { name: 'Objatie hája', desc: 'Korene pritiahnu nepriateľov z okolia rovno k strážcovi, zrania ich a za každého chyteného ho trochu vyliečia. Cez hradby ich neprevlečú, bossov len spomalia.', icon: 'sp_grasp' },
     undying:   { name: 'Návrat z hrobu', desc: 'Pasívna – spustí sa sama. Keď Pán duchov padne, hneď vstane, ale do konca vlny dostáva dvojnásobné poškodenie. Raz za vlnu.', icon: 'sp_undying' },
     reap:      { name: 'Žatva',        desc: 'Rytierka švihne kosou dookola, zraní všetkých okolo seba a za každého zasiahnutého sa trochu vylieči.', icon: 'sp_reap' },
     oath:      { name: 'Prísaha za hrobom', desc: 'Na 10 s nemôže padnúť: rana, ktorá by ju zabila, ju nechá stáť a na 3 s je nezraniteľná.', icon: 'sp_oath' },
@@ -552,6 +570,12 @@
     judge:     { name: 'Prísny sudca',              txt: t => 'skolí nepriateľov pod ' + (30 + 5 * t) + ' % života' },
     chain:     { name: 'Dlhý lúč',                  txt: t => 'lúč preskočí na ' + (5 + t) + ' nepriateľov' },
     sink:      { k: 'R', name: 'Hlbšie piesky',     txt: t => 'piesok pohltí o ' + 25 * t + ' % väčšie územie' },
+    gale:      { k: 'R', name: 'Búrka hája',        txt: t => 'víchor o ' + 25 * t + ' % širší a letí ďalej' },
+    moon:      { name: 'Spln',                      txt: t => 'kosák zraní za ' + (60 + 15 * t) + ' % kráľovho úderu' },
+    rebirth:   { name: 'Silné semienko',            txt: t => 'vojak vstane s ' + (50 + 10 * t) + ' % zdravia' },
+    roots:     { k: 'R', name: 'Hlboké korene',     txt: t => 'korene siahajú o ' + 25 * t + ' % ďalej' },
+    thorns:    { name: 'Ostré tŕne',                txt: t => 'tŕne vrátia ' + (60 + 20 * t) + ' % rany' },
+    grasp:     { k: 'R', name: 'Náruč pralesa',     txt: t => 'korene chytia o ' + 25 * t + ' % ďalej' },
     feast:     { name: 'Krvilačnosť',               txt: t => 'lieči sa ' + (50 + 25 * t) + ' % zo zásahu' },
   };
   // kúzlo so špeciálom: väčší dosah (R, šírka steny, dĺžka hodu či náporu)
@@ -573,7 +597,7 @@
   }
   // čo schopnosť s úrovňou zlepšuje: sila (pow) a/alebo trvanie (dur); nabíjanie sa skracuje vždy
   const ABIL_FX = { volley: 'pow', freeze: 'dur', lightning: 'pow', fireball: 'pow', warcry: 'dur', shield: 'dur', heal: 'pow', firewall: 'pow dur', teleport: 'pow',
-    rage: 'dur', roar: 'pow', axe: 'pow', curse: 'dur', guard: 'pow dur', dread: 'dur', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur', swarm: 'pow', drain: 'pow dur', undying: 'pow', reap: 'pow', oath: 'dur', banner: 'dur', sand: 'pow dur', bless: 'dur', wrath: 'pow', stomp: 'pow', stone: 'dur', sink: 'pow dur', eye: 'dur', judge: 'pow', chain: 'pow' };
+    rage: 'dur', roar: 'pow', axe: 'pow', curse: 'dur', guard: 'pow dur', dread: 'dur', totem: 'dur', poison: 'pow dur', hex: 'pow', charge: 'pow', hide: 'dur', feast: 'dur', swarm: 'pow', drain: 'pow dur', undying: 'pow', reap: 'pow', oath: 'dur', banner: 'dur', sand: 'pow dur', bless: 'dur', wrath: 'pow', stomp: 'pow', stone: 'dur', sink: 'pow dur', eye: 'dur', judge: 'pow', chain: 'pow', gale: 'pow', moon: 'dur', rebirth: 'dur', roots: 'pow dur', thorns: 'dur', grasp: 'pow' };
   // hrdina má čo robiť (vybrať bonus, schopnosť, minúť bod) – jeho panel v HUD pri stavaní žiari
   const heroTodo = () => emptySlots() > 0 || (attrFree() > 0 && ATTRS.some(a => attr(a.id) < ATTR_MAX)) || kingMeta.slots.some(sid => sid && abilPending(sid) > 0);
   function gainKingXp(n) {
@@ -1612,7 +1636,7 @@
     Object.assign(st, {
       wave: 0, chestRun: 0, gold: Math.round((DIFF.startGold + DIFF.startGoldMission * (diffM(st.mission) - 1)) * (1 + 0.05 * perk('treasury'))), hallLvl: 1, volleyLvl: 1, volleyT: 0, boss: null, buildTab: 'towers', tool: null, sel: null, shake: 0, soldierN: 0,
       blds: [], paving: {}, enemies: [], soldiers: [], form: null, proj: [], eproj: [], drops: [], parts: [], texts: [], marks: [], spawnQ: [],
-      cryT: 0, cryCd: 0, freezeCd: 0, fireCd: 0, boltCd: 0, shieldCd: 0, healCd: 0, fwCd: 0, tpCd: 0, rageCd: 0, roarCd: 0, axeCd: 0, axes: [], curseCd: 0, guardCd: 0, dreadCd: 0, curseFx: [], totemCd: 0, poisonCd: 0, hexCd: 0, totems: [], clouds: [], pools: [], chargeCd: 0, hideCd: 0, feastCd: 0, swarmCd: 0, drainCd: 0, undyCd: 0, soulBeam: null, reapCd: 0, oathCd: 0, bannerCd: 0, banners: [], sandCd: 0, blessCd: 0, wrathCd: 0, sunRays: [], stompCd: 0, stoneCd: 0, sinkCd: 0, quakes: [], sinks: [], eyeCd: 0, judgeCd: 0, chainCd: 0, eyes: [], redChains: [], reapFx: [], shields: [], fireWalls: [], heroDead: {},
+      cryT: 0, cryCd: 0, freezeCd: 0, fireCd: 0, boltCd: 0, shieldCd: 0, healCd: 0, fwCd: 0, tpCd: 0, rageCd: 0, roarCd: 0, axeCd: 0, axes: [], curseCd: 0, guardCd: 0, dreadCd: 0, curseFx: [], totemCd: 0, poisonCd: 0, hexCd: 0, totems: [], clouds: [], pools: [], chargeCd: 0, hideCd: 0, feastCd: 0, swarmCd: 0, drainCd: 0, undyCd: 0, soulBeam: null, reapCd: 0, oathCd: 0, bannerCd: 0, banners: [], sandCd: 0, blessCd: 0, wrathCd: 0, sunRays: [], stompCd: 0, stoneCd: 0, sinkCd: 0, quakes: [], sinks: [], eyeCd: 0, judgeCd: 0, chainCd: 0, eyes: [], redChains: [], galeCd: 0, moonCd: 0, rebirthCd: 0, rootsCd: 0, thornsCd: 0, graspCd: 0, gales: [], moons: [], roots: [], grasps: [], reapFx: [], shields: [], fireWalls: [], heroDead: {},
       spellSel: null, siegeOrder: [], siegePick: null, fallFx: [], blasts: [], healFx: [], bolts: [], hallHolyT: 0, stance: isAssaultM(st.mission) && !st.endless ? 'attack' : 'defend', introPan: null, // v misiách začína armáda v obrane, pri útoku na hrad útočí
     });
     rebuildOcc(); // nová misia: zabudni obsadenie políčok aj cesty hordy z predošlej hry
@@ -1721,9 +1745,9 @@
   function clearHeroFx() {
     st.cryT = 0; st.spellSel = null;
     st.fireWalls = []; st.pitchFires = []; st.sunFlashes = []; st.shields = []; st.fallFx = []; st.bolts = []; st.blasts = []; st.healFx = []; st.castFx = [];
-    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.sunRays = []; st.quakes = []; st.sinks = []; st.eyes = []; st.redChains = []; st.corpses = []; st.acidPools = []; st.axes = [];
+    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.sunRays = []; st.quakes = []; st.sinks = []; st.eyes = []; st.redChains = []; st.gales = []; st.moons = []; st.roots = []; st.grasps = []; st.corpses = []; st.acidPools = []; st.axes = [];
     const k = st.king; // zúrivosť, medvedia koža, hostina a rozbehnutý nápor sa do ďalšej vlny neprenesú
-    if (k) { k.revived = false; k.rageT = 0; k.hideT = 0; k.sunT = 0; k.stoneT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
+    if (k) { k.revived = false; k.rageT = 0; k.hideT = 0; k.sunT = 0; k.stoneT = 0; k.moonT = 0; k.thornT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
     syncHeroHome();
     st.hallHolyT = 0; for (const b of st.blds) b.holyT = 0;
     for (const s of st.soldiers) s.stunT = 0;
@@ -2681,9 +2705,17 @@
       cleaving = false;
     }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
-    if (u.isKing && u.immT > 0) return; // rytierka po prísahe za hrobom: chvíľu nezraniteľná
-    u.hp -= dmg * bannerMul(u) * (u.isKing && u.revived ? 2 - 0.25 * spT('undying') : 1) * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1) * (u.sunT > 0 ? 0.7 - 0.05 * spT('bless') : 1) * (u.stoneT > 0 ? 0.4 - 0.05 * spT('stone') : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
+    if (u.immT > 0) return; // rytierka po prísahe za hrobom, znovuzrodený elf: chvíľu nezraniteľní
+    u.hp -= dmg * bannerMul(u) * (u.isKing && u.revived ? 2 - 0.25 * spT('undying') : 1) * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1) * (u.sunT > 0 ? 0.7 - 0.05 * spT('bless') : 1) * (u.stoneT > 0 ? 0.4 - 0.05 * spT('stone') : 1) * (u.thornT > 0 ? 0.65 : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
     part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, u.skel ? '#d8ccb0' : '#e84838', 100); // kostlivec nekrváca
+    if (u.thornT > 0 && curAtk && !curAtk.dead && !cleaving && Math.hypot(curAtk.x - u.x, curAtk.y - u.y) < 28) { // tŕnistá kôra: útočník zblízka sa zraní o tŕne
+      const o = curAtk; damage(o, dmg * (0.6 + 0.2 * spT('thorns')) + 3);
+      for (let q = 0; q < 5; q++) part(u.x + (o.x - u.x) * 0.5, u.y - 7 + (o.y - u.y) * 0.5, (o.x - u.x) * 2 + (Math.random() - 0.5) * 20, (o.y - u.y) * 2 - Math.random() * 20, 0.3, q % 2 ? '#d8b880' : '#5cc25a', 60);
+    }
+    if (u.hp <= 0 && u.sproutT > 0) { // znovuzrodenie: padlý vojak hneď vstane (raz)
+      u.hp = u.max * (u.sproutHp || 0.5); u.sproutT = 0; u.immT = 1; u.flash = 0;
+      leafBurst(u.x, u.y - 6, 18, 40); st.marks.push({ x: u.x, y: u.y, life: 0.5, max: 0.5, wave: 12, heal: true }); AUDIO.play('unlock');
+    }
     if (u.isKing && u.hp <= 0 && u.oathT > 0) { // prísaha za hrobom: nepadne, ostane s 1 životom a chvíľu je nezraniteľná
       u.hp = 1; u.oathT = 0; u.immT = u.oathImm || 3;
       for (let q = 0; q < 24; q++) { const a = q / 24 * 6.28; part(u.x, u.y - 8, Math.cos(a) * 45, Math.sin(a) * 30, 0.5, q % 2 ? '#35ddda' : '#c8fffa', 0); }
@@ -3028,10 +3060,15 @@
           }
           if (u.isKing && heroDef().quake) { // golem: päste dopadnú o zem (3. snímka útoku) – tlaková vlna zasiahne skupinu okolo miesta úderu
             const dx = t.x - u.x, dy = t.y - u.y, dd = Math.hypot(dx, dy) || 1, f = Math.min(dd, 6) / dd;
-            st.quakes.push({ x: u.x + dx * f, y: u.y + dy * f + 1, R: 15, delay: 0.1, age: 0, max: 0.42, dmg: dmg * mul, push: 4, tgt: t, seed: Math.random() * 6 });
+            st.quakes.push({ leaf: heroDef().leaf, x: u.x + dx * f, y: u.y + dy * f + 1, R: 15, delay: 0.1, age: 0, max: 0.42, dmg: dmg * mul, push: 4, tgt: t, seed: Math.random() * 6 });
           }
           else if (cleave) { for (const e of st.enemies) if (!e.dead && Math.hypot(e.x - t.x, e.y - t.y) < 10) damage(e, dmg * mul); }
           else damage(t, dmg * mul);
+          if (u.isKing && u.moonT > 0) { // mesačná čepeľ: s úderom vyletí kosák svetla smerom k cieľu
+            const dx = t.x - u.x, dy = t.y - u.y, dd = Math.hypot(dx, dy) || 1;
+            st.moons.push({ x: u.x + dx / dd * 6, y: u.y - 7 + dy / dd * 6, ux: dx / dd, uy: dy / dd, left: SPELLS.moon.reach, dmg: dmg * mul * (0.6 + 0.15 * spT('moon')), hit: new Set() });
+            AUDIO.play('arrow');
+          }
         }
       }
     } else { go(u, homeX, homeY, spd * 0.85, dt); u.run = (u.run || 0) + spd * dt * 0.85; }
@@ -4397,6 +4434,60 @@
       st.sinkCd = spCd(id); AUDIO.play('thud'); banner('Pohltenie pieskom!');
       return true;
     }
+    if (id === 'gale') { // listový víchor: valí sa od kráľa cez zvolené miesto až na koniec dosahu
+      const dx = x - k.x, dy = y - k.y, d = Math.hypot(dx, dy) || 1;
+      st.gales.push({ x: k.x + dx / d * 8, y: k.y + dy / d * 8, ux: dx / d, uy: dy / d, left: sp.range, R: sp.R, dmg: 4 * pow, age: 0, tick: 0, got: new Set(), camp: new Set(), seed: Math.random() });
+      leafBurst(k.x, k.y - 8, 18, 50);
+      st.galeCd = spCd(id); AUDIO.play('fire'); banner('Listový víchor!');
+      return true;
+    }
+    if (id === 'moon') { // mesačná čepeľ: meč sa rozžiari a každý úder vyšle letiaci kosák svetla
+      k.moonT = sp.dur * dm;
+      for (let q = 0; q < 26; q++) { const a = q / 26 * 6.28; part(k.x + Math.cos(a) * 10, k.y - 8 + Math.sin(a) * 7, -Math.cos(a) * 14, -Math.sin(a) * 10 - 8, 0.6, q % 2 ? '#c8f8dc' : '#ffffff', 0); }
+      st.moonCd = spCd(id); AUDIO.play('beam'); banner('Mesačná čepeľ!');
+      return true;
+    }
+    if (id === 'rebirth') { // znovuzrodenie: vojaci okolo dostanú semienko života – kto padne, raz hneď vstane
+      const list = st.soldiers.filter(s => !s.dead && !s.siege && !s.fly && Math.hypot(s.x - k.x, (s.y - k.y) / 0.7) < sp.R);
+      if (!list.length) { AUDIO.play('deny'); hint('Pri kráľovi nie je žiaden vojak'); return false; }
+      for (const s of list) { s.sproutT = sp.dur * dm; s.sproutHp = 0.5 + 0.1 * spT('rebirth'); }
+      st.marks.push({ x: k.x, y: k.y, life: 0.7, max: 0.7, wave: sp.R * 0.8, heal: true });
+      for (let q = 0; q < 34; q++) { const a = Math.random() * 6.28, r = Math.random() * sp.R * 0.7; part(k.x + Math.cos(a) * r, k.y + Math.sin(a) * r * 0.6, 0, -14 - Math.random() * 10, 0.8, ELF_LEAF[1 + q % 4], 0); }
+      st.rebirthCd = spCd(id); AUDIO.play('unlock'); banner('Znovuzrodenie!');
+      return true;
+    }
+    if (id === 'roots') { // koreňová vlna: rad koreňov od strážcu smerom k zvolenému miestu
+      const dx = x - k.x, dy = y - k.y, d = Math.hypot(dx, dy) || 1;
+      st.roots.push({ x: k.x, y: k.y, ux: dx / d, uy: dy / d, len: sp.range, p: 6, next: 9, age: 0, hold: sp.hold * dm, dmg: 14 * pow, hit: new Set(), spikes: [] });
+      st.shake = Math.max(st.shake, 0.2);
+      st.rootsCd = spCd(id); AUDIO.play('boom'); banner('Koreňová vlna!');
+      return true;
+    }
+    if (id === 'thorns') { // tŕnistá kôra: strážca dostáva menej a kto ho udrie zblízka, zraní sa
+      k.thornT = k.thornM = sp.dur * dm;
+      for (let q = 0; q < 24; q++) { const a = q / 24 * 6.28; part(k.x + Math.cos(a) * 8, k.y + Math.sin(a) * 4, Math.cos(a) * 26, Math.sin(a) * 14 - 16, 0.5, q % 3 ? ELF_BARK[1 + q % 3] : '#5cc25a', 80); }
+      st.thornsCd = spCd(id); AUDIO.play('upgrade'); AUDIO.play('thud'); banner('Tŕnistá kôra!');
+      return true;
+    }
+    if (id === 'grasp') { // objatie hája: korene pritiahnu nepriateľov zo zeme k strážcovi, ktorý sa z nich vylieči
+      const list = [];
+      for (const e of st.enemies) {
+        if (e.dead || e.d.fly || e.y < G.gy0 - 2) continue;
+        const dx = e.x - k.x, dy = e.y - k.y, d = Math.hypot(dx, dy) || 1;
+        if (Math.hypot(dx, dy / 0.7) >= sp.R) continue;
+        let tx = e.x, ty = e.y;
+        if (!bigFoe(e)) for (let s = d; s > 13; s -= 2) { const nx = k.x + dx / d * s, ny = k.y + dy / d * s; if (!footPass(nx, ny)) break; tx = nx; ty = ny; } // cez hradbu ho neprevlečie
+        list.push({ e, x: e.x, y: e.y, tx, ty, free: bigFoe(e), seed: Math.random() * 6 });
+      }
+      if (!list.length) { AUDIO.play('deny'); return false; }
+      st.grasps.push({ x: k.x, y: k.y, t: 0, max: 0.85, stun: 0.5, list });
+      for (const o of list) { damage(o.e, 8 * pow); if (bigFoe(o.e)) o.e.chillT = Math.max(o.e.chillT || 0, 2); else if (!o.e.d.ram) o.e.foe = k; }
+      k.hp = Math.min(kingMax(), k.hp + kingMax() * Math.min(0.4, 0.05 * list.length));
+      (st.healFx || (st.healFx = [])).push({ u: k, t: 0, max: 1, big: true });
+      st.shake = Math.max(st.shake, 0.25);
+      st.graspCd = spCd(id); AUDIO.play('thud'); AUDIO.play('unlock'); banner('Objatie hája!');
+      return true;
+    }
     if (id === 'eye') { // krvavé oko: nad miestom sa otvorí oko, nepriatelia pod ním dostávajú väčšie poškodenie
       const dur = sp.dur * dm;
       st.eyes.push({ x, y, R: sp.R, t: dur, max: dur });
@@ -4637,7 +4728,7 @@
       r.t -= dt;
     }
     st.sunRays = (st.sunRays || []).filter(r => r.delay > 0 || r.t > 0);
-    updateQuakes(dt);
+    updateQuakes(dt); updateElfFx(dt);
     for (const o of st.eyes || []) o.t -= dt;
     st.eyes = (st.eyes || []).filter(o => o.t > 0);
     for (const c of st.redChains || []) c.t -= dt;
@@ -4721,7 +4812,7 @@
         const n = q.big ? 26 : 10;
         for (let i = 0; i < n; i++) { // úlomky kameňa a piesok odletia od miesta úderu
           const a = Math.random() * 6.28, v = (q.big ? 40 : 22) + Math.random() * (q.big ? 40 : 20);
-          part(q.x + Math.cos(a) * 2, q.y + Math.sin(a), Math.cos(a) * v, Math.sin(a) * v * 0.5 - 14 - Math.random() * 16, 0.45, ['#c8a878', '#8a6a40', '#e8dcc4', '#6b4a12'][i % 4], 90);
+          part(q.x + Math.cos(a) * 2, q.y + Math.sin(a), Math.cos(a) * v, Math.sin(a) * v * 0.5 - 14 - Math.random() * 16, 0.45, (q.leaf ? ['#8a5e36', '#5cc25a', '#5a3a22', '#2f8a3e'] : ['#c8a878', '#8a6a40', '#e8dcc4', '#6b4a12'])[i % 4], 90);
         }
         st.shake = Math.max(st.shake, q.big ? 0.35 : 0.1);
         AUDIO.play(q.big ? 'boom' : 'thud');
@@ -4734,6 +4825,7 @@
   // za ním prach nadvihnutý zo zeme (pri dupote dva prstence)
   function drawQuake(q) {
     if (q.delay > 0) return;
+    const C = q.leaf ? ['#e8ffd8', '#a8ec8c', '#5cc25a', '#8a5e36'] : ['#fff0c8', '#e8dcc4', '#c8a878', '#d8bc8c']; // strážca hája: lístie a hlina, golem: piesok
     const t = Math.min(1, q.age / q.max), ease = 1 - Math.pow(1 - t, 2.2), a = 1 - t;
     for (let i = 0; i < (q.big ? 8 : 5); i++) { // praskliny: lomené čiary zo stredu, blednú
       const ang = q.seed + i * (6.283 / (q.big ? 8 : 5)), L = q.R * (q.big ? 0.55 : 0.45) * (0.7 + 0.3 * Math.sin(i * 3.1 + q.seed));
@@ -4746,12 +4838,181 @@
       for (let j = 0; j < n; j++) { // vlna je zreteľná na každej zemi (aj na piesku): tmavý tieň zvonka, biela hrana, piesočný val a prach za ňou
         const ang = j / n * 6.283, c = Math.cos(ang), s = Math.sin(ang), cx = q.x + c * r, cy = q.y + s * ry, al = 1 - tt;
         g.globalAlpha = al * 0.6; fpx(cx + c * 0.5, cy + s * 0.5 + 0.5, '#3a2a1c');                // tieň pred vlnou
-        g.globalAlpha = al; fpx(cx, cy, '#ffffff'); fpx(cx, cy - 0.5, '#fff0c8');                   // svetlá hrana (dva body na výšku)
-        g.globalAlpha = al * 0.9; fpx(cx - c * 0.5, cy - s * 0.5 - 1, '#e8dcc4'); fpx(cx - c, cy - s * 0.6 - 1, '#c8a878'); // val piesku za hranou
-        if (j % 2 === 0) { g.globalAlpha = al * 0.7; fpx(cx - c * 1.5, cy - s * 0.9 - 2 - (j % 4) * 0.5, '#d8bc8c'); } // zvírený prach nad valom
+        g.globalAlpha = al; fpx(cx, cy, '#ffffff'); fpx(cx, cy - 0.5, C[0]);                   // svetlá hrana (dva body na výšku)
+        g.globalAlpha = al * 0.9; fpx(cx - c * 0.5, cy - s * 0.5 - 1, C[1]); fpx(cx - c, cy - s * 0.6 - 1, C[2]); // val piesku za hranou
+        if (j % 2 === 0) { g.globalAlpha = al * 0.7; fpx(cx - c * 1.5, cy - s * 0.9 - 2 - (j % 4) * 0.5, C[3]); } // zvírený prach nad valom
       }
     }
     g.globalAlpha = 0.3 * a; g.fillStyle = '#5a3a24'; g.beginPath(); g.ellipse(q.x, q.y, Math.max(1, q.R * ease * 0.9), Math.max(1, q.R * ease * 0.63), 0, 0, 6.29); g.fill(); // prachový závoj
+    g.globalAlpha = 1;
+  }
+  // ---- schopnosti elfov ----
+  // kráľ: listový víchor (nesie nepriateľov so sebou), mesačná čepeľ (každý úder vyšle letiaci kosák svetla), znovuzrodenie (padlý vojak raz vstane)
+  // strážca hája: koreňová vlna (rad koreňov prebodne a drží), tŕnistá kôra (vracia rany), objatie hája (korene pritiahnu hordu k strážcovi)
+  const ELF_LEAF = ['#1e5a2c', '#2f8a3e', '#5cc25a', '#a8ec8c', '#e8ffd8'], ELF_BARK = ['#2a1a10', '#5a3a22', '#8a5e36', '#b88850'];
+  const bigFoe = e => e.d.boss || e.d.giant || e.d.ram || e.d.king || e.d.colossus || e.d.guardian; // príliš ťažký na odnesenie či pritiahnutie
+  const leafBurst = (x, y, n, v) => { for (let q = 0; q < n; q++) { const a = Math.random() * 6.28, s = v * (0.4 + Math.random() * 0.6); part(x, y, Math.cos(a) * s, Math.sin(a) * s * 0.6 - 10, 0.6, ELF_LEAF[1 + q % 4], 30); } };
+  const footPass = (x, y) => { const t = tileAt(x, y); return knightPass(t.c, t.r); };
+  function updateElfFx(dt) {
+    for (const w of st.gales || []) { // víchor sa valí svojím smerom, malých nepriateľov krúti v sebe a nesie ďalej
+      const v = Math.min(w.left, 62 * dt); w.x += w.ux * v; w.y += w.uy * v; w.left -= v; w.age += dt; w.tick -= dt;
+      const hit = w.tick <= 0; if (hit) w.tick = 0.3;
+      for (const e of st.enemies) {
+        if (e.dead || e.y < G.gy0 - 2) continue;
+        const near = Math.hypot(e.x - w.x, (e.y - w.y) / 0.7) < w.R;
+        if (near && hit) damage(e, w.dmg);
+        if (e.dead) continue;
+        if (bigFoe(e)) { if (near) e.chillT = Math.max(e.chillT || 0, 0.6); continue; }
+        if (near) w.got.add(e);
+        if (!w.got.has(e)) continue;
+        const ph = w.age * 7 + (e.ph || 0) * 6, dx = w.x + Math.cos(ph) * w.R * 0.45 - e.x, dy = w.y + Math.sin(ph) * w.R * 0.3 - e.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, 130 * dt);
+        const nx = e.x + dx / d * s, ny = e.y + dy / d * s;
+        e.stunT = Math.max(e.stunT || 0, 0.3); e.kb = null;
+        if (e.d.fly || footPass(nx, ny)) { e.x = nx; e.y = ny; } else w.got.delete(e); // o hradbu sa z víchra vytrhne
+      }
+      for (const o of campLive()) if (!w.camp.has(o) && Math.hypot(o.x - w.x, o.y - 6 - w.y) < w.R) { w.camp.add(o); hitCamp(o, w.dmg * 3); }
+      if (w.left <= 0) { for (const e of w.got) if (!e.dead) e.stunT = Math.max(e.stunT || 0, 0.9); leafBurst(w.x, w.y - 8, 26, 60); AUDIO.play('thud'); }
+    }
+    st.gales = (st.gales || []).filter(w => w.left > 0);
+    for (const m of st.moons || []) { // mesačné kosáky: letia rovno a prejdú cez všetkých
+      const v = Math.min(m.left, 190 * dt); m.x += m.ux * v; m.y += m.uy * v; m.left -= v;
+      for (const e of st.enemies) if (!e.dead && !m.hit.has(e) && Math.hypot(e.x - m.x, e.y - (e.h || 10) * 0.4 - m.y) < 9) {
+        m.hit.add(e); damage(e, m.dmg);
+        for (let q = 0; q < 4; q++) part(e.x, e.y - 6, m.ux * 30 + (Math.random() - 0.5) * 30, m.uy * 30 - Math.random() * 20, 0.3, q % 2 ? '#e8fff0' : '#9ce8c0', 0);
+      }
+      for (const o of campLive()) if (!m.hit.has(o) && Math.hypot(o.x - m.x, o.y - 8 - m.y) < 11) { m.hit.add(o); hitCamp(o, m.dmg * 0.6); }
+    }
+    st.moons = (st.moons || []).filter(m => m.left > 0);
+    for (const r of st.roots || []) { // korene vyrážajú zo zeme jeden za druhým smerom od strážcu
+      r.age += dt;
+      if (r.p < r.len) {
+        r.p = Math.min(r.len, r.p + 170 * dt);
+        while (r.next <= r.p) {
+          const j = (Math.random() - 0.5) * 7, x = r.x + r.ux * r.next - r.uy * j, y = r.y + r.uy * r.next + r.ux * j * 0.7;
+          r.spikes.push({ x, y, at: r.age, h: 9 + Math.random() * 6, lean: (Math.random() - 0.5) * 5, leaf: Math.random() < 0.5 });
+          part(x, y, (Math.random() - 0.5) * 30, -20 - Math.random() * 16, 0.45, ELF_BARK[1 + Math.floor(Math.random() * 3)], 90);
+          r.next += 3;
+        }
+        const hx = r.x + r.ux * r.p, hy = r.y + r.uy * r.p;
+        for (const e of st.enemies) {
+          if (e.dead || e.d.fly || r.hit.has(e) || Math.hypot(e.x - hx, (e.y - hy) / 0.8) > 10) continue;
+          r.hit.add(e); damage(e, r.dmg);
+          if (e.dead) continue;
+          if (bigFoe(e)) { e.stunT = Math.max(e.stunT || 0, 0.5); e.chillT = Math.max(e.chillT || 0, r.hold); }
+          else { e.stunT = Math.max(e.stunT || 0, r.hold); e.kb = null; }
+          e.rootT = Math.max(e.rootT || 0, bigFoe(e) ? 0.5 : r.hold);
+        }
+      }
+    }
+    st.roots = (st.roots || []).filter(r => r.age < r.len / 170 + r.hold + 0.4);
+    for (const h of st.grasps || []) { // objatie hája: úponky sa natiahnu a potom pritiahnu nepriateľov k strážcovi
+      h.t += dt;
+      const p = Math.max(0, Math.min(1, (h.t - 0.18) / 0.4)), k = p * p * (3 - 2 * p);
+      for (const o of h.list) {
+        if (o.e.dead || o.free) continue;
+        o.e.stunT = Math.max(o.e.stunT || 0, h.stun); o.e.kb = null;
+        if (p < 1 || !o.done) { o.e.x = o.x + (o.tx - o.x) * k; o.e.y = o.y + (o.ty - o.y) * k; if (p >= 1) o.done = true; }
+      }
+    }
+    st.grasps = (st.grasps || []).filter(h => h.t < h.max);
+    for (const e of st.enemies) if (e.rootT > 0) e.rootT -= dt;
+    for (const u of st.soldiers.concat(st.king ? [st.king] : [])) {
+      if (u.sproutT > 0) { u.sproutT -= dt; if (Math.random() < dt * 4) part(u.x + (Math.random() - 0.5) * 8, u.y - 2 - Math.random() * 10, (Math.random() - 0.5) * 5, -9, 0.5, ELF_LEAF[2 + Math.floor(Math.random() * 3)], 0); }
+      if (u.moonT > 0) { u.moonT -= dt; if (Math.random() < dt * 9) part(u.x + (Math.random() - 0.5) * 12, u.y - 4 - Math.random() * 16, 0, -8, 0.5, Math.random() < 0.6 ? '#c8f8dc' : '#ffffff', 0); }
+      if (u.thornT > 0) u.thornT -= dt;
+    }
+  }
+  // listový víchor: lievik z krúžiacich listov, medzi nimi svetlé pásy vetra, na zemi točiaci sa kruh
+  const GALE_LEAF = ['#2f8a3e', '#5cc25a', '#8ee070', '#c8f8a0', '#f0e070']; // svetlé lístie, aby bolo víchor vidno aj na tráve a nad hordou
+  function drawGale(w) {
+    const a = Math.min(1, w.age / 0.2, w.left / 14 + 0.15), t = w.age, R = w.R, H = 46;
+    g.globalAlpha = 0.3 * a; g.fillStyle = '#d8f8c8'; g.beginPath(); g.ellipse(w.x, w.y + 1, R * 1.05, R * 0.6, 0, 0, 6.29); g.fill();
+    for (let b = 0; b < 10; b++) { // pásy vetra: smerom hore sa lievik rozširuje a mierne sa vlní
+      const h = b * H / 10, r = R * (0.45 + 0.085 * b), sw = Math.sin(t * 4 + b * 0.6) * 2, ph = t * (9 - b * 0.4) + b * 1.9, n = Math.round(r * 6);
+      for (let j = 0; j < n; j++) { const f = j / n, an = ph + f * 4.2, bk = Math.sin(an) < 0; g.globalAlpha = a * f * (bk ? 0.45 : 0.95); fpx(w.x + sw + Math.cos(an) * r, w.y - h + Math.sin(an) * r * 0.36, f > 0.6 ? '#ffffff' : '#c8f0c0', 0.5, bk ? 0.5 : 1); }
+    }
+    for (let k = 0; k < 170; k++) { // listy: každý má výšku, polomer a rýchlosť; otáčaním sa mení jeho šírka
+      const u = (k * 0.618034 + w.seed) % 1, up = (u + t * 0.35) % 1, h = up * H, r = R * (0.42 + 0.85 * up) * (0.75 + 0.3 * ((k * 0.381966) % 1)), an = k * k * 0.713 + t * (8.5 - up * 3), x = w.x + Math.sin(t * 4 + up * 6) * 2 + Math.cos(an) * r, y = w.y - h + Math.sin(an) * r * 0.36, back = Math.sin(an) < 0;
+      g.globalAlpha = a * (up > 0.85 ? (1 - up) / 0.15 : 1);
+      const c = GALE_LEAF[back ? k % 2 : 1 + k % 4], wide = Math.abs(Math.sin(an * 2 + k)) > 0.4, d = k % 2 ? 0.5 : -0.5;
+      if (!back) fpx(x - 0.5, y + 1, '#12401e', wide ? 3 : 2, 0.5); // tmavá spodná hrana listu
+      fpx(x, y, c, wide ? 2.5 : 1.5, 0.5); fpx(x + 0.5, y + d, c, wide ? 1.5 : 1, 0.5);
+      if (!back && k % 3 === 0) fpx(x + 0.5, y, '#f4ffe8', 1, 0.5);
+    }
+    g.globalAlpha = 1;
+  }
+  // letiaci mesačný kosák: oblúk natočený v smere letu, v strede hrubší, biela hrana vpredu a zelenkavý dosvit za ním
+  function drawMoonBlade(m) {
+    const a = Math.min(1, m.left / 18), an = Math.atan2(m.uy, m.ux);
+    for (let q = 3; q >= 0; q--) {
+      const ox = m.x - m.ux * q * 3.5, oy = m.y - m.uy * q * 3.5;
+      for (let j = -26; j <= 26; j++) {
+        const f = j / 26, th = an + f * 1.35, w = 2.6 * (1 - f * f);
+        for (let r = 0; r <= w; r += 0.5) {
+          g.globalAlpha = a * (q ? 0.22 / q : 1);
+          const R = 8 - r, cx = ox - m.ux * 4 + Math.cos(th) * R, cy = oy - m.uy * 4 + Math.sin(th) * R;
+          fpx(cx, cy, q ? '#7ad8a8' : r < 0.5 ? '#ffffff' : r < 1.5 ? '#e0ffec' : '#7ad8a8');
+        }
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  // koreň zo zeme: zahnutý, dole hrubý, hore ostrý; svetlo zľava, na niektorých lístok
+  function drawRootSpike(s, r) {
+    const t = r.age - s.at, end = r.len / 170 + r.hold + 0.4 - r.age, k = Math.min(1, t / 0.1) * Math.min(1, Math.max(0, end / 0.35)), H = s.h * k;
+    if (H < 0.5) return;
+    g.globalAlpha = 0.6; fpx(s.x - 2.5, s.y, '#2a1a10', 5, 0.5); fpx(s.x - 1.5, s.y + 0.5, '#2a1a10', 3.5, 0.5); g.globalAlpha = 1; // rozrytá hlina
+    for (let y = 0; y < H; y += 0.5) {
+      const f = y / s.h, w = Math.max(0.5, 3 * (1 - f)), x = s.x + s.lean * f * f + Math.sin(f * 5 + s.lean) * 0.6;
+      fpx(x - w / 2 - 0.5, s.y - y, '#2a1a10', w + 1, 0.5);
+      fpx(x - w / 2, s.y - y, '#8a5e36', w, 0.5); fpx(x - w / 2, s.y - y, '#b88850', 0.5, 0.5); if (w > 1) fpx(x + w / 2 - 0.5, s.y - y, '#5a3a22', 0.5, 0.5);
+      if (Math.round(y * 2) % 7 === 3 && f > 0.25 && f < 0.8) fpx(x + w / 2, s.y - y - 0.5, '#d8b880', 1, 0.5); // tŕň
+    }
+    if (s.leaf && k > 0.9) { const x = s.x + s.lean * 0.36, y = s.y - s.h * 0.6; fpx(x - 2.5, y - 0.5, '#2f8a3e', 1.5, 0.5); fpx(x - 2, y - 1, '#5cc25a', 1.5, 0.5); }
+  }
+  // chytený nepriateľ: korene omotané okolo nôh
+  function drawRooted(e) {
+    const w = Math.max(5, (e.w || 10) * 0.45), a = Math.min(1, e.rootT / 0.3);
+    g.globalAlpha = a;
+    for (let b = 0; b < 3; b++) for (let j = 0; j <= 24; j++) {
+      const f = j / 24, an = f * Math.PI, x = e.x + Math.cos(an) * w, y = e.y - b * 2 + Math.sin(an) * 2 + (f - 0.5) * (b % 2 ? 2 : -2);
+      fpx(x, y + 0.5, '#2a1a10', 0.5, 0.5); fpx(x, y - 0.5, b === 1 ? '#5a3a22' : '#8a5e36', 0.5, 1); if (j % 6 === 2) fpx(x, y - 1, '#5cc25a', 1, 0.5);
+    }
+    g.globalAlpha = 1;
+  }
+  // tŕnistá kôra: veniec tŕnistých koreňov okolo nôh strážcu (zadná polovica za ním, predná pred ním)
+  function drawThorns(k, front) {
+    const a = Math.min(1, k.thornT / 0.4), grow = Math.min(1, (k.thornM - k.thornT) / 0.25), t = performance.now() / 1000;
+    g.globalAlpha = a;
+    for (let i = 0; i < 16; i++) {
+      const an = i / 16 * 6.283 + 0.2, s = Math.sin(an); if ((s > 0) !== front) continue;
+      const x = k.x + Math.cos(an) * 12, y = k.y + 1 + s * 6, H = (i % 2 ? 11 : 8) * grow, out = Math.cos(an) * 5;
+      for (let h = 0; h < H; h += 0.5) { const f = h / 11, w = Math.max(0.5, 3 * (1 - f)), px = x + out * f * f; fpx(px - w / 2 - 0.5, y - h, '#2a1a10', w + 1, 0.5); fpx(px - w / 2, y - h, f > 0.45 ? '#f0dcb0' : f > 0.2 ? '#b88850' : '#8a5e36', w, 0.5); }
+      if (i % 3 === 0) { fpx(x - 0.5, y - 1.5, '#5cc25a', 1.5, 0.5); fpx(x, y - 2, '#a8ec8c', 0.5, 0.5); }
+    }
+    for (let j = 0; j < 60; j++) { const an = j / 60 * 6.283, s = Math.sin(an); if ((s > 0) !== front) continue; const wv = Math.sin(an * 8 + t) * 0.5; fpx(k.x + Math.cos(an) * 12, k.y + 1 + s * 6 + wv, j % 3 ? '#5a3a22' : '#8a5e36', 1, 1); }
+    g.globalAlpha = 1;
+  }
+  // znovuzrodenie: okolo nôh vojaka veniec lístkov a nad hlavou klíčok, kým ho semienko chráni
+  function drawSprout(u, time) {
+    const a = Math.min(1, u.sproutT / 0.5), y = Math.round(u.y - 17) + Math.sin(time * 3 + (u.slot || 0)) * 0.5;
+    g.globalAlpha = 0.85 * a;
+    for (let i = 0; i < 10; i++) { const an = i / 10 * 6.283 + time * 0.8; fpx(u.x + Math.cos(an) * 5, u.y + 0.5 + Math.sin(an) * 2.5, i % 2 ? '#5cc25a' : '#a8ec8c', 1, 0.5); }
+    g.globalAlpha = a;
+    for (const [dx, dy, c, w] of [[0, 1.5, '#1e5a2c', 0.5], [0, 1, '#2f8a3e', 0.5], [0, 0.5, '#2f8a3e', 0.5], [-1.5, 0, '#5cc25a', 1.5], [0.5, 0, '#5cc25a', 1.5], [-2, -0.5, '#a8ec8c', 1.5], [1, -0.5, '#a8ec8c', 1.5], [-2, -1, '#1e5a2c', 1], [1.5, -1, '#1e5a2c', 1]]) fpx(u.x + dx, y + dy, c, w, 0.5);
+    g.globalAlpha = 1;
+  }
+  // objatie hája: od strážcu ku každému chytenému vedie vlniaci sa koreň, ktorý sa pri ťahaní skracuje
+  function drawGrasp(h) {
+    const ext = Math.min(1, h.t / 0.18), a = Math.min(1, (h.max - h.t) / 0.25);
+    for (const o of h.list) {
+      const dx = o.e.x - h.x, dy = o.e.y - h.y, L = Math.hypot(dx, dy) || 1, n = Math.ceil(L * 2 * ext), nx = -dy / L, ny = dx / L;
+      for (let j = 0; j < n; j++) {
+        const f = j / (L * 2), wv = Math.sin(f * 14 + o.seed + h.t * 5) * 2.2 * Math.sin(Math.min(1, f) * Math.PI), x = h.x + dx * f + nx * wv, y = h.y + dy * f + ny * wv * 0.7, w = 2.5 - 1.5 * f;
+        g.globalAlpha = a; fpx(x - w / 2, y + 0.5, '#2a1a10', w, 1); fpx(x - w / 2, y - 0.5, '#8a5e36', w, 1); fpx(x - w / 2, y - 0.5, '#b88850', w * 0.5, 0.5);
+        if (j % 11 === 5) { fpx(x + (j % 2 ? 1 : -2), y - 1, '#5cc25a', 1.5, 0.5); fpx(x + (j % 2 ? 1.5 : -1.5), y - 1.5, '#a8ec8c', 0.5, 0.5); }
+      }
+    }
     g.globalAlpha = 1;
   }
   // tekutý piesok v jemnej mriežke: tmavšia prepadnutá jama, zrnká stekajú v špirále do stredu, okraj sa vlní
@@ -4935,7 +5196,7 @@
       if (u.stoneT > 0) { u.stoneT -= dt; if (Math.random() < dt * 5) part(u.x + (Math.random() - 0.5) * 12, u.y - 2 - Math.random() * 16, (Math.random() - 0.5) * 6, 6, 0.5, Math.random() < 0.6 ? '#8a6a40' : '#d8bc8c', 60); } // kamenné telo: padá z golema štrk
       if (u.sunT > 0) { u.sunT -= dt; if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 8, u.y - 2 - Math.random() * 14, 0, -12, 0.5, Math.random() < 0.6 ? '#f0c848' : '#fff2b0', 0); } // požehnanie slnka: zlaté iskry
       if (u.oathT > 0) { u.oathT -= dt; if (Math.random() < dt * 5) part(u.x + (Math.random() - 0.5) * 8, u.y - 2 - Math.random() * 14, 0, -10, 0.5, Math.random() < 0.5 ? '#54406e' : '#35ddda', 0); } // prísaha za hrobom
-      if (u.immT > 0) { u.immT -= dt; if (Math.random() < dt * 14) part(u.x + (Math.random() - 0.5) * 10, u.y - Math.random() * 16, (Math.random() - 0.5) * 8, -16, 0.4, Math.random() < 0.5 ? '#aaffff' : '#35ddda', 0); } // nezraniteľná
+      if (u.immT > 0) { u.immT -= dt; if (Math.random() < dt * 14) part(u.x + (Math.random() - 0.5) * 10, u.y - Math.random() * 16, (Math.random() - 0.5) * 8, -16, 0.4, Math.random() < 0.5 ? (isElf() ? '#e8ffd8' : '#aaffff') : isElf() ? '#5cc25a' : '#35ddda', 0); } // nezraniteľná
       if (u.feastT > 0) { u.feastT -= dt; if (Math.random() < dt * 6) part(u.x + (Math.random() - 0.5) * 10, u.y - 6 - Math.random() * 12, 0, -8, 0.5, Math.random() < 0.6 ? '#c81818' : '#ff6a50', 0); }
     }
     for (const b of st.banners) b.t -= dt; st.banners = st.banners.filter(b => b.t > 0); // čierne prápory rytierky
@@ -5185,7 +5446,7 @@
     st.volleyT = Math.max(0, st.volleyT - dt);
     st.cryT = Math.max(0, st.cryT - dt); st.cryCd = Math.max(0, st.cryCd - dt);
     st.freezeCd = Math.max(0, st.freezeCd - dt); st.fireCd = Math.max(0, st.fireCd - dt); st.boltCd = Math.max(0, st.boltCd - dt);
-    for (const key of ['shieldCd', 'healCd', 'fwCd', 'tpCd', 'rageCd', 'roarCd', 'axeCd', 'curseCd', 'guardCd', 'dreadCd', 'totemCd', 'poisonCd', 'hexCd', 'chargeCd', 'hideCd', 'feastCd', 'swarmCd', 'drainCd', 'reapCd', 'oathCd', 'bannerCd', 'sandCd', 'blessCd', 'wrathCd', 'stompCd', 'stoneCd', 'sinkCd', 'eyeCd', 'judgeCd', 'chainCd']) st[key] = Math.max(0, (st[key] || 0) - dt);
+    for (const key of ['shieldCd', 'healCd', 'fwCd', 'tpCd', 'rageCd', 'roarCd', 'axeCd', 'curseCd', 'guardCd', 'dreadCd', 'totemCd', 'poisonCd', 'hexCd', 'chargeCd', 'hideCd', 'feastCd', 'swarmCd', 'drainCd', 'reapCd', 'oathCd', 'bannerCd', 'sandCd', 'blessCd', 'wrathCd', 'stompCd', 'stoneCd', 'sinkCd', 'eyeCd', 'judgeCd', 'chainCd', 'galeCd', 'moonCd', 'rebirthCd', 'rootsCd', 'thornsCd', 'graspCd']) st[key] = Math.max(0, (st[key] || 0) - dt);
     updateShamanFx(dt);
     updateChiefFx(dt);
     for (const f of st.fallFx) { // padajúca ohnivá guľa s chvostom iskier
@@ -8294,6 +8555,12 @@
     for (const w of st.bells || []) objs.push({ y: -1e9, f: () => drawBellWave(w, performance.now()) }); // vlna zvona po zemi (pod stavbami a postavami)
     for (const s of st.soldiers) if (s.helper === 'chapel' && s.castT > 0 && !s.dead) objs.push({ y: 9988, f: () => drawNecroBeam(s, performance.now()) }); // lúč nekromanta
     for (const b of st.banners || []) objs.push({ y: -1e9 + 1, f: () => drawBannerAura(b, performance.now()) }, { y: b.y, f: () => drawBanner(b, performance.now()) }); // čierny prápor: kruh na zemi, prápor medzi postavami
+    for (const w of st.gales || []) objs.push({ y: w.y + w.R * 0.7, f: () => drawGale(w) }); // schopnosti elfov
+    for (const r of st.roots || []) for (const q of r.spikes) objs.push({ y: q.y, f: () => drawRootSpike(q, r) });
+    for (const h of st.grasps || []) objs.push({ y: -1e9 + 1, f: () => drawGrasp(h) });
+    for (const e of st.enemies) if (e.rootT > 0 && !e.dead) objs.push({ y: e.y + 0.3, f: () => drawRooted(e) });
+    for (const s of st.soldiers) if (s.sproutT > 0 && !s.dead) objs.push({ y: s.y + 0.3, f: () => drawSprout(s, time) });
+    if (st.king && !st.king.dead && st.king.thornT > 0) for (const front of [false, true]) objs.push({ y: st.king.y + (front ? 0.2 : -0.2), f: () => drawThorns(st.king, front) });
     for (const f of st.reapFx || []) objs.push({ y: f.y + 1, f: () => drawReapFx(f) }); // oblúk žatvy
     if (st.soulBeam) objs.push({ y: 9988, f: () => drawSoulBeam(st.soulBeam, performance.now()) }); // lúč vysatia duše nad postavami
     for (const h of st.ghosts || []) objs.push({ y: 9989, f: () => drawGhost(h, performance.now()) }); // duchovia padlých čiernych rytierov letia nad všetkým
@@ -8377,6 +8644,7 @@
     drawAxes();
     for (const b of st.bolts) drawBolt(b);
     for (const r of st.sunRays || []) drawSunRay(r);
+    for (const m of st.moons || []) drawMoonBlade(m);
     for (const c of st.redChains || []) drawRedChain(c);
     for (const o of st.eyes || []) drawBloodEye(o, time);
     for (const e of st.enemies) if (e.markT > 0 && !e.dead) drawEyeMark(e, time);
@@ -8577,7 +8845,7 @@
   const UNDEAD_UNITS = { king: { name: 'Hrobový kráľ', spr: 'uking', desc: 'Padlý kráľ vstal z hrobky, obojručným mečom zasiahne celú skupinu.', powers: ['curse', 'guard', 'dread'] }, kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Prízračný rytier', spear: 'Čierny kopijník', rider: 'Kostený jazdec' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Prízrační rytieri', spear: 'Čierni kopijníci', rider: 'Kostení jazdci' }) }; // kliatby, oživovanie, strach
   const DESERT_UNITS = { king: { name: 'Vodca karavány', spr: typeof DKING_ART !== 'undefined' ? 'dking' : 'king', desc: 'Vodca kočovných kmeňov púšte, zlatým chopešom zasiahne celú skupinu.', powers: ['sand', 'bless', 'wrath'] }, // vlastná kresba z PixelLabu (dking-art.js) a vlastné schopnosti
     kt: Object.assign({}, HUMAN_UNITS.kt, { knight: 'Púštny bojovník', spear: 'Dvojčepeľník', rider: 'Jazdec s puškou' }), plural: Object.assign({}, HUMAN_UNITS.plural, { knight: 'Púštni bojovníci', spear: 'Dvojčepeľníci', rider: 'Jazdci s puškami' }) };
-  const ELF_UNITS = { king: Object.assign({}, HUMAN_UNITS.king, { name: 'Elfský kráľ', desc: 'Vládca pralesa, mečom zasiahne celú skupinu.' }), kt: HUMAN_UNITS.kt, plural: HUMAN_UNITS.plural }; // zatiaľ ľudské jednotky v zelenom
+  const ELF_UNITS = { king: Object.assign({}, HUMAN_UNITS.king, { name: 'Elfský kráľ', spr: typeof EKING_ART !== 'undefined' ? 'eking' : 'king', desc: 'Vládca pralesa, dlhým elfským mečom zasiahne celú skupinu.', powers: ['gale', 'moon', 'rebirth'] }), kt: HUMAN_UNITS.kt, plural: HUMAN_UNITS.plural }; // zatiaľ ľudské jednotky v zelenom
   let previewRace = null;
   // novinky misie v rase hráča (za orkov iné poradie veží a orkské mená stavieb)
   const unlockName = u => (BUILD[u.id] && (BUILD_RACE === 'orc' || (isUndead() && UNDEAD_NAMES[u.id]))) ? BUILD[u.id].name : u.name;
@@ -8683,6 +8951,7 @@
     if (SPR.uwraith8) ICONS.hero_uwraith = heroPortrait(SPR.uwraith8, 20);
     if (SPR.udk8) ICONS.hero_udk = heroPortrait(SPR.udk8, 20);
     if (SPR.dgolem8) ICONS.hero_dgolem = heroPortrait(SPR.dgolem8, 22);
+    if (SPR.etree8) ICONS.hero_etree = heroPortrait(SPR.etree8, 22);
     if (SPR.djackal8) ICONS.hero_djackal = heroPortrait(SPR.djackal8, 20);
     ICONS.u_knight = spriteURL(SPR.soldier[0], 3); ICONS.u_footArcher = spriteURL(SPR.footArcher[0], 3);
     unitIcons(); // jednotky, obliehacie stroje a portrét hrdinu podľa rasy
@@ -8701,10 +8970,11 @@
       sp_reap: UI_ICONS.spellReap, sp_oath: UI_ICONS.spellOath, sp_banner: UI_ICONS.spellBanner,
       sp_sand: UI_ICONS.spellSand, sp_bless: UI_ICONS.spellBless, sp_wrath: UI_ICONS.spellWrath,
       sp_stomp: UI_ICONS.spellStomp, sp_stone: UI_ICONS.spellStone, sp_sink: UI_ICONS.spellSink,
-      sp_eye: UI_ICONS.spellEye, sp_judge: UI_ICONS.spellJudge, sp_chain: UI_ICONS.spellChain });
+      sp_eye: UI_ICONS.spellEye, sp_judge: UI_ICONS.spellJudge, sp_chain: UI_ICONS.spellChain,
+      sp_gale: UI_ICONS.spellGale, sp_moon: UI_ICONS.spellMoon, sp_rebirth: UI_ICONS.spellRebirth, sp_roots: UI_ICONS.spellRoots, sp_thorns: UI_ICONS.spellThorns, sp_grasp: UI_ICONS.spellGrasp });
     const SPI = { volley: 'sp_volley', fireball: 'sp_fire', freeze: 'sp_frost', lightning: 'sp_bolt', warcry: 'sp_warcry', shield: 'sp_shield', heal: 'sp_heal', firewall: 'sp_firewall', teleport: 'sp_teleport',
       rage: 'sp_rage', roar: 'sp_roar', axe: 'sp_axe', curse: 'sp_curse', guard: 'sp_guard', dread: 'sp_dread', totem: 'sp_totem', poison: 'sp_poison', hex: 'sp_hex',
-      charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', undying: 'sp_undying', reap: 'sp_reap', oath: 'sp_oath', banner: 'sp_banner', sand: 'sp_sand', bless: 'sp_bless', wrath: 'sp_wrath', stomp: 'sp_stomp', stone: 'sp_stone', sink: 'sp_sink', eye: 'sp_eye', judge: 'sp_judge', chain: 'sp_chain' };
+      charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', undying: 'sp_undying', reap: 'sp_reap', oath: 'sp_oath', banner: 'sp_banner', sand: 'sp_sand', bless: 'sp_bless', wrath: 'sp_wrath', stomp: 'sp_stomp', stone: 'sp_stone', sink: 'sp_sink', eye: 'sp_eye', judge: 'sp_judge', chain: 'sp_chain', gale: 'sp_gale', moon: 'sp_moon', rebirth: 'sp_rebirth', roots: 'sp_roots', thorns: 'sp_thorns', grasp: 'sp_grasp' };
     document.querySelectorAll('.spell').forEach(b => { b.querySelector('img').src = ICONS[SPI[b.dataset.spell]]; });
     ICONS.gem = spriteURL(SPR.gem[0], 4);
     ICONS.chest = spriteURL(SPR.chest[0], 4);

@@ -674,6 +674,8 @@ function initSprites() {
   lazySpr('uking8', buildUndeadKing8); // hrobový kráľ (hrdina za nemŕtvych)
   if (typeof DJACKAL_ART !== 'undefined') { lazySpr('djackal8', buildDesertJackal8); Object.defineProperty(SPR, 'djackal', { configurable: true, enumerable: true, get: () => [SPR.djackal8[2].idle] }); } // šakalí mág (hrdina za púštnych)
   if (typeof DGOLEM_ART !== 'undefined') { lazySpr('dgolem8', buildDesertGolem8); Object.defineProperty(SPR, 'dgolem', { configurable: true, enumerable: true, get: () => [SPR.dgolem8[2].idle] }); } // púštny golem (hrdina za púštnych)
+  if (typeof EKING_ART !== 'undefined') { lazySpr('eking8', buildElfKing8); Object.defineProperty(SPR, 'eking', { configurable: true, enumerable: true, get: () => [SPR.eking8[2].idle] }); } // elfský kráľ (hrdina za elfov)
+  if (typeof ETREE_ART !== 'undefined') { lazySpr('etree8', buildElfTree8); Object.defineProperty(SPR, 'etree', { configurable: true, enumerable: true, get: () => [SPR.etree8[2].idle] }); } // strážca hája (hrdina za elfov)
   if (typeof DKING_ART !== 'undefined') { lazySpr('dking8', buildDesertKing8); Object.defineProperty(SPR, 'dking', { configurable: true, enumerable: true, get: () => [SPR.dking8[2].idle] }); } // vodca karavány (hrdina za púštnych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   if (typeof UDK_ART !== 'undefined') { lazySpr('udk8', buildDeathKnight8); Object.defineProperty(SPR, 'udk', { configurable: true, enumerable: true, get: () => [SPR.udk8[2].idle] }); } // rytierka smrti (hrdinka za nemŕtvych)
@@ -1537,7 +1539,9 @@ function elfSet(set) {
   return out;
 }
 // SPR['e_' + meno]: zelená podoba sady (aj 8-smerovej a zlatej) – vyrobí sa až pri prvom použití
+const ELF_OWN = { eking: 1, etree: 1 }; // vlastné kresby elfov: neprefarbujú sa
 function elfSprKey(k) {
+  if (ELF_OWN[k]) return k;
   const e = 'e_' + k;
   for (const suf of ['', '8', 'G8']) if (!(e + suf in SPR) && SPR[k + suf]) {
     let v = null;
@@ -2186,6 +2190,15 @@ const buildDesertKing8 = () => {
   for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze
   return set;
 };
+// elfský kráľ z PixelLabu (eking-art.js): útok = široký sek dlhým mečom (napriahnutie, vrchol, sek, dobeh)
+// strážca hája z PixelLabu (etree-art.js): útok = konáre hore a úder o zem so zeleným oblúkom v kresbe; tlakovú vlnu pri dopade kreslí hra
+const elfHero8 = (art, ay) => {
+  const set = buildArt8(art, null, ay);
+  set.seq = [1, 2, 3]; set.seqT = 0.3;
+  for (const v of set) { v.slash = v.atk[2]; v.idle = v.walk[0]; } // státie zo snímky chôdze
+  return set;
+};
+const buildElfKing8 = () => elfHero8(EKING_ART, 3.2), buildElfTree8 = () => elfHero8(ETREE_ART, 3.6);
 // púštny golem z PixelLabu (dgolem-art.js): útok = päste hore a úder o zem (zdvih, vrchol, dopad, návrat); tlakovú vlnu pri dopade kreslí hra
 // šakalí mág z PixelLabu (djackal-art.js): útok = kameň na palici vzplanie, palica hore, výboj vpred, doznenie; kúzlo vyletí z červeného kameňa
 const buildDesertJackal8 = () => {
