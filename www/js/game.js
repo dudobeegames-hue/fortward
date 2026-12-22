@@ -1224,6 +1224,7 @@
   // mriežka a krajina bojiska (výška závisí od misie)
   // terén bojiska misie (podľa rozmerov, provincie a tábora protivníka); posledné tri sa pamätajú a terén vybranej misie
   // sa vyrobí vopred, kým hráč číta jej popis na mape – ťuk na Do boja je potom okamžitý
+  // kľúč nesie rasu hráča: misia 1 je za každú rasu na inom území (inak by nová hra za elfov dostala púštnu krajinu z predošlej pozície)
   const sceneCache = new Map();
   const HD_GROUND = () => true; // terén všetkých misií v jemnej kresbe (2 pixely na bod)
   function fieldGeom(m, endless) {
@@ -1236,7 +1237,7 @@
     return { fh, g2 };
   }
   function sceneFor(m, endless) {
-    const { fh, g2 } = fieldGeom(m, endless), key = W + 'x' + fh + ':' + foeRace() + ':' + m + (endless ? ':endless' : '');
+    const { fh, g2 } = fieldGeom(m, endless), key = W + 'x' + fh + ':' + landRace() + ':' + m + (endless ? ':endless' : '');
     if (sceneCache.has(key)) return sceneCache.get(key);
     if (endless) { // nekonečná obrana: vlastná krajina, nádvorie radnice ako v obranných misiách
       const sc = buildScene(W, fh, g2, 977, ENDLESS_THEME, [], 'none', null, true); // pod radnicou tráva – dlažbu si hráč postaví sám
@@ -6300,7 +6301,7 @@
   // ikonka „hradba na vežu“: veža (rasy hráča) a okolo nej dve zelené zatočené šípky idúce za sebou (s tmavým obrysom)
   const convertCache = {};
   function convertIcon() {
-    const key = BUILD_RACE;
+    const key = PLAY_RACE;
     if (convertCache[key]) return convertCache[key];
     const spr = bsprOf('tower', 1), R = spr.hd ? 2 : 1, sw = spr.w * R, sh = spr.h * R;
     const N = Math.round(Math.max(sw, sh) * 1.08) + 6, c = document.createElement('canvas'); c.width = N; c.height = N;
@@ -6525,7 +6526,7 @@
     for (let t = 0; t <= h; t += 0.5) ctx.fillRect(Math.round((xr - 1 + t * SH_X) * 2) / 2, Math.round((yTop + t * SH_Y) * 2) / 2, 1, yBot - yTop);
   }
   function drawShadows() {
-    let key = buf.width + 'x' + buf.height + '|' + st.hallLvl + '|' + BUILD_RACE + '|' + isAssault();
+    let key = buf.width + 'x' + buf.height + '|' + st.hallLvl + '|' + PLAY_RACE + '|' + isAssault();
     for (const b of st.blds) if (!TRAPS[b.kind] && b.kind !== 'mud' && b.kind !== 'hedge') key += '|' + b.kind + b.c + ',' + b.r + ',' + b.lvl + (b.gate ? 'g' : '') + (iceMage(b) ? 'i' : '');
     if (st.camp) for (const o of st.camp.parts) if (o.hp > 0 && o.role !== 'trap') key += '|c' + o.kind + o.x + ',' + o.y + ',' + o.lvl + ',' + o.mask;
     if (key !== shKey) {
@@ -10267,7 +10268,7 @@
   function castlePreview(m) {
     const race = campRace(m), lay = castleLay(m);
     if (!lay || !lay.length) return null;
-    const key = race + ':' + m + ':' + W;
+    const key = landRace() + ':' + race + ':' + m + ':' + W; // poradie území (aj krajina misie m) závisí od rasy hráča
     if (castlePrev[key]) return castlePrev[key];
     const { g2 } = fieldGeom(m), sc = sceneFor(m), pieces = CAMP_PIECES[race];
     const parts = lay.filter(q => pieces[q.k]).map(q => {
