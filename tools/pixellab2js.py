@@ -1,6 +1,7 @@
 """Prevod postavy z PixelLabu (postavy/<priečinok>) do JS súboru s riadkami znakov palety PAL.
 
-Použitie: python tools/pixellab2js.py <priečinok> <MENO_KONŠTANTY> <výstup.js> [snímky útoku, napr. 2,3,4] [smer=snímky ...] [--hd] [--wide] [--all] [--exact]
+Použitie: python tools/pixellab2js.py <priečinok> <MENO_KONŠTANTY> <výstup.js> [snímky útoku, napr. 2,3,4] [smer=snímky ...] [--hd] [--wide] [--all] [--exact] [--outline]
+(--outline = okolo postavy sa doplní súvislý tmavý obrys, 1 bod kresby; drobné odletujúce úlomky ostanú bez neho)
 (--wide = státie sa doplní na väčšie plátno animácií namiesto orezania animácií)
 (--hd = jemná kresba v dvojnásobnej mriežke, napr. plátno 48×48 alebo 64×64; hra ju kreslí v polovičnej veľkosti)
 (snímky sa číslujú od 0; smer=snímky, napr. south=2,3, vyberie iné snímky pre jeden smer, keď sa v ňom generátor pomýlil)
@@ -62,8 +63,28 @@ def load(path):
     return [''.join('.' if im.getpixel((x, y))[3] < 128 else char(im.getpixel((x, y))[:3]) for x in range(im.width)) for y in range(im.height)]
 
 
+def outline(fr, least=60):
+    # súvislý obrys (znak K) okolo súvislých plôch s aspoň `least` bodmi (telo, oblúk úderu); menšie úlomky sa neobkreslia
+    h, w = len(fr), len(fr[0])
+    seen, out = set(), [list(r) for r in fr]
+    for y0 in range(h):
+        for x0 in range(w):
+            if fr[y0][x0] == '.' or (x0, y0) in seen: continue
+            seen.add((x0, y0)); comp = [(x0, y0)]
+            for x, y in comp:
+                for a in (-1, 0, 1):
+                    for b in (-1, 0, 1):
+                        q = (x + a, y + b)
+                        if 0 <= q[0] < w and 0 <= q[1] < h and q not in seen and fr[q[1]][q[0]] != '.': seen.add(q); comp.append(q)
+            if len(comp) < least: continue
+            for x, y in comp:
+                for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if 0 <= x + a < w and 0 <= y + b < h and fr[y + b][x + a] == '.': out[y + b][x + a] = 'K'
+    return [''.join(r) for r in out]
+
+
 def main():
-    args = [a for a in sys.argv[1:] if a not in ('--hd', '--wide', '--all', '--exact')]
+    args = [a for a in sys.argv[1:] if a not in ('--hd', '--wide', '--all', '--exact', '--outline')]
     nrun = 99 if '--all' in sys.argv else 4  # --all = všetky snímky pohybu (napr. 5 snímok mávania sokola)
     wide = '--wide' in sys.argv  # väčšie plátno animácií: státie sa doplní na ich veľkosť (meč pri švihu sa neoreže)
     hd = '--hd' in sys.argv  # jemná kresba (dvojnásobná mriežka): hra ju kreslí v polovičnej veľkosti
@@ -118,7 +139,8 @@ def main():
     H = feet + 1 + pb
     top = ['.' * rw] if hd and H % 2 else []  # hd: párna výška (polovica = celé body hry), prázdny riadok navrch
     h0, H = H, H + len(top)
-    crop = lambda fr: top + (fr + ['.' * rw] * h0)[:h0]
+    line = outline if '--outline' in sys.argv else lambda fr: fr
+    crop = lambda fr: line(top + (fr + ['.' * rw] * h0)[:h0])
     data = {'rot': [crop(f) for f in rot], 'run': [[crop(f) for f in d] for d in run], 'atk': [[crop(f) for f in d] for d in atk]}
     if hd: data['hd'] = True
     if EXTRA: data['pal'] = {k: '#%02x%02x%02x' % c for c, k in EXTRA.items()}
