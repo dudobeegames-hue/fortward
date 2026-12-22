@@ -515,6 +515,26 @@ const UI_ICONS = (() => {
     for (let y = 9; y < 19; y++) for (let x = 9; x < 19; x++) { const r = Math.hypot(x + 0.5 - 14, y + 0.5 - 14); if (r < 4.2) put(x, y, r > 3.4 ? '#1e5a2c' : r < 1.5 ? '#ffffff' : '#a8ec8c'); }
     leafAt(put, 5, 7, 2, '#2f8a3e', '#a8ec8c'); leafAt(put, 23, 20, 2, '#2f8a3e', '#a8ec8c'); leafAt(put, 21, 5, 2, '#2f8a3e', '#a8ec8c');
   });
+  // schopnosti lesnej lovkyne: vejár šípov, tŕňová pasca, lovecký inštinkt (dva šípy za sebou a zlaté oko)
+  const arrowAt = (put, x0, y0, a, L) => { // šíp s hrotom v smere a: biely hrot, svetlá žrď, zelené operenie
+    const ux = Math.cos(a), uy = Math.sin(a), at = (t, s, c) => put(Math.round(x0 + ux * t - uy * s), Math.round(y0 + uy * t + ux * s), c);
+    for (let t = 0; t <= L; t += 0.5) at(t, 0, t > L - 3 ? '#ffffff' : '#d8ccb4');
+    for (let t = 0; t < 4; t += 0.5) { at(t, 1, '#5cc25a'); at(t, -1, '#a8ec8c'); }
+    for (let t = 0; t < 3; t += 0.5) for (let s = -(t * 0.6); s <= t * 0.6; s += 0.5) at(L - t, s, t < 1 ? '#ffffff' : '#c8d8d0');
+  };
+  const spellFan = fine(28, 28, put => { for (let q = -2; q <= 2; q++) arrowAt(put, 14 + q * 1.6, 24, -Math.PI / 2 + q * 0.38, 20 - Math.abs(q)); });
+  const spellSnare = fine(28, 28, put => {
+    for (let k = 0; k < 220; k++) { const a = k / 220 * Math.PI * 2, r = Math.sin(a * 6) * 1.1; for (let j = 0; j < 2; j++) put(Math.floor(14 + Math.cos(a) * (11 + r)), Math.floor(19 + Math.sin(a) * (5.5 + r * 0.5)) + j, j ? '#5a3a22' : k % 9 < 4 ? '#b88850' : '#8a5e36'); } // veniec úponkov
+    spike(put, 6, 19, 11, 4, 4); spike(put, 22, 19, 11, -4, 4); spike(put, 11, 23, 14, 2, 5); spike(put, 18, 23, 14, -2, 5);
+    for (const [x, y] of [[10, 8], [20, 9], [13, 9], [16, 9]]) put(x, y, '#f0dcb0');
+    leafAt(put, 3, 21, 2, '#2f8a3e', '#a8ec8c'); leafAt(put, 24, 22, 2, '#2f8a3e', '#a8ec8c');
+  });
+  const spellHunt = fine(28, 28, put => {
+    for (let x = 2; x < 26; x++) { const f = (x - 13.5) / 12, h = 6.5 * (1 - f * f); for (let y = Math.ceil(10 - h); y <= 10 + h * 0.85; y++) { const r = Math.hypot(x + 0.5 - 14, y + 0.5 - 10); put(x, y, r < 1.6 ? '#1a1410' : r < 4.6 ? (r > 3.8 ? '#8a5a10' : x < 14 ? '#f8e08c' : '#f0c848') : '#f0f4e8'); } } // oko
+    for (let y = 7; y < 14; y++) put(14, y, '#1a1410'); // zvislá zrenica
+    put(12, 8, '#ffffff'); put(11, 8, '#ffffff');
+    arrowAt(put, 3, 21, 0, 19); arrowAt(put, 7, 25, 0, 17);
+  });
   // schopnosti šakalieho mága (jemná mriežka 28 × 28): krvavé oko (otvorené oko s červenou dúhovkou a lúčmi), váženie srdca
   // (zlaté váhy, na jednej misce červené srdce, na druhej pierko), krvavý lúč (lomený červený lúč cez tri body)
   const spellEye = fine(28, 28, put => {
@@ -1028,6 +1048,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
