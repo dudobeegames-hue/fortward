@@ -33,17 +33,23 @@ function artBuilding(art, i, anim, inf) {
   rows.forEach((r, y) => { for (let k = 0; k < r.length; k++) { if (r[k] === '.') continue; const col = cols[art.chars.indexOf(r[k])], o = (y * c.width + k) * 4; id.data[o] = col[0]; id.data[o + 1] = col[1]; id.data[o + 2] = col[2]; id.data[o + 3] = 255; } });
   if (inf && inf !== 'desert') infRecolor(id, inf, INF_BLD_RAMP); // púštne stavby sú celé zlaté: v moci roja len červené vlajky
   if (anim === 'ice') recolorFlame(id, ICE_RAMP, i < 4); // úrovne 1–4: aj žiara pod strechou a okná; na 5. je tá istá farba v zlatých ozdobách
-  const frames = art.pennants && anim === 'ownFlag' ? pennantFrames(id, art.pennants[i] || [], inf ? INF_FLAG : null, art.pennantSize, !art.pennantKeep) : anim === 'fire' ? fireFrames(id) : anim === 'orcFire' ? fireFrames(id, ORC_FIRE_RAMP) : anim === 'ice' ? fireFrames(id, ICE_RAMP) : anim === false ? null : flagFrames(id, inf ? INF_FLAG : anim !== 'ownFlag'); // zástavy sa prefarbia v id, preto pred vykreslením
+  const frames = art.pennants && anim === 'ownFlag' ? pennantFrames(id, art.pennants[i] || [], inf ? INF_FLAG : null, art.pennantSize, !art.pennantKeep, art.pennantRamp) : anim === 'fire' ? fireFrames(id) : anim === 'orcFire' ? fireFrames(id, ORC_FIRE_RAMP) : anim === 'ice' ? fireFrames(id, ICE_RAMP) : anim === false ? null : flagFrames(id, inf ? INF_FLAG : anim !== 'ownFlag'); // zástavy sa prefarbia v id, preto pred vykreslením
   x.putImageData(id, 0, 0);
   return lazyVariants({ c, w: c.width / 2, h: c.height / 2, hd: true, frames, noShadow: frames && frames.noShadow, fps: anim === 'fire' || anim === 'ice' || anim === 'orcFire' ? 9 : 5, px: id, src: [art, i, anim] }); // px: pixely na záblesk a siluetu bez čítania z plátna
 }
 
 // rozsvietenie tyrkysovej žiary stavby (okná, runy, kryštál nemŕtvych) v jemnej mriežke kresby (pol bodu hry): svietiace body
 // zjasnené do bielo-tyrkysovej a okolo nich žiara do vzdialenosti 3 jemných bodov, ktorá slabne; kreslí sa cez stavbu spôsobom 'lighter'
-function litOverlay(spr) {
+// seed = [x, y] bod žiariaceho zeleného semena (koreňová veža elfov): svieti celé semeno a svetlozelené okná, lístky nie
+const LIT_CYAN = [[0xee, 0xff, 0xff], [0x77, 0xff, 0xff], [0x33, 0xdd, 0xdd]], LIT_GREEN = [[0xd8, 0xff, 0xa8], [0xa8, 0xff, 0x78], [0x58, 0xd0, 0x40]];
+function litOverlay(spr, seed) {
   const id = spr.px, W = id.width, H = id.height, a = id.data, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), o = x.createImageData(W, H), d = o.data, lit = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) { if (!a[i * 4 + 3]) continue; const [h, s, v] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (h >= 165 && h <= 195 && s >= 0.35 && v >= 0.45) lit[i] = 1; }
+  for (let i = 0; i < W * H; i++) { if (!a[i * 4 + 3]) continue; const [h, s, v] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (seed ? h >= 70 && h <= 110 && s < 0.5 && v >= 0.8 : h >= 165 && h <= 195 && s >= 0.35 && v >= 0.45) lit[i] = 1; }
+  if (seed) for (const q = [seed[1] * W + seed[0]], was = new Set(q); q.length;) { // celé semeno: zelené body spojené s jeho stredom
+    const i = q.pop(), [h, s] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (!a[i * 4 + 3] || h < 70 || h > 135 || s < 0.2) continue; lit[i] = 1;
+    for (const n of [i - 1, i + 1, i - W, i + W]) if (n >= 0 && n < W * H && !was.has(n)) { was.add(n); q.push(n); }
+  }
   const dist = new Float32Array(W * H).fill(99), R = 3;
   for (let i = 0; i < W * H; i++) if (lit[i]) {
     const px = i % W, py = (i / W) | 0;
@@ -52,7 +58,7 @@ function litOverlay(spr) {
   for (let i = 0; i < W * H; i++) {
     const dd = lit[i] ? 0 : dist[i]; if (dd > R + 0.5) continue;
     const al = dd === 0 ? 255 : dd <= 1 ? 190 : dd <= 2 ? 110 : 50; // jadro, vnútorná a vonkajšia žiara (v jemných bodoch)
-    const col = dd === 0 ? [0xee, 0xff, 0xff] : dd <= 1 ? [0x77, 0xff, 0xff] : [0x33, 0xdd, 0xdd];
+    const col = (seed ? LIT_GREEN : LIT_CYAN)[dd === 0 ? 0 : dd <= 1 ? 1 : 2];
     d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = al;
   }
   x.putImageData(o, 0, 0);
@@ -136,9 +142,10 @@ function flagFrames(id, recolor = true) { // recolor = true: modrá FLAG_BLUE, a
 // trojuholníkové zástavy (púštny chrám): nakreslené zástavy z PixelLabu sa zmažú a na ich žrdiach veje väčšia zástavka v 4 snímkach.
 // spots: [x, y, smer] v pixeloch kresby (vrch žrde, smer 1 = doprava, -1 = doľava); col = farba nakazenej stavby (inak zlatá)
 const PENNANT_GOLD = ['#2a1a0e', '#8a6a1a', '#d8a830', '#f0c848', '#fff2b0'].map(hexRGB);
-function pennantFrames(id, spots, col, size, erase = true) { // erase = false: žrde sú holé (nie je čo zmazať) // size = [dĺžka, výška] zástavky (predvolene 11 × 6, veže menšie)
+const PENNANT_ELF = ['#1e3a22', '#2e5a30', '#58a848', '#90d468', '#d8f0b8'].map(hexRGB); // elfovia: svetlá zelená, aby nesplývala s trávou a strechou
+function pennantFrames(id, spots, col, size, erase = true, own = PENNANT_GOLD) { // own = vlastná farba rasy (tmavý obrys → svetlý okraj) // erase = false: žrde sú holé (nie je čo zmazať) // size = [dĺžka, výška] zástavky (predvolene 11 × 6, veže menšie)
   const w = id.width, h = id.height, d = id.data, [L, H] = size || [11, 6];
-  const ramp = col ? [PENNANT_GOLD[0], col.map(v => v * 0.6 | 0), col, col.map(v => Math.min(255, v * 1.25 | 0)), col.map(v => Math.min(255, v * 1.5 | 0))] : PENNANT_GOLD;
+  const ramp = col ? [PENNANT_GOLD[0], col.map(v => v * 0.6 | 0), col, col.map(v => Math.min(255, v * 1.25 | 0)), col.map(v => Math.min(255, v * 1.5 | 0))] : own;
   if (erase) for (const [px, py, dir] of spots) for (let yy = py; yy < py + 6; yy++) for (let k = -7; k <= 7; k++) { const x = px + k; if (!k) continue; if (x >= 0 && x < w && yy >= 0 && yy < h) d[(yy * w + x) * 4 + 3] = 0; } // pôvodná látka preč z oboch strán žrde (PixelLab ju mal aj doľava, všetky zástavy vejú doprava)
   const noShadow = new Set();
   const frames = [0, 1, 2, 3].map(f => {
@@ -1772,6 +1779,10 @@ function initBuildingSprites() {
   if (typeof DESERT_CASTLE_ART !== 'undefined') DSPR.hall = DESERT_CASTLE_ART.lv.map((_, i) => artBuilding(DESERT_CASTLE_ART, i, 'ownFlag'));
   // elfský hrad z PixelLabu (elf-castle-art.js, 5 úrovní: lesný tábor → kráľovský strom, 2026-12-21); zelené zástavy sú v kresbe
   if (typeof ELF_CASTLE_ART !== 'undefined') ESPR.hall = ELF_CASTLE_ART.lv.map((_, i) => artBuilding(ELF_CASTLE_ART, i, false));
+  // elfská strážna (lukostrelecká) veža z PixelLabu (elf-archer-art.js, 5 úrovní: kmeň s listovou strechou → biely kameň so zlatom a striebornými koreňmi), zelená zástavka veje na holej žrdi
+  if (typeof ELF_ARCHER_ART !== 'undefined') { Object.assign(ELF_ARCHER_ART, { pennants: [[[19, 3, 1]], [[19, 3, 1]], [[18, 1, 1]], [[18, 1, 1]], [[18, 1, 1]]], pennantSize: [9, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }); ESPR.tower = ELF_ARCHER_ART.lv.map((_, i) => artBuilding(ELF_ARCHER_ART, i, 'ownFlag')); }
+  // koreňová veža elfov z PixelLabu (elf-root-art.js, TT2–TT5: stavia sa od 2. úrovne hradu na mieste smolnej veže), bez zástavy; semeno sa rozžiari, keď veža vyvolá konáre
+  if (typeof ELF_ROOT_ART !== 'undefined') { const R = ELF_ROOT_ART.lv.map((_, i) => artBuilding(ELF_ROOT_ART, i, false)), L = R.map(s => litOverlay(s, [23, 14])); ESPR.pitch = [R[0], R[0], R[1], R[2], R[3]]; ESPR.pitchLit = [L[0], L[0], L[1], L[2], L[3]]; }
   // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
   if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
   // duchová veža nemŕtvych z PixelLabu (undead-tower-art.js, 5 úrovní, bez zástavy); lit = rozsvietené okná a kryštál pri vysatí života
@@ -1851,7 +1862,7 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 // rasa hráča: jeho stavby sa kreslia v jej podobe (orkovia = budovy hordy z tábora); tábor protivníka berie BSPR priamo
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
-const ESPR = {}; // elfské stavby: vlastný je hrad, ostatné sú ľudské prefarbené na zeleno (elfOf)
+const ESPR = {}; // elfské stavby: vlastný je hrad, strážna a koreňová veža, ostatné sú ľudské prefarbené na zeleno (elfOf)
 const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
 const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove), strážna veža (tower) a duchová veža (na mieste smolnej, pitch)
 // rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
