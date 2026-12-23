@@ -42,10 +42,12 @@ function artBuilding(art, i, anim, inf) {
 // zjasnené do bielo-tyrkysovej a okolo nich žiara do vzdialenosti 3 jemných bodov, ktorá slabne; kreslí sa cez stavbu spôsobom 'lighter'
 // seed = [x, y] bod žiariaceho zeleného semena (koreňová veža elfov): svieti celé semeno a svetlozelené okná, lístky nie
 const LIT_CYAN = [[0xee, 0xff, 0xff], [0x77, 0xff, 0xff], [0x33, 0xdd, 0xdd]], LIT_GREEN = [[0xd8, 0xff, 0xa8], [0xa8, 0xff, 0x78], [0x58, 0xd0, 0x40]];
-function litOverlay(spr, seed) {
+// test(h, s, v, y) = vlastné pravidlo, ktoré body svietia; cols = vlastné farby žiary (jadro, vnútorná, vonkajšia)
+const LIT_GOLD = [[0xff, 0xfb, 0xd8], [0xff, 0xe0, 0x78], [0xe0, 0xa0, 0x30]];
+function litOverlay(spr, seed, test, cols) {
   const id = spr.px, W = id.width, H = id.height, a = id.data, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), o = x.createImageData(W, H), d = o.data, lit = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) { if (!a[i * 4 + 3]) continue; const [h, s, v] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (seed ? h >= 70 && h <= 110 && s < 0.5 && v >= 0.8 : h >= 165 && h <= 195 && s >= 0.35 && v >= 0.45) lit[i] = 1; }
+  for (let i = 0; i < W * H; i++) { if (!a[i * 4 + 3]) continue; const [h, s, v] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (test ? test(h, s, v, (i / W) | 0) : seed ? h >= 70 && h <= 110 && s < 0.5 && v >= 0.8 : h >= 165 && h <= 195 && s >= 0.35 && v >= 0.45) lit[i] = 1; }
   if (seed) for (const q = [seed[1] * W + seed[0]], was = new Set(q); q.length;) { // celé semeno: zelené body spojené s jeho stredom
     const i = q.pop(), [h, s] = rgbHSV(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); if (!a[i * 4 + 3] || h < 70 || h > 135 || s < 0.2) continue; lit[i] = 1;
     for (const n of [i - 1, i + 1, i - W, i + W]) if (n >= 0 && n < W * H && !was.has(n)) { was.add(n); q.push(n); }
@@ -58,7 +60,7 @@ function litOverlay(spr, seed) {
   for (let i = 0; i < W * H; i++) {
     const dd = lit[i] ? 0 : dist[i]; if (dd > R + 0.5) continue;
     const al = dd === 0 ? 255 : dd <= 1 ? 190 : dd <= 2 ? 110 : 50; // jadro, vnútorná a vonkajšia žiara (v jemných bodoch)
-    const col = (seed ? LIT_GREEN : LIT_CYAN)[dd === 0 ? 0 : dd <= 1 ? 1 : 2];
+    const col = (cols || (seed ? LIT_GREEN : LIT_CYAN))[dd === 0 ? 0 : dd <= 1 ? 1 : 2];
     d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = al;
   }
   x.putImageData(o, 0, 0);
@@ -1783,12 +1785,17 @@ function initBuildingSprites() {
   if (typeof ELF_ARCHER_ART !== 'undefined') { Object.assign(ELF_ARCHER_ART, { pennants: [[[19, 3, 1]], [[19, 3, 1]], [[18, 1, 1]], [[18, 1, 1]], [[18, 1, 1]]], pennantSize: [9, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }); ESPR.tower = ELF_ARCHER_ART.lv.map((_, i) => artBuilding(ELF_ARCHER_ART, i, 'ownFlag')); }
   // koreňová veža elfov z PixelLabu (elf-root-art.js, TT2–TT5: stavia sa od 2. úrovne hradu na mieste smolnej veže), bez zástavy; semeno sa rozžiari, keď veža vyvolá konáre
   if (typeof ELF_ROOT_ART !== 'undefined') { const R = ELF_ROOT_ART.lv.map((_, i) => artBuilding(ELF_ROOT_ART, i, false)), L = R.map(s => litOverlay(s, [23, 14])); ESPR.pitch = [R[0], R[0], R[1], R[2], R[3]]; ESPR.pitchLit = [L[0], L[0], L[1], L[2], L[3]]; }
+  // svetlušková veža elfov z PixelLabu (elf-firefly-art.js, KT3–KT5: stavia sa od 3. úrovne hradu na mieste ohnivej veže): levanduľový zvonček, ružová ľalia,
+  // zlatý lotos; keď veža vypustí roj, rozžiari sa vnútro kvetu a okná
+  if (typeof ELF_FIREFLY_ART !== 'undefined') { const F = ELF_FIREFLY_ART.lv.map((_, i) => artBuilding(ELF_FIREFLY_ART, i, false)), L = F.map(s => litOverlay(s, null, (h, q, v, y) => h >= 40 && h <= 58 && q >= 0.3 && v >= 0.9 && y < 48, LIT_GOLD)); ESPR.mage = [F[0], F[0], F[0], F[1], F[2]]; ESPR.mageLit = [L[0], L[0], L[0], L[1], L[2]]; }
+  // veža jari elfov z PixelLabu (elf-spring-art.js, TX5: jedna podoba, od 5. úrovne hradu na mieste balisty); zelené srdce v kmeni pulzuje pri liečení
+  if (typeof ELF_SPRING_ART !== 'undefined') { const s = artBuilding(ELF_SPRING_ART, 0, false), l = litOverlay(s, [22, 28], () => false); ESPR.ballista = [s, s, s, s, s]; ESPR.ballistaLit = [l, l, l, l, l]; }
   // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
   if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
   // duchová veža nemŕtvych z PixelLabu (undead-tower-art.js, 5 úrovní, bez zástavy); lit = rozsvietené okná a kryštál pri vysatí života
-  if (typeof UNDEAD_TOWER_ART !== 'undefined') { USPR.pitch = UNDEAD_TOWER_ART.lv.map((_, i) => artBuilding(UNDEAD_TOWER_ART, i, false)); USPR.pitchLit = USPR.pitch.map(litOverlay); } // okná v pokoji tyrkysové ako v kresbe (nepulzujú), pri vysatí sa rozžiaria
+  if (typeof UNDEAD_TOWER_ART !== 'undefined') { USPR.pitch = UNDEAD_TOWER_ART.lv.map((_, i) => artBuilding(UNDEAD_TOWER_ART, i, false)); USPR.pitchLit = USPR.pitch.map(s => litOverlay(s)); } // okná v pokoji tyrkysové ako v kresbe (nepulzujú), pri vysatí sa rozžiaria
   // opustená strážna (lukostrelecká) veža nemŕtvych z PixelLabu (undead-archer-art.js, 5 úrovní), tyrkysová trojuholníková zástava veje
-  if (typeof UNDEAD_BELL_ART !== 'undefined') { USPR.mage = UNDEAD_BELL_ART.lv.map((_, i) => artBuilding(UNDEAD_BELL_ART, i, false)); USPR.mageLit = USPR.mage.map(litOverlay); } // zvonica smrti (stavia sa od úr. 3 = kresba ZT3; úr. 1–2 sa nepoužívajú)
+  if (typeof UNDEAD_BELL_ART !== 'undefined') { USPR.mage = UNDEAD_BELL_ART.lv.map((_, i) => artBuilding(UNDEAD_BELL_ART, i, false)); USPR.mageLit = USPR.mage.map(s => litOverlay(s)); } // zvonica smrti (stavia sa od úr. 3 = kresba ZT3; úr. 1–2 sa nepoužívajú)
   if (typeof UNDEAD_OSSUARY_ART !== 'undefined') USPR.ballista = UNDEAD_OSSUARY_ART.lv.map((_, i) => artBuilding(UNDEAD_OSSUARY_ART, i, false)); // kostnica (jedna podoba KT5, nevylepšuje sa)
   if (typeof UNDEAD_MINE_ART !== 'undefined') USPR.mine = artBuilding(UNDEAD_MINE_ART, 0, false); // opustená štôlňa (baňa nemŕtvych)
   if (typeof UNDEAD_BARRACKS_ART !== 'undefined') USPR.barracks = artBuilding(UNDEAD_BARRACKS_ART, 0, false); // čierne mauzóleum (prízrační rytieri, čierni kopijníci)
