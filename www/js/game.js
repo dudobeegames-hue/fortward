@@ -2423,6 +2423,7 @@
       e.x = Math.max(4, Math.min(W - 4, e.x));
       if (e.kb.t <= 0) e.kb = null;
     }
+    if (e.lullT > 0) e.lullT -= dt;
     if (e.stunT > 0) { e.stunT -= dt; return; }
     if (e.fear && fearStep(e, dt)) return; // vystrašený zvonom smrti: cúva, potom stojí
     if (e.curseT > 0) { // prekliaty: spomalený (chôdza aj údery); z prekliateho občas stúpne fialová iskra
@@ -3871,10 +3872,53 @@
     }
     g.globalAlpha = ga;
   }
-  function firefly(x, y, k) { // telo so svetlým stredom a slabou žiarou; k = jas 0–1 (bliká)
+  const SWARM_COL = ['#7a3ac8', '#b070f0', '#dcb0ff', '#fbf0ff']; // lietajúci roj z hniezda: fialové svetlušky (veža má zlaté)
+  function firefly(x, y, k, C = FLY_COL) { // telo so svetlým stredom a slabou žiarou; k = jas 0–1 (bliká)
     const ga = g.globalAlpha;
-    g.globalAlpha = ga * 0.28 * k; fpx(x - 1, y - 0.5, FLY_COL[1], 2.5, 1.5); fpx(x - 0.5, y - 1, FLY_COL[1], 1.5, 2.5);
-    g.globalAlpha = ga; fpx(x - 0.5, y, FLY_COL[k > 0.5 ? 1 : 0], 1.5, 0.5); fpx(x, y - 0.5, FLY_COL[k > 0.5 ? 1 : 0], 0.5, 1.5); fpx(x, y, FLY_COL[k > 0.5 ? 3 : 2]);
+    g.globalAlpha = ga * 0.28 * k; fpx(x - 1, y - 0.5, C[1], 2.5, 1.5); fpx(x - 0.5, y - 1, C[1], 1.5, 2.5);
+    g.globalAlpha = ga; fpx(x - 0.5, y, C[k > 0.5 ? 1 : 0], 1.5, 0.5); fpx(x, y - 0.5, C[k > 0.5 ? 1 : 0], 0.5, 1.5); fpx(x, y, C[k > 0.5 ? 3 : 2]);
+  }
+  // elfskí letci: roj fialových svetlušiek (redší než z veže); koľko svetlušiek ostáva, toľko má roj zdravia. Každý tretí zásah
+  // nepriateľa na chvíľu uspí (bossov a obrov len spomalí), ten istý sa dá uspať znova až po čase
+  const ELF_SWARM = { n: 12, top: 15, every: 3, sleep: 1.2, again: 5 };
+  function swarmBite(u, t) {
+    u.bites = (u.bites || 0) + 1;
+    for (let k = 0; k < 3; k++) part(t.x + (Math.random() - 0.5) * 8, t.y - 5, (Math.random() - 0.5) * 24, -8 - Math.random() * 14, 0.4, SWARM_COL[1 + k % 3], 0);
+    const now = performance.now();
+    if (t.dead || u.bites % ELF_SWARM.every || t.lullAt > now) return;
+    t.lullAt = now + ELF_SWARM.again * 1000;
+    if (bigFoe(t)) t.chillT = Math.max(t.chillT || 0, 1); else { t.stunT = Math.max(t.stunT || 0, ELF_SWARM.sleep); t.lullT = ELF_SWARM.sleep; }
+  }
+  function drawElfSwarm(u, time) {
+    const lvl = u.home ? u.home.lvl : 1, n = Math.max(3, Math.ceil((lvl >= MAX_LVL ? ELF_SWARM.top : ELF_SWARM.n) * u.hp / u.max)), ga = g.globalAlpha, tr = u.tr || (u.tr = []);
+    if (!tr.length || Math.hypot(tr[0][0] - u.x, tr[0][1] - u.y) > 0.8) { tr.unshift([u.x, u.y]); if (tr.length > 9) tr.pop(); u.trAt = time; }
+    else if (tr.length > 1 && time - (u.trAt || 0) > 0.05) { tr.pop(); u.trAt = time; } // zastal: stopa sa dotiahne k nemu
+    const near = u.tgt && !u.tgt.dead && Math.hypot(u.tgt.x - u.x, u.tgt.y - u.y) < 10, R = near ? 6 : 5;
+    g.fillStyle = SWARM_COL[1]; // slabé fialové svetlo na zemi
+    for (const [k, a] of [[1, 0.08], [0.6, 0.1]]) { g.globalAlpha = ga * a; const r = 8 * k, H = r * 0.55; for (let y = -H; y < H; y += 0.5) { const w = h2(r * Math.sqrt(1 - (y / H) * (y / H))); g.fillRect(h2(u.x) - w, h2(u.y + 2) + h2(y), w * 2, 0.5); } }
+    g.globalAlpha = ga;
+    for (let q = 0; q < n; q++) {
+      const p = tr[Math.floor(q / n * tr.length)] || [u.x, u.y], a = q * 2.39996 + u.slot + time * (1.8 + (q * 7 % 5) * 0.35) * (q % 2 ? 1 : -1), r = R * Math.sqrt((q + 0.5) / n) * (u.swing > 0 ? 0.55 : 1);
+      firefly(p[0] + Math.cos(a) * r, p[1] - 7 + Math.sin(a) * r * 0.8 + Math.sin(time * 4 + q * 1.9) * 1.2, u.flash > 0 ? 1 : 0.5 + 0.5 * Math.sin(time * 6 + q * 2.3), SWARM_COL);
+    }
+  }
+  function drawLull(e, time) { // uspatý: nad hlavou stúpajú malé fialové „z“
+    const x0 = e.x + (e.w || 8) * 0.25, y0 = e.y - (e.h || 10) - (e.d.fly ? 8 : 1), ga = g.globalAlpha;
+    for (let q = 0; q < 2; q++) {
+      const f = (time * 0.8 + q * 0.5) % 1, x = x0 + f * 4 + Math.sin(f * 6) * 0.7, y = y0 - f * 8, w = q ? 2 : 2.5;
+      g.globalAlpha = ga * Math.min(1, (1 - f) * 2);
+      for (const [o, c] of [[0.5, '#2a1444'], [0, SWARM_COL[2]]]) { fpx(x + o, y + o, c, w, 0.5); for (let k = 0.5; k < w; k += 0.5) fpx(x + o + w - 0.5 - k, y + o + k, c, 0.5, 0.5); fpx(x + o, y + o + w, c, w, 0.5); }
+    }
+    g.globalAlpha = ga;
+  }
+  function swarmIcon() { // ikona roja: svetlušky v jemnej mriežke
+    const c = document.createElement('canvas'); c.width = c.height = 30; const x = c.getContext('2d');
+    for (let q = 0; q < 11; q++) {
+      const a = q * 2.39996, r = 12 * Math.sqrt((q + 0.4) / 11), px = Math.round(14 + Math.cos(a) * r), py = Math.round(14 + Math.sin(a) * r);
+      x.fillStyle = 'rgba(176,112,240,0.3)'; x.fillRect(px - 2, py - 1, 5, 3); x.fillRect(px - 1, py - 2, 3, 5);
+      x.fillStyle = SWARM_COL[q % 3 ? 1 : 0]; x.fillRect(px - 1, py, 3, 1); x.fillRect(px, py - 1, 1, 3); x.fillStyle = SWARM_COL[3]; x.fillRect(px, py, 1, 1);
+    }
+    return spriteURL({ c, w: 30, h: 30 }, 2);
   }
   function drawFlies(s, time) {
     const ga = g.globalAlpha, out = s.on > s.hold ? (s.on - s.hold) / 0.6 : 0; g.globalAlpha = ga * flyFade(s);
@@ -4084,7 +4128,7 @@
     if (t) {
       const a = u.slot * 2.39996, tx = t.x + Math.cos(a) * 4, ty = t.y - (t.d.fly ? 0 : 4) + Math.sin(a) * 2.5; // každý útočí z inej strany cieľa, nie z jedného bodu
       if (Math.hypot(tx - u.x, ty - u.y) > 3 && Math.hypot(t.x - u.x, t.y - (t.d.fly ? 0 : 4) - u.y) > 3) { moveTo(u, tx, ty, u.spd, dt); return; }
-      if (u.cd <= 0) { u.cd = 0.8; u.swing = isUndead() ? 0.32 : 0.15; AUDIO.play('hit'); damage(t, u.dmg * (t.d.fly ? 2 : 1)); } // netopiere roztrhá
+      if (u.cd <= 0) { u.cd = 0.8; u.swing = isUndead() ? 0.32 : 0.15; AUDIO.play('hit'); damage(t, u.dmg * (t.d.fly ? 2 : 1)); if (isElf()) swarmBite(u, t); } // netopiere roztrhá
       return;
     }
     // nič na love: krúži nad svojou sokoliarňou
@@ -4131,6 +4175,7 @@
   function drawFalcon(u, time) {
     if (u.rage5) drawRage5(u.x, u.y + 2, time, u.slot, 4); // netopier: aura na zemi pod ním (menšia)
     const bob = Math.sin(time * 5 + u.slot) * 1.5;
+    if (isElf() && !u.hexbat) { drawElfSwarm(u, time); return; } // roj fialových svetlušiek
     if (isUndead() && !u.hexbat && SPR.ughost8) { drawGhost8(u, time); return; } // duch z kolumbária
     if (!isOrc() && !u.hexbat) { drawBat8(u, falconFrame(u, time, SPR.falcon8, u.swing > 0 ? 1 : null), time, u.slot); return; } // sokol (falcon-art.js): pri útoku zásah pazúrmi
     if (SPR.bat8) { drawBat8(u, falconFrame(u, time, SPR.bat8, u.swing > 0 ? 1 : null), time, u.slot); return; } // netopier (za orkov aj zakliaty nepriateľ)
@@ -6169,7 +6214,7 @@
       g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, x, y, fr.w, fr.h);
       if (e.d.boss) drawBossAura(e, time, e.w, e.h, true);
       if (!(e.flash > 0)) drawInfGlow(fr, x, y, time, e.ph);
-      if (e.stunT > 0) drawEnemyStun(e, Math.round(e.y - e.h), time);
+      if (e.stunT > 0 && !(e.lullT > 0)) drawEnemyStun(e, Math.round(e.y - e.h), time);
       return;
     }
     const frames = SPR[foeSpr(e.d.spr, e)];
@@ -6212,7 +6257,7 @@
     if (e.d.boss) drawBossAura(e, time, fr.w, fr.h, false);
     g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, x, y);
     if (e.d.boss) drawBossAura(e, time, fr.w, fr.h, true);
-    if (e.stunT > 0) drawEnemyStun(e, y, time);
+    if (e.stunT > 0 && !(e.lullT > 0)) drawEnemyStun(e, y, time);
   }
   // aura bossa v jemnej mriežke (namiesto jednoduchej červenej elipsy): pod nohami pulzuje žiara, okolo nej sa točia dva runové kruhy
   // (vonkajší čiarkovaný, vnútorný opačne s jasnými značkami), po okraji šľahajú plamienky; pred postavou stúpajú žeravé iskry
@@ -9106,6 +9151,7 @@
     for (const w of st.springWaves || []) objs.push({ y: -1e9 + 2, f: () => drawSpringWave(w) });
     for (const s of st.flies || []) objs.push({ y: -1e9 + 1, f: () => drawFlyGlow(s) }, { y: 9991, f: () => drawFlies(s, time) }); // svetlušky: žiara na zemi, roj nad postavami aj letcami
     for (const e of st.enemies) if (e.glowT > 0 && !e.dead) objs.push({ y: 9991, f: () => drawGlowMark(e, time) });
+    for (const e of st.enemies) if (e.lullT > 0 && !e.dead) objs.push({ y: 9991, f: () => drawLull(e, time) }); // uspatý rojom svetlušiek
     for (const h of st.grasps || []) objs.push({ y: -1e9 + 1, f: () => drawGrasp(h) });
     for (const e of st.enemies) if (e.rootT > 0 && !e.dead) objs.push({ y: e.y + 0.3, f: () => drawRooted(e) });
     for (const s of st.soldiers) if (s.sproutT > 0 && !s.dead) objs.push({ y: s.y + 0.3, f: () => drawSprout(s, time) });
@@ -9364,6 +9410,7 @@
     barracks: { desc: 'Posiela listových strážcov proti horde – štvrtine úderov a šípov sa celkom vyhnú. Od 7. misie môžu namiesto nich vychádzať glejvári, ktorí sekajú viacerých naraz (prepína sa v ponuke)' },
     range: { desc: 'Vysiela elfských lukostrelcov – držia sa za strážcami, dostrelia najďalej zo všetkých rás a každý tretí výstrel sú dva šípy' },
     stables: { desc: 'Vysiela jazdcov na jeleňoch – rýchlo obídu líniu a idú po strelcoch a šamanoch. Prvý bod kopijou po rozbehu nepriateľa odhodí' },
+    falconry: { name: 'Hniezdo svetlušiek', short: 'Hniezdo', desc: 'Vypúšťa roje fialových svetlušiek – letia ponad hradby a lovia letcov, šamanov a podkopníkov. Každý tretí zásah nepriateľa na chvíľu uspí; strelci ich ľahko zostrelia' },
     chapel: { desc: 'Vyšle druidku, ktorá chodí za strážcami a hrdinom. Pod zraneným nechá vyrásť liečivý kvet, ktorý chvíľu lieči všetkých okolo seba' },
     workshop: { name: 'Dielňa drevíkov', short: 'Dielňa', desc: 'Vyšle drevíka – oživený brezový peň s kladivom, ktorý chodí opravovať poškodené budovy' },
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z galérie pod listovou strechou lietajú šípy na hordu v dosahu' },
@@ -9479,7 +9526,7 @@
     ICONS.u_knight = unitIcon('soldier'); ICONS.u_footArcher = unitIcon('footArcher');
     ICONS.u_archer = ICONS.u_footArcher; ICONS.u_crossbow = spriteURL(sp('knight'), 3); // lukostrelec (vojsko aj na hradbách) = ten istý z PixelLabu ako na bojisku
     ICONS.u_spear = unitIcon('spear'); ICONS.u_gob = unitIcon('gobknife'); ICONS.u_rider = unitIcon('rider'); ICONS.u_monk = unitIcon('monk'); ICONS.u_craft = unitIcon('craft'); // aj oddiely pri útoku na hrad
-    ICONS.u_falcon = isOrc() ? unitIcon('bat') : unitIcon('falcon'); // netopier (bat-art.js) či sokol z PixelLabu // sokol z PixelLabu
+    ICONS.u_falcon = isElf() ? swarmIcon() : isOrc() ? unitIcon('bat') : unitIcon('falcon'); // netopier (bat-art.js) či sokol z PixelLabu // sokol z PixelLabu
     for (const k of ['siegeRam', 'siegeCat']) { const sp = SPR[raceSpr(k) + "8"][1].idle; ICONS['u_' + k] = sp.hd ? spriteURL(trimmed({ c: sp.c, sil: sp.sil, w: sp.c.width, h: sp.c.height }), 1) : spriteURL(trimmed(sp), 2); } // jemná kresba v jej rozlíšení
     const hs = k => SPR[(isElf() ? elfSprKey(k) : k) + '8']; // elfovia: portréty hrdinov v zelenom
     ICONS.king = ICONS.hero_king = heroPortrait(hs(HEROES.king.spr) || SPR.king8, 18);
@@ -9786,7 +9833,7 @@
       else if (b.kind === 'ballista') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' každému v rade · dosah ' + bRange(b);
       else if (d.range) stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
       else if (homeUnit(b)) { const kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[unitOf(b)]; stats = (b.kind === 'falconry' ? 'pavúky' : UNIT_PLURAL[unitOf(b)].toLowerCase()) + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '') + (isElf() && unitOf(b) === 'knight' ? ' · vyhne sa ' + DODGE.p * 100 + ' % úderov' : isElf() && unitOf(b) === 'spear' ? ' · sek zasiahne viacerých' : ''); }
-      else if (b.kind === 'falconry') stats = (isOrc() ? 'netopiere ' : isDesert() ? 'pavúky ' : 'sokoly ') + falconCap(b) + ' · sila ' + Math.round(falconDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '');
+      else if (b.kind === 'falconry') stats = (isOrc() ? 'netopiere ' : isDesert() ? 'pavúky ' : isElf() ? 'roje ' : 'sokoly ') + falconCap(b) + ' · sila ' + Math.round(falconDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : isElf() ? ' · hustejší roj +10 %' : ' · zlaté brnenie +10 %') : '');
       else if (b.kind === 'range') stats = (isOrc() ? 'strelci ' : isDesert() ? 'puškári ' : 'lukostrelci ') + archerCap(b) + ' · poškodenie ' + Math.round(archerDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '');
       else if (b.kind === 'pit') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · spomalí';
       if (d.hp) stats += (stats ? ' · ' : '') + 'zdravie ' + Math.ceil(b.hp) + '/' + bMaxHp(b);
@@ -10372,7 +10419,7 @@
   const armyNear = (e, rad) => (st.king && !st.king.dead && Math.hypot(st.king.x - e.x, st.king.y - e.y) < rad) ||
     st.soldiers.some(u => !u.dead && Math.hypot(u.x - e.x, u.y - e.y) < rad);
   const armyName = k => ARMY[k].siege ? BUY[k].name : KTYPES[k] ? KTYPES[k].name
-    : { archer: isOrc() ? 'Goblin strelec' : isDesert() ? 'Puškár' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : isDesert() ? 'Pavúk' : 'Sokol', monk: isOrc() ? 'Šaman' : isUndead() ? 'Nekromant' : isDesert() ? 'Kňaz slnka' : isElf() ? 'Druidka' : 'Mních' }[k];
+    : { archer: isOrc() ? 'Goblin strelec' : isDesert() ? 'Puškár' : 'Lukostrelec', falcon: isOrc() ? 'Netopier' : isUndead() ? 'Duch' : isDesert() ? 'Pavúk' : isElf() ? 'Roj svetlušiek' : 'Sokol', monk: isOrc() ? 'Šaman' : isUndead() ? 'Nekromant' : isDesert() ? 'Kňaz slnka' : isElf() ? 'Druidka' : 'Mních' }[k];
   const armyN = k => k === 'falcon' && isDesert() ? 3 : ARMY[k].n; // pavúkov je v oddiele viac (sú slabší ako sokoly)
   const armyIcon = k => ARMY[k].siege ? ICONS['u_' + BUY[k].siege] : ICONS['u_' + k];
   const armyTech = k => ARMY[k].siege ? BUY[k].siege : k === 'gob' ? 'gobknife' : isOrc() ? ARMY[k].home : { spear: 'armory' }[k] || ARMY[k].home; // ľudia: kopijníci z kasární
