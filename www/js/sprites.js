@@ -668,15 +668,18 @@ function initSprites() {
   // elfovia z PixelLabu: Listový strážca (eguard-art.js), glejvár (eglaive-art.js), lukostrelec (earcher-art.js); státie = 1. snímka chôdze
   const elfUnit = (k, art, gold, more) => {
     if (!art) return;
-    const make = pal => { const set = Object.assign(buildArt8(art, pal, 4), more); for (const v of set) v.idle = v.walk[0]; return set; };
+    const make = pal => { const set = Object.assign(buildArt8(art, pal, 4), more); if (!(more && more.stride)) for (const v of set) v.idle = v.walk[0]; return set; }; // jazda má vlastné státie
     lazySpr(k + '8', () => make(null));
-    lazySpr(k + 'G8', () => make(Object.fromEntries(Object.entries(art.pal).filter(([, col]) => gold[col]).map(([ch, col]) => [ch, gold[col]])))); // zlatá výzbroj z budovy 5. úrovne
+    lazySpr(k + 'G8', () => make(Object.fromEntries(Object.entries(art.pal).filter(([, col]) => gold[col]).map(([ch, col]) => [ch, gold[col]]).concat(gold.e ? [['e', gold.e]] : [])))); // zlatá výzbroj z budovy 5. úrovne
     Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] });
   };
   const STEEL_GOLD = { '#5a5e66': '#7a5418', '#9aa0a8': '#c8962c', '#c8ccd0': '#e8b838', '#d0d4d8': '#f8d048', '#e0e8ec': '#fff6c0' };
   elfUnit('eguard', typeof EGUARD_ART !== 'undefined' && EGUARD_ART, STEEL_GOLD);
   elfUnit('eglaive', typeof EGLAIVE_ART !== 'undefined' && EGLAIVE_ART, STEEL_GOLD);
   elfUnit('earcher', typeof EARCHER_ART !== 'undefined' && EARCHER_ART, { '#9a7a50': '#e8b838', '#6a4a2a': '#a87a24', '#9aa0a8': '#f8d048' }, { bow: true, bowF: ARCHER_BOW }); // zlatý luk, tulec a nátepníky
+  elfUnit('estump', typeof ESTUMP_ART !== 'undefined' && ESTUMP_ART, {}); // drevík-opravár (tools/ehelpers_fix.py), útok = údery kladivom
+  elfUnit('edruid', typeof EDRUID_ART !== 'undefined' && EDRUID_ART, {}); // druidka, útok = zdvihne palicu a skloní ju k zemi (sadenie kvetu)
+  elfUnit('estag', typeof ESTAG_ART !== 'undefined' && ESTAG_ART, { '#1e4a26': '#a87a24', '#2e6a34': '#e8b838', '#4a8a3e': '#f8d048', e: '#f8d048' }, { stride: 5 }); // jazdec na jeleňovi (tools/estag_fix.py), útok = bod kopijou; zlatá deka a špičky parohov (strieborné vlasy majú farbu brnenia, preto sa oceľ nemení)
   lazySpr('uphantom8', () => { const set = buildArt8(UPHANTOM_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
   Object.defineProperty(SPR, 'uphantom', { configurable: true, enumerable: true, get: () => [SPR.uphantom8[2].idle] });
   lazySpr('ugrave8', () => { const set = buildArt8(UGRAVE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; }); // hrobár opravár (nemŕtvi, hrobárska dielňa): práca = zdvihnutie, vrchol, úder, odskok (snímky skontrolované)
@@ -1552,8 +1555,8 @@ function elfSet(set) {
   return out;
 }
 // SPR['e_' + meno]: zelená podoba sady (aj 8-smerovej a zlatej) – vyrobí sa až pri prvom použití
-const ELF_OWN = { eking: 1, etree: 1, ehunt: 1, eguard: 1, eglaive: 1, earcher: 1 }; // vlastné kresby elfov: neprefarbujú sa
-const ELF_UNIT = { soldier: 'eguard', knight: 'eguard', spear: 'eglaive', footArcher: 'earcher', archer: 'earcher' }; // jednotky s vlastnou kresbou (ostatné sú zatiaľ ľudské v zelenom)
+const ELF_OWN = { eking: 1, etree: 1, ehunt: 1, eguard: 1, eglaive: 1, earcher: 1, estump: 1, edruid: 1, estag: 1 }; // vlastné kresby elfov: neprefarbujú sa
+const ELF_UNIT = { soldier: 'eguard', knight: 'eguard', spear: 'eglaive', footArcher: 'earcher', archer: 'earcher', craft: 'estump', monk: 'edruid', rider: 'estag' }; // jednotky s vlastnou kresbou (ostatné sú zatiaľ ľudské v zelenom)
 function elfSprKey(k) {
   if (ELF_UNIT[k] && SPR[ELF_UNIT[k] + '8']) return ELF_UNIT[k];
   if (ELF_OWN[k]) return k;
