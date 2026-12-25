@@ -44,6 +44,8 @@
   let mission = 1, race = 'human', tool = null, sel = null, drag = null, dirty = false, scene = null, hover = null;
   const lay = () => (data[race][mission] = data[race][mission] || []);
   const $ = id => document.getElementById(id);
+  const blds = () => lay().filter(q => q.k !== 'paving'); // stavby bez dlažby (tá leží aj pod nimi)
+  const paveOn = (c, r) => lay().find(q => q.k === 'paving' && q.c === c && q.r === r);
   const pcOf = q => CAMP_PIECES[race][q.k];
   const sizeOf = k => CAMP_PIECES[race][k] ? campSize(CAMP_PIECES[race][k]) : [1, 1]; // neznáma stavba (zo starej zálohy) zaberá políčko, editor na nej nespadne
   const setDirty = v => { dirty = v; $('saveBtn').classList.toggle('dirty', v); status(v ? 'Neuložené zmeny' : ''); if (v) rebuildSoon(); };
@@ -75,14 +77,29 @@
   function fits(k, c, r, skip) {
     const [w, h] = sizeOf(k);
     if (c < 0 || r < ROW_MIN || c + w > G.cols || r + h > ZONE_ROW) return false;
-    for (const q of lay()) {
+    for (const q of blds()) {
       if (q === skip) continue;
       const [qw, qh] = sizeOf(q.k);
       if (c < q.c + qw && q.c < c + w && r < q.r + qh && q.r < r + h) return false;
     }
     return true;
   }
-  const pieceAtTile = (c, r) => lay().find(q => { const [w, h] = sizeOf(q.k); return c >= q.c && c < q.c + w && r >= q.r && r < q.r + h; });
+  const pieceAtTile = (c, r) => blds().find(q => { const [w, h] = sizeOf(q.k); return c >= q.c && c < q.c + w && r >= q.r && r < q.r + h; });
+
+  // dlažba: ťahom myši sa kladie (alebo zmazáva, keď ťah začne na dlažbe) políčko po políčku, aj pod stavby
+  const paveFits = (c, r) => c >= 0 && c < G.cols && r >= ROW_MIN && r < ZONE_ROW;
+  let paint = null; // { add, c, r } počas ťahu
+  function paveTo(c, r) { // vyplní aj políčka medzi poslednou a novou polohou (rýchly ťah)
+    const n = Math.max(1, Math.abs(c - paint.c), Math.abs(r - paint.r)); let ch = false;
+    for (let i = 0; i <= n; i++) {
+      const cc = Math.round(paint.c + (c - paint.c) * i / n), rr = Math.round(paint.r + (r - paint.r) * i / n), q = paveOn(cc, rr);
+      if (!paveFits(cc, rr) || !!q === paint.add) continue;
+      if (paint.add) lay().push({ k: 'paving', c: cc, r: rr }); else lay().splice(lay().indexOf(q), 1);
+      ch = true;
+    }
+    paint.c = c; paint.r = r;
+    if (ch) { setDirty(true); renderList(); }
+  }
 
   // ---- kreslenie ----
   function drawPiece(q, alpha) {
@@ -107,10 +124,11 @@
     b.fillStyle = 'rgba(255,255,255,0.10)';
     for (let c = 0; c <= G.cols; c++) b.fillRect(tileX(c), G.gy0, 1, G.rows * T);
     for (let r = 0; r <= G.rows; r++) b.fillRect(G.gx0, tileY(r), G.cols * T, 1);
+    drawCampPaving(b, race, campPaving(lay()), blds(), G.gx0, G.gy0);
     const hall = race === 'human' ? OBSPR.hall[0] : BSPR.hall[0]; // kresba hradu hráča je len orientačná: proti ľudským hradom hrá hráč za orkov
     b.drawImage(hall.c, Math.round(G.hallCx - hall.w / 2), G.hallBot - hall.h, hall.w, hall.h);
     b.fillStyle = '#f8d048'; for (let x = G.gx0; x < G.gx0 + G.cols * T; x += 4) b.fillRect(x, TOWER_REACH, 2, 1); // dostrel veží
-    const items = lay().slice().sort((p, o) => (p.r + sizeOf(p.k)[1]) - (o.r + sizeOf(o.k)[1]) || o.c - p.c);
+    const items = blds().sort((p, o) => (p.r + sizeOf(p.k)[1]) - (o.r + sizeOf(o.k)[1]) || o.c - p.c);
     for (const q of items) {
       if (drag && drag.q === q && drag.moved) continue;
       drawPiece(q);
@@ -119,7 +137,8 @@
     if (sel && !(drag && drag.moved)) { const [w, h] = sizeOf(sel.k); frame(sel.c, sel.r, w, h, '#fff070'); }
     b.fillStyle = 'rgba(0,0,0,0.45)'; b.fillRect(0, 0, W, G.gy0); // pás krajiny nad mriežkou (v hre pod horným panelom)
     // náhľad: nová stavba pod myšou alebo ťahaná stavba – zelený rámik = dá sa, červený = nedá
-    const ghost = drag && drag.moved ? { k: drag.q.k, c: drag.c, r: drag.r, skip: drag.q } : tool && hover ? { k: tool, c: hover.c, r: hover.r } : null;
+    const ghost = drag && drag.moved ? { k: drag.q.k, c: drag.c, r: drag.r, skip: drag.q } : tool && tool !== 'paving' && hover ? { k: tool, c: hover.c, r: hover.r } : null;
+    if (tool === 'paving' && hover) frame(hover.c, hover.r, 1, 1, !paveFits(hover.c, hover.r) ? '#e84838' : (paint ? !paint.add : paveOn(hover.c, hover.r)) ? '#f8a038' : '#9cd45a'); // zelená = položí, oranžová = zmaže
     if (ghost) {
       const [w, h] = sizeOf(ghost.k), ok = fits(ghost.k, ghost.c, ghost.r, ghost.skip);
       drawPiece(ghost, 0.65);
@@ -148,9 +167,17 @@
       d.onclick = () => { tool = tool === k ? null : k; sel = null; renderAll(); };
       pal.appendChild(d);
     }
+    const d = document.createElement('div'), c = document.createElement('canvas'); c.width = c.height = 64; d.className = 'pc' + (tool === 'paving' ? ' sel' : ''); // dlažba rasy: 2 × 2 políčka
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) c.getContext('2d').drawImage(paveTile(race, x * T, y * T), x * 32, y * 32);
+    d.appendChild(c); d.insertAdjacentHTML('beforeend', '<b>' + CAMP_PAVE[race] + '</b><small>ozdoba, aj pod stavby</small>');
+    d.onclick = () => { tool = tool === 'paving' ? null : 'paving'; sel = null; renderAll(); };
+    pal.appendChild(d);
   }
   function renderInfo() {
     const k = sel ? sel.k : tool, pc = k && CAMP_PIECES[race][k];
+    if (k === 'paving') { $('info').innerHTML = '<b>' + CAMP_PAVE[race] + '</b> – ozdoba<br>Klikni alebo ťahaj myšou po mriežke. Ťah, ktorý začne na dlažbe, ju zmaže. Dá sa položiť aj pod stavby, pod hradbami sa sama oreže.' + (campPaving(lay()).length ? '<br><button class="del" id="delPave">Zmazať všetku dlažbu</button>' : '');
+      if ($('delPave')) $('delPave').onclick = () => { data[race][mission] = blds(); setDirty(true); renderAll(); };
+      return; }
     if (!pc) { $('info').textContent = 'Ťukni na stavbu v palete a potom na políčko bojiska.'; return; }
     const r = CAMP_ROLES[pc.role], [w, h] = campSize(pc);
     const L = sel ? lvlOf(sel) : 1, same = sel ? lay().filter(q => q.k === sel.k) : [], pl = playerLvlAt(gameNo(mission));
@@ -177,7 +204,7 @@
   function renderList() {
     $('mLabel').textContent = mission + ' – ' + mDef(mission).name + ' (' + RACE_NAME[race] + ')';
     const list = $('list'); list.innerHTML = '';
-    const L = lay();
+    const L = blds(), np = campPaving(lay()).length;
     if (!L.length) list.innerHTML = '<span class="help">Hrad je prázdny – v misii nebude tábor.</span>';
     L.forEach(q => {
       const pc = pcOf(q), row = document.createElement('div');
@@ -191,12 +218,13 @@
     const units = [...new Set(L.filter(q => pcOf(q) && pcOf(q).role === 'spawn').flatMap(q => { const pc = pcOf(q); return pc.opts ? campUnits(pc, q).map(u => pc.opts[u]) : [unitTxt(pc)]; }))];
     $('sum').innerHTML = L.length ? L.length + ' stavieb · spolu ' + Math.round(hp) + ' zdravia (misia 6) · ' + Object.entries(roles).map(([r, n]) => ROLE_NAME[r] + ' ' + n).join(', ') +
       (units.length ? '<br>z tábora vychádzajú: ' + units.join(', ') + ' – ostatné druhy prichádzajú zhora' : '<br>tábor nemá liahne – všetky jednotky prichádzajú zhora') : '';
+    if (np) $('sum').innerHTML += '<br>dlažba: ' + np + ' políčok';
   }
   function renderMissions() {
     const box = $('missions'), l = landOf(); box.innerHTML = '';
     $('land').textContent = l.name + ' – ' + l.count + ' máp';
     for (let m = 1; m <= l.count; m++) {
-      const bt = document.createElement('button'), n = (data[race][m] || []).length; bt.textContent = m + '. ' + mDef(m).name + (n ? '' : ' (prázdna)');
+      const bt = document.createElement('button'), n = (data[race][m] || []).filter(q => q.k !== 'paving').length; bt.textContent = m + '. ' + mDef(m).name + (n ? '' : ' (prázdna)');
       bt.className = m === mission ? 'on' : '';
       bt.onclick = () => { mission = m; sel = null; buildField(); renderAll(); };
       box.appendChild(bt);
@@ -211,7 +239,8 @@
     return { c: Math.floor((x - G.gx0) / T), r: Math.floor((y - G.gy0) / T), inside: x >= 0 && y >= 0 && x <= W && y <= H }; };
   cv.addEventListener('mousedown', ev => {
     const t = tileAt(ev);
-    if (ev.button === 2) { const q = pieceAtTile(t.c, t.r); if (q) { sel = q; removeSel(); } return; }
+    if (ev.button === 2) { const q = pieceAtTile(t.c, t.r) || paveOn(t.c, t.r); if (q) { sel = q; removeSel(); } return; }
+    if (tool === 'paving') { if (paveFits(t.c, t.r)) { paint = { add: !paveOn(t.c, t.r), c: t.c, r: t.r }; paveTo(t.c, t.r); draw(); } else status('Sem sa dlažba nedá položiť'); return; }
     if (tool && !pieceAtTile(t.c, t.r)) { // stavba nová: na ľavé horné políčko pod myšou (ťuk na stavbu ju vyberie ako v hre)
       if (!fits(tool, t.c, t.r)) { status('Sem sa stavba nezmestí'); return; }
       lay().push({ k: tool, c: t.c, r: t.r }); setDirty(true); renderAll(); return;
@@ -225,10 +254,12 @@
   window.addEventListener('mousemove', ev => {
     const t = tileAt(ev);
     hover = t.inside ? t : null;
+    if (paint && (t.c !== paint.c || t.r !== paint.r)) paveTo(t.c, t.r);
     if (drag) { const c = t.c - drag.oc, r = t.r - drag.or; if (c !== drag.c || r !== drag.r) { drag.c = c; drag.r = r; drag.moved = true; } }
     draw();
   });
   window.addEventListener('mouseup', () => {
+    if (paint) { paint = null; renderAll(); return; }
     if (!drag) return; // prekresľovať len po ťahu – inak by sa stratil klik na kartu v palete
     if (drag.moved) {
       if (fits(drag.q.k, drag.c, drag.r, drag.q)) { drag.q.c = drag.c; drag.q.r = drag.r; setDirty(true); }
@@ -253,7 +284,7 @@
   $('copyBtn').onclick = () => {
     const a = prompt('Z ktorého hradu skopírovať (číslo misie 1–' + landOf().count + '; inej rasy napr. orc 7, human 10, undead 8, desert 9, elf 6)?') || '', mm = a.match(/^\s*(orc|human|undead|desert|elf)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
     if (!(data[fr] && data[fr][m] && data[fr][m].length) || (m === mission && fr === race)) { status('Hrad ' + (a || '?') + ' je prázdny'); return; }
-    data[race][mission] = data[fr][m].filter(q => CAMP_PIECES[race][q.k]).map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll(); // stavby, ktoré rasa nemá, sa vynechajú
+    data[race][mission] = data[fr][m].filter(q => CAMP_PIECES[race][q.k] || q.k === 'paving').map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll(); // stavby, ktoré rasa nemá, sa vynechajú
   };
   $('saveBtn').onclick = async () => {
     try {

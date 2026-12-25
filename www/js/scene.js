@@ -187,6 +187,46 @@ function sandPaveRGB(X, Y) {
   return pickRamp(R, Math.max(0, Math.min(1, v)), X, Y);
 }
 
+// dlažba nemŕtvych v jemnej kresbe (hráč aj hrady z editora): veľké tmavé popraskané platne 12 × 9 pixelov, v škárach popol,
+// zriedka tyrkysová runa
+const CRYPT = ['#222233', '#333344', '#444455', '#555566', '#666677', '#777788', '#888899'].map(hexRGB), CRYPT_RUNE = ['#118888', '#33dddd'].map(hexRGB);
+function cryptPaveRGB(X, Y) {
+  const row = Math.floor(Y / 9), off = Math.floor(hash2(row, 0, 70) * 12), col = Math.floor((X + off) / 12), rx = X + off - col * 12, ry = Y - row * 9;
+  if (rx === 0 || ry === 0) return CRYPT[hash2(X, Y, 71) > 0.8 ? 1 : 0];
+  if (hash2(col, row, 72) > 0.95 && ((rx === 6 && ry >= 3 && ry <= 6) || (ry === 4 && (rx === 5 || rx === 7)))) return CRYPT_RUNE[rx === 6 ? 1 : 0]; // runa
+  let v = 0.5 + (hash2(col, row, 73) - 0.5) * 0.24 + (hash2(X, Y, 74) - 0.5) * 0.1;
+  if (hash2(col, row, 75) > 0.6) { // prasklina: lomená čiara cez platňu
+    const cx = 3 + Math.floor(hash2(col, row, 76) * 6), dir = hash2(col, row, 77) > 0.5 ? 1 : -1;
+    if (rx === cx + dir * (ry < 4 ? ry >> 1 : 4 - (ry >> 1))) return CRYPT[1];
+  }
+  if (ry === 1 || rx === 1) v += 0.2; else if (ry === 8 || rx === 11) v -= 0.2;
+  return pickRamp(CRYPT, Math.max(0, Math.min(1, v)), X, Y);
+}
+
+// políčko dlažby rasy na bode (px, py) bojiska: plátno 32 × 32 (2 pixely na bod), kreslí sa na 16 × 16 bodov (hráč, hrady, editor)
+const PAVE_RGB = { human: paveRGB, orc: plankRGB2, desert: sandPaveRGB, elf: elfPaveRGB, undead: cryptPaveRGB };
+const PAVE_CACHE = {};
+function paveTile(race, px, py) {
+  const key = race + ':' + px + ',' + py;
+  if (PAVE_CACHE[key]) return PAVE_CACHE[key];
+  const S = 32, rgb = PAVE_RGB[race] || paveRGB, c = document.createElement('canvas'); c.width = S; c.height = S;
+  const x2 = c.getContext('2d'), id = x2.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = rgb(2 * px + x, 2 * py + y), k = (y * S + x) * 4; id.data[k] = q[0]; id.data[k + 1] = q[1]; id.data[k + 2] = q[2]; id.data[k + 3] = 255; }
+  x2.putImageData(id, 0, 0);
+  return (PAVE_CACHE[key] = c);
+}
+// dlažba pod hradbou (a pod vežou v rade hradieb) nesmie trčať spoza múru von: smerom od hradu sa oreže v strede múru, ak vedľajšie políčko
+// nie je vydláždené; dnu (k hradu, stĺpec mid) sa oreže, len keď je dlažba iba na vonkajšej strane. Rovnako úzky pás pod pätou múru.
+// kind(c, r) = 'wall' hradba, 'join' veža, 'other' iná stavba, null nič; pv = je tam dlažba; arm = hradba sa tam napája
+function drawPaveTile(ctx, im, x, y, c, r, mid, kind, pv, arm) {
+  const T = 16, k = kind(c, r), near = (a, b) => { const q = kind(a, b); return q === 'wall' || q === 'join'; };
+  if (k !== 'wall' && !(k === 'join' && (near(c, r - 1) || near(c, r + 1) || near(c - 1, r) || near(c + 1, r)))) { ctx.drawImage(im, x, y, T, T); return; }
+  const side = d => pv(c + d, r) || (k === 'wall' && arm(c + d, r)); // vodorovný úsek dlažbu zakryje
+  const left = side(-1), right = side(1), L = left || (!right && c > mid), R = right || (!left && c <= mid); // nič vydláždené vedľa: ostane strana k hradu
+  const x0 = L ? 0 : T / 2, x1 = R ? T : T / 2, h = pv(c, r + 1) || kind(c, r + 1) ? T : T - 3, f = im.width / T;
+  ctx.drawImage(im, x0 * f, 0, (x1 - x0) * f, h * f, x + x0, y, x1 - x0, h);
+}
+
 // G: { T, gx0, gy0, cols, rows, hallCx, hallTop, hallBot, zoneTopMax }
 // clear = obdĺžniky [x0, y0, x1, y1] bez stromov a skál (stavby tábora hordy); yard = 'planks' – nádvorie z dosiek (orkovia), 'none' – bez nádvoria
 // terr = terén územia (LANDS v world.js): zem vždy, cestu, dekorácie a počasie, ak téma nie je v terr.keep; more s penou, rieky a mlyn ostanú
@@ -320,27 +360,6 @@ function buildScene(W, H, G, seed, themeIdx, clear, yard, terr, hd) {
           setH(px, py, pickRamp(TR.water, v, px, py));
         } else setH(px, py, pickRamp(TR.sand, 0.55 + (x - e + 5) * 0.06 + (hash2(px, py, 6) - 0.5) * 0.2, px, py));
       }
-    }
-    // loďka
-    const by = Math.round(H * 0.2), bx0 = 2;
-    if (R === 1) {
-      for (let x = 0; x < 11; x++) { set(bx0 + x, by, x === 0 || x === 10 ? K : WOOD[5]); set(bx0 + x, by + 1, x === 0 || x === 10 ? K : WOOD[3]); }
-      for (let x = 1; x < 10; x++) set(bx0 + x, by + 2, K);
-      for (let y = 1; y <= 9; y++) set(bx0 + 5, by - y, WOOD[2]);
-      for (let y = 2; y <= 8; y++) for (let x = 1; x <= Math.floor((y - 1) * 0.6); x++) set(bx0 + 5 + x, by - 10 + y, hexRGB(x === 1 ? '#c4b89e' : '#eee6cc'));
-    } else { // trup z dosiek s obrysom, tenký sťažeň, plachta so záhybom a tieňom pri sťažni
-      const ox = bx0 * R, oy = by * R, sailL = hexRGB('#eee6cc'), sailM = hexRGB('#d8ceb4'), sailD = hexRGB('#a8a088');
-      for (let j = 0; j < 6; j++) {
-        const x0 = Math.round(j * 0.8), x1 = 21 - Math.round(j * 0.8);
-        for (let i = x0; i <= x1; i++) setH(ox + i, oy + j, i === x0 || i === x1 || j === 5 ? K : j === 0 ? WOOD[6] : j === 2 ? WOOD[2] : WOOD[j < 2 ? 5 : 3]);
-      }
-      for (let i = 2; i < 20; i++) darkenH(ox + i, oy + 6, 0.7); // tieň trupu na vode
-      for (let j = 1; j <= 19; j++) setH(ox + 10, oy - j, WOOD[j % 4 === 0 ? 1 : 2]);
-      for (let j = 3; j <= 17; j++) {
-        const w = Math.floor((j - 2) * 0.62);
-        for (let i = 1; i <= w; i++) setH(ox + 10 + i, oy - 20 + j, i === w ? sailD : i <= 2 ? sailM : (i + j) % 7 === 0 ? sailM : sailL);
-      }
-      for (let i = 1; i <= Math.floor(15 * 0.62); i++) setH(ox + 10 + i, oy - 2, sailD); // spodný lem plachty
     }
     spawn = [Math.round(edge(0)) + 10, spawn[1]];
     seaX = y => edge(y) - 3; // hranica pevniny (piesok): pešo sa do mora nevojde

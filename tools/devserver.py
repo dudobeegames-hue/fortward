@@ -48,7 +48,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             lines = ["'use strict';",
                      '// Fortward – hrady (tábory) protivníka. Súbor zapisuje editor hradov (www/dev/castle-editor.html).',
                      '// Pre každú rasu a číslo misie v jej krajine (1 – posledná) zoznam stavieb: k = druh stavby rasy (CAMP_PIECES v js/camp.js),',
-                     '// c, r = ľavé horné políčko stavby v mriežke bojiska (stĺpec 0–10, riadok od hornej hrany),',
+                     '// alebo paving = dlažba (ozdoba na zemi, aj pod stavbami), c, r = ľavé horné políčko stavby v mriežke bojiska (stĺpec 0–10, riadok od hornej hrany),',
                      '// l = úroveň stavby 2–5 (chýba = úroveň 1), u = jednotka, ktorú liaheň vypúšťa (chýba = všetky druhy budovy).',
                      'const CASTLES = {']
             races = []

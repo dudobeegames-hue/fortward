@@ -676,7 +676,7 @@
   // V misii sa dá stavať / vylepšovať len to, čo je vyskúmané A na čo má hrad (radnica) v misii dosť vysokú úroveň (= číslo karty).
   // Položka: [druh, úroveň (0 = bez úrovne), cena, nepovinné, len pre rasu] – od 2026-11-18 sú všetky výskumy povinné
   const RES_DEF = [
-    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40, 0, 'human|orc'], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead'], ['barracks', 1, 120]], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
+    [['hall', 1, 0], ['tower', 1, 0], ['wall', 1, 0], ['pit', 1, 80], ['wallArcher', 0, 120], ['paving', 0, 40], ['mine', 1, 120], ['pitch', 1, 120, 0, 'orc|undead'], ['barracks', 1, 120]], // jedový kotol za orkov má aj 1. úroveň (treba ju vyskúmať, povinná ako všetky výskumy); baňa: každý hrad (TH1–5) odomyká jednu jej úroveň
     [['hall', 2, 400], ['tower', 2, 150], ['pitch', 2, 200], ['wall', 2, 150, 0, 'human|undead'], ['mine', 2, 200], ['workshop', 1, 200], ['pit', 2, 120], ['barracks', 2, 200], ['range', 1, 200]],
     [['hall', 3, 900], ['tower', 3, 300], ['pitch', 3, 300], ['mage', 3, 450], ['wall', 3, 300], ['firepit', 1, 250], ['pit', 3, 220],
       ['barracks', 3, 300], ['range', 2, 300], ['hedge', 0, 150, 0, 'human|orc'], ['mine', 3, 300], ['workshop', 2, 300], ['chapel', 1, 400],
@@ -722,7 +722,7 @@
     const k = resKindOf(id);
     return RES_BY[k] || resLevels(k)[0] || null;
   }
-  const has = id => { const r = resItemOf(id); return id === 'stake' ? isOrc() : (isUndead() && NO_UNDEAD.has(id)) || (isDesert() && NO_DESERT.has(id)) || (isElf() && id === 'icetower') ? false : r ? resHas(r.id) : st.tech.has(id); }; // nemŕtvi nemajú dlažbu ani živý plot
+  const has = id => { const r = resItemOf(id); return id === 'stake' ? isOrc() : (isUndead() && NO_UNDEAD.has(id)) || (isDesert() && NO_DESERT.has(id)) || (isElf() && id === 'icetower') ? false : r ? resHas(r.id) : st.tech.has(id); }; // nemŕtvi nemajú živý plot
   const needHall = id => { const r = resItemOf(id); return r ? r.c : 1; };          // úroveň hradu, ktorú vec v misii potrebuje
   const open = id => has(id) && (isAssault() || st.hallLvl >= needHall(id));     // dá sa práve teraz v misii použiť (pri útoku na hrad radnica nie je)
   const hallWord = () => isOrc() ? 'pevnosť' : isDesert() ? 'chrám' : isElf() ? 'strom' : 'hrad';
@@ -944,7 +944,8 @@
   const castleLay = m => {
     if (m <= HOME_PROVINCES || typeof CASTLES === 'undefined') return null;
     const C = CASTLES[campRace(m)];
-    return (C && C[isAssaultM(m) ? Math.max(...Object.keys(C)) : m - landOfMission(m).first + 1]) || null; // útok na hrad = posledná mapa rasy (aj v požičanej krajine)
+    const L = C && C[isAssaultM(m) ? Math.max(...Object.keys(C)) : m - landOfMission(m).first + 1]; // útok na hrad = posledná mapa rasy (aj v požičanej krajine)
+    return L && L.some(q => q.k !== 'paving') ? L : null; // prázdna mapa = misia bez hradu
   };
   const hasCamp = m => !!castleLay(m);
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
@@ -1448,10 +1449,10 @@
   function makeCamp() {
     if (st.endless) return null; // nekonečná obrana je bez tábora
     const race = campRace(), lay = castleLay(st.mission);
-    if (!lay || !lay.length) return null;
+    if (!lay || !lay.some(q => CAMP_PIECES[race][q.k])) return null;
     const pieces = CAMP_PIECES[race], mm = (1 + 0.2 * (diffM(st.mission) - HOME_PROVINCES - 1)) * TIERS[st.tier || 0].hp;
     return {
-      rocks: [],
+      rocks: [], race, paving: campPaving(lay),
       parts: lay.filter(q => pieces[q.k]).map((q, i) => {
         const pc = pieces[q.k], lvl = pc.fixed ? 1 : q.l || 1, hp = CAMP_ROLES[pc.role].hp * (pc.hp || 1) * mm * campHpMul(lvl), [w, h] = campSize(pc);
         return { kind: q.k, role: pc.role, skin: pc, units: pc.role === 'spawn' ? campUnits(pc, q) : null, lvl, c: q.c, r: q.r, x: tileX(q.c) + w * T / 2, y: tileY(q.r + h), hp, max: hp, cd: 3 + i * 1.5, flash: 0, fired: 0,
@@ -9178,6 +9179,7 @@
     if (playing) for (const f of st.blooms || []) drawBloomGround(f); // kvet druidky: na chvíľu premenená zem
     if (playing) drawDeadGround(); // kostnica: mŕtva zem okolo hradu (pod dlažbou a stavbami)
     if (playing) for (const key in st.paving) { const [pc, pr] = key.split(','); drawPaveCut(+pc, +pr, st.paving[key]); } // dlažba pod všetkým
+    if (playing && st.camp) drawCampPaving(g, st.camp.race, st.camp.paving, st.camp.parts.filter(o => o.hp > 0), G.gx0, G.gy0); // dlažba hradu protivníka
     if (playing && !isAssault()) drawOre(); // zlatá ruda (miesta pre bane)
     if (playing) { firepitN = 0; for (const b of st.blds) if (b.kind === 'firepit') firepitN++; }
     if (playing) for (const b of st.blds) if (TRAPS[b.kind]) drawPit(b, time); else if (b.kind === 'mud') drawMud(b); // pasce a bahno ležia na zemi
@@ -9472,6 +9474,7 @@
   const HUMAN_NAMES = {};
   for (const k in BUILD) HUMAN_NAMES[k] = { name: BUILD[k].name, short: BUILD[k].short, desc: BUILD[k].desc };
   const UNDEAD_NAMES = { // nemŕtvi: vlastné mená len pre vlastné stavby (ostatné zatiaľ ľudské)
+    paving: { name: 'Popraskané platne', short: 'Platne', desc: 'Tmavé náhrobné platne, na niektorých ešte svieti runa – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z opustenej veže lietajú šípy na hordu v dosahu' },
     ballista: { name: 'Kostnica', short: 'Kostnica', desc: 'Premení zem okolo hradu na mŕtvu – kto na nej padne, vstane ako slabý kostlivec a zdrží hordu. Nevylepšuje sa' },
     mage: { name: 'Zvonica smrti', short: 'Zvonica', desc: 'Zvon vyšle vlnu strachu – nepriatelia v dosahu cúvnu a chvíľu stoja; zraní len málo' },
@@ -9720,7 +9723,7 @@
   }
 
   // záložky stavebného panela (druhy stavieb); riadok záložiek a riadok označenej stavby majú rovnakú výšku, aby obrazovka neskákala
-  const NO_UNDEAD = new Set(['paving', 'hedge', 'mud']); // nemŕtvi nestavajú dlažbu ani živý plot
+  const NO_UNDEAD = new Set(['hedge', 'mud']); // nemŕtvi nestavajú živý plot
   const NO_DESERT = new Set(['hedge', 'icetower']); // púštni nemajú živý plot ani ľadový plameň (obelisk života sa neprepína)
   const BUILD_TABS = [
     { id: 'hall',    get name() { return isDesert() ? 'Chrám' : isElf() ? 'Strom' : 'Radnica'; }, kinds: ['paving', 'hedge', 'mud'] }, // hrdina (a oživenie) a ozdoby
@@ -10083,34 +10086,11 @@
   const PAVE = { paving: 1 };
   const isPave = k => !!PAVE[k];
   const drawPave = (ctx, x, y, type) => ctx.drawImage(paveAt(x, y, type), x, y, T, T);
-  const paveCache = {};
-  // dlažba pod hradbou (a pod vežou v rade hradieb) nesmie trčať spoza múru von: smerom od hradu sa oreže v strede múru, ak vedľajšie políčko
-  // nie je vydláždené; dnu (k hradu) sa oreže, len keď je dlažba iba na vonkajšej strane. Rovnako úzky pás pod pätou múru
-  function drawPaveCut(c, r, type) {
-    const o = occAt(c, r), x = tileX(c), y = tileY(r), wallish = (cc, rr) => { const q = occAt(cc, rr); return !!q && q !== HALL && !!JOINERS[q.kind]; };
-    if (!o || o === HALL || !JOINERS[o.kind] || (o.kind !== 'wall' && !(wallish(c, r - 1) || wallish(c, r + 1) || wallish(c - 1, r) || wallish(c + 1, r)))) { drawPave(g, x, y, type); return; }
-    const pv = (cc, rr) => !!st.paving[cc + ',' + rr], arm = d => o.kind === 'wall' && joins(c + d, r); // arm: vodorovný úsek dlažbu zakryje
-    const left = pv(c - 1, r) || arm(-1), right = pv(c + 1, r) || arm(1), mid = G.hc0 + 1;
-    const L = left || (!right && c > mid), R = right || (!left && c <= mid); // nič vydláždené vedľa: ostane strana k hradu
-    const x0 = L ? 0 : T / 2, x1 = R ? T : T / 2, h = pv(c, r + 1) || occAt(c, r + 1) ? T : T - 3;
-    const im = paveAt(x, y, type), k = im.width / T;
-    g.drawImage(im, x0 * k, 0, (x1 - x0) * k, h * k, x + x0, y, x1 - x0, h);
+  function drawPaveCut(c, r, type) { // pod hradbami sa oreže (drawPaveTile v scene.js)
+    const x = tileX(c), y = tileY(r), kind = (cc, rr) => { const o = occAt(cc, rr); return !o ? null : o === HALL ? 'other' : o.kind === 'wall' ? 'wall' : JOINERS[o.kind] ? 'join' : 'other'; };
+    drawPaveTile(g, paveAt(x, y, type), x, y, c, r, G.hc0 + 1, kind, (cc, rr) => !!st.paving[cc + ',' + rr], joins);
   }
-  function paveAt(px, py, type) { // plátno dlaždice na bode (px, py); kresliť cez drawPave (jemná kresba má plátno 2×)
-    type = type || 1;
-    const orc = BUILD_RACE === 'orc', desert = PLAY_RACE === 'desert', elf = PLAY_RACE === 'elf', key = (orc ? 'o' : desert ? 'd' : elf ? 'e' : '') + type + ':' + px + ',' + py; // púštni: pieskovcové kvádre
-    if (paveCache[key]) return paveCache[key];
-    const S = 2 * T; // dlažba aj orkské dosky v jemnej kresbe (2 pixely na bod); hra ju kreslí na T × T bodov
-    const c = document.createElement('canvas'); c.width = S; c.height = S;
-    const x2 = c.getContext('2d'), id = x2.createImageData(S, S);
-    const put = (x, y, rgb) => { const k = (y * S + x) * 4; id.data[k] = rgb[0]; id.data[k + 1] = rgb[1]; id.data[k + 2] = rgb[2]; id.data[k + 3] = 255; };
-    if (orc) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, plankRGB2(2 * px + x, 2 * py + y));
-    else if (desert) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, sandPaveRGB(2 * px + x, 2 * py + y));
-    else if (elf) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, elfPaveRGB(2 * px + x, 2 * py + y)); // elfovia: krémové kamene v machu
-    else for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, paveRGB(2 * px + x, 2 * py + y));
-    x2.putImageData(id, 0, 0);
-    return (paveCache[key] = c);
-  }
+  const paveAt = (px, py) => paveTile(BUILD_RACE === 'orc' ? 'orc' : PLAY_RACE, px, py); // plátno dlaždice na bode (px, py); kresliť cez drawPave (plátno 2×)
   // ťuk dlažbou: na prázdne políčko ju položí, rovnakú zoberie (vráti zlato), iný druh zadarmo vymení
   function placePaving(c, r, kind) {
     kind = kind || 'paving';
@@ -10119,7 +10099,7 @@
     if (cur === type) { snapshot(); delete st.paving[key]; st.gold += dc; AUDIO.play('sell'); renderBuild(); return true; } // druhý ťuk dlažbu zoberie
     if (!cur && st.gold < dc) { toast('Nedostatok zlata'); AUDIO.play('deny'); return false; }
     snapshot(); st.paving[key] = type; if (!cur) st.gold -= dc; AUDIO.play('build');
-    for (let k = 0; k < 5; k++) part(tileX(c) + 8 + (Math.random() - 0.5) * 12, tileY(r) + 10, (Math.random() - 0.5) * 20, -Math.random() * 14, 0.35, BUILD_RACE === 'orc' ? '#c08848' : isElf() ? '#cfc6a8' : '#a0a0aa', 60);
+    for (let k = 0; k < 5; k++) part(tileX(c) + 8 + (Math.random() - 0.5) * 12, tileY(r) + 10, (Math.random() - 0.5) * 20, -Math.random() * 14, 0.35, BUILD_RACE === 'orc' ? '#c08848' : isElf() ? '#cfc6a8' : isUndead() ? '#555566' : '#a0a0aa', 60);
     renderBuild();
     return true;
   }
@@ -10855,7 +10835,7 @@
   const castlePrev = {};
   function castlePreview(m) {
     const race = campRace(m), lay = castleLay(m);
-    if (!lay || !lay.length) return null;
+    if (!lay || !lay.some(q => CAMP_PIECES[race][q.k])) return null;
     const key = landRace() + ':' + race + ':' + m + ':' + W; // poradie území (aj krajina misie m) závisí od rasy hráča
     if (castlePrev[key]) return castlePrev[key];
     const { g2 } = fieldGeom(m), sc = sceneFor(m), pieces = CAMP_PIECES[race];
@@ -10867,6 +10847,7 @@
     const y0 = Math.max(0, Math.floor(Math.min(...parts.map(o => o.y - o.skin.spr(o, 0).h + (o.skin.dy || 0))) - 4));
     const c = document.createElement('canvas'); c.width = W; c.height = Math.min(sc.bg.height / sc.R, Math.max(...parts.map(o => o.y)) + 10) - y0;
     const x = c.getContext('2d'); x.translate(0, -y0); x.drawImage(sc.bg, 0, 0, sc.bg.width / sc.R, sc.bg.height / sc.R);
+    drawCampPaving(x, race, campPaving(lay), lay.filter(q => pieces[q.k]), g2.gx0, g2.gy0);
     for (const o of parts) { const sp = o.skin.spr(o, 0); campWallSlices(x, o, o.bld, o.x - T / 2, o.y, pieces.wall); x.drawImage(sp.c, Math.round(o.x - sp.w / 2), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h); }
     return (castlePrev[key] = c.toDataURL());
   }

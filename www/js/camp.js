@@ -144,6 +144,7 @@ const CAMP_EXTRA = 0.45; // misie s táborom majú bojisko o 45 % vyššie ako o
 function campClearRects(list, G) {
   const out = [];
   for (const q of list || []) {
+    if (q.k === 'paving') { out.push([G.gx0 + q.c * G.T - 2, G.gy0 + q.r * G.T - 2, G.gx0 + (q.c + 1) * G.T + 2, G.gy0 + (q.r + 1) * G.T + 2]); continue; }
     const pc = CAMP_PIECES.orc[q.k] || CAMP_PIECES.human[q.k], [w, h] = pc ? campSize(pc) : [1, 1];
     out.push([G.gx0 + q.c * G.T - 3, G.gy0 + (q.r + h) * G.T - 38, G.gx0 + (q.c + w) * G.T + 3, G.gy0 + (q.r + h) * G.T + 3]);
   }
@@ -155,10 +156,20 @@ const CAMP_JOIN = { wall: 1, gatehouse: 1, tower: 1, mage: 1, icetower: 1, pitch
 const CAMP_WALLS = { wall: 1, gatehouse: 1 }; // tieto potrebujú masku spojení
 // list = stavby hradu ({k|kind, c, r}); vráti masku spojení 1 hore, 2 vpravo, 4 dole, 8 vľavo
 const campKindOf = o => o.k || o.kind;
-const campAt = (list, c, r) => list.find(o => { const pc = CAMP_PIECES.human[campKindOf(o)] || CAMP_PIECES.orc[campKindOf(o)], [w, h] = pc ? campSize(pc) : [1, 1]; return c >= o.c && c < o.c + w && r >= o.r && r < o.r + h; });
+const campAt = (list, c, r) => list.find(o => { if (o.k === 'paving') return false; const pc = CAMP_PIECES.human[campKindOf(o)] || CAMP_PIECES.orc[campKindOf(o)], [w, h] = pc ? campSize(pc) : [1, 1]; return c >= o.c && c < o.c + w && r >= o.r && r < o.r + h; });
 function campWallMask(list, q) {
   const j = (c, r, vert) => { const o = campAt(list, c, r); return !!o && !!CAMP_JOIN[campKindOf(o)] && !(vert && campKindOf(o) === 'hall'); };
   return (j(q.c, q.r - 1, true) ? 1 : 0) | (j(q.c + 1, q.r) ? 2 : 0) | (j(q.c, q.r + 1, true) ? 4 : 0) | (j(q.c - 1, q.r) ? 8 : 0);
+}
+// dlažba hradu ({k: 'paving', c, r} v zozname stavieb): leží na zemi aj pod stavbami, vzhľad podľa rasy; parts = stojace stavby
+const CAMP_PAVE = { human: 'Kamenná dlažba', orc: 'Drevené dosky', undead: 'Popraskané platne', desert: 'Pieskovcová dlažba', elf: 'Machová dlažba' };
+const campPaving = list => (list || []).filter(q => q.k === 'paving');
+function drawCampPaving(ctx, race, paves, parts, gx0, gy0) {
+  if (!paves.length) return;
+  const T = 16, set = new Set(paves.map(q => q.c + ',' + q.r)), pv = (c, r) => set.has(c + ',' + r), hall = parts.find(o => campKindOf(o) === 'hall'), mid = hall ? hall.c + 1 : 5;
+  const kind = (c, r) => { const o = campAt(parts, c, r), k = o && campKindOf(o); return !o ? null : CAMP_WALLS[k] ? 'wall' : CAMP_JOIN[k] && k !== 'hall' ? 'join' : 'other'; };
+  const arm = (c, r) => { const o = campAt(parts, c, r); return !!o && !!CAMP_JOIN[campKindOf(o)]; };
+  for (const q of paves) { const x = gx0 + q.c * T, y = gy0 + q.r * T; drawPaveTile(ctx, paveTile(race, x, y), x, y, q.c, q.r, mid, kind, pv, arm); }
 }
 // napojenie hradby na susednú vežu či radnicu vľavo/vpravo (2 vpravo, 8 vľavo): tam sa hradba dokreslí prúžkom
 // až do susedného políčka, inak by medzi hradbou a užšou vežou ostala medzera (ako pri hradbách hráča v hre)
