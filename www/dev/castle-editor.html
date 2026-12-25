@@ -58,7 +58,6 @@
 <body>
 <header>
   <h1>Editor hradov</h1>
-  <div class="grp"><span>Hrad</span><span id="missions"></span></div>
   <div class="grp"><span>Protivník</span><button data-race="human">Ľudia</button><button data-race="orc">Orkovia</button><button data-race="undead">Nemŕtvi</button><button data-race="desert">Púštni</button><button data-race="elf">Elfovia</button></div>
   <div class="grp">
     <button id="copyBtn" title="Skopíruje hrad z inej misie do tejto">Kopírovať z misie…</button>
@@ -72,7 +71,7 @@
   <span id="status"></span>
 </header>
 <main>
-  <div><div class="box" style="margin-bottom:8px;max-width:404px"><h2>Misie s týmto hradom (klik ukáže krajinu)</h2><div id="views" style="display:flex;flex-wrap:wrap;gap:4px;font-size:12px"></div></div>
+  <div><div class="box" style="margin-bottom:8px;max-width:404px"><h2 id="land"></h2><div id="missions" style="display:flex;flex-wrap:wrap;gap:4px;font-size:12px"></div><div id="mNote" class="help" style="margin-top:6px"></div></div>
   <div id="wrap"><canvas id="field"></canvas></div></div>
   <aside>
     <div class="box"><h2>Stavby protivníka</h2><div id="palette"></div></div>
@@ -89,9 +88,9 @@
       na iné políčko. <kbd>Delete</kbd> / pravé tlačidlo zmaže, šípky posúvajú o políčko, <kbd>+</kbd> / <kbd>-</kbd> mení úroveň vybranej stavby, <kbd>Esc</kbd> zruší výber.</p>
       <p><b>Úrovne</b> fungujú ako v hre: každá ďalšia úroveň dá stavbe +35 % zdravia, vežiam a katapultom +40 % sily striel.
       Ľudské veže, hradby, brány a radnica menia aj vzhľad; pri ostatných je úroveň napísaná číslom. Červené políčka úrovne = silnejšia, než akú má hráč v tej misii.</p>
-      <p>Stavby v dosahu veží hráča budú pod paľbou hneď od začiatku. <b>Hrady 6–9</b> sú tábory (cudzí ostrov ich má aj v misiách 1–5 dookola),
-      <b>hrad 10</b> je posledná misia krajiny. Hrady rasy sa použijú v jej krajine: ľudia na Ostrove ľudí, orkovia v Oblasti orkov, nemŕtvi na Popolavom ostrove,
-      púštni na Piesočnom ostrove a elfovia na Pralesnom ostrove. Severná krajina a Ostrov roja si zatiaľ požičiavajú orkské hrady (za orkov ľudské).</p>
+      <p>Stavby v dosahu veží hráča budú pod paľbou hneď od začiatku. <b>Každá misia má vlastnú mapu</b>, zmena jednej
+      nemení ostatné. Hrady rasy sa použijú v jej krajine: ľudia na Ostrove ľudí, orkovia v Oblasti orkov, nemŕtvi na Popolavom ostrove,
+      púštni na Piesočnom ostrove a elfovia na Pralesnom ostrove. Severná krajina a Ostrov roja si zatiaľ požičiavajú mapy orkov (za orkov mapy ľudí).</p>
     </div>
   </aside>
 </main>

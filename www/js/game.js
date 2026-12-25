@@ -939,12 +939,12 @@
   const isAssaultM = m => !!missionDef(m).assault;
   const dispNum = m => m - landOfMission(m).first + 1; // číslo misie v rámci územia
   const landDone = id => { const l = landById(id); return !!l && st.unlocked > landLast(l); };
-  // rozloženie tábora z editora hradov (misie mimo domovského ostrova si ho požičiavajú)
-  // prvých 5 misií hry (vlastné územie rasy) je obrana bez tábora; domovský ostrov za cudziu rasu: tábory 6–9 dookola, hrad 10
+  // rozloženie tábora z editora hradov: každá misia krajiny má vlastnú mapu (sever a roj si požičiavajú mapy orkov, za orkov ľudí)
+  // prvých 5 misií hry (vlastné územie rasy) je obrana bez tábora
   const castleLay = m => {
     if (m <= HOME_PROVINCES || typeof CASTLES === 'undefined') return null;
-    const l = landOfMission(m), k = m - l.first + 1, C = CASTLES[campRace(m)];
-    return (C && C[missionDef(m).castle || (k > HOME_PROVINCES ? k : 6 + (k - 1) % 4)]) || null;
+    const C = CASTLES[campRace(m)];
+    return (C && C[isAssaultM(m) ? Math.max(...Object.keys(C)) : m - landOfMission(m).first + 1]) || null; // útok na hrad = posledná mapa rasy (aj v požičanej krajine)
   };
   const hasCamp = m => !!castleLay(m);
   // jednotky hráča za orkov: rovnaké roly, orkský vzhľad (rytier → ork, kopijník → surovec, jazdec → vlčí jazdec, …)
@@ -9486,6 +9486,7 @@
   };
   const wunit = type => isDesert() && type === 'archer' ? Object.assign({}, WUNIT[type], { name: 'Puškár' }) : WUNIT[type]; // strelec na hradbe: za púštnych puškár
   const ELF_NAMES = { // elfovia: vlastné mená len pre vlastné stavby
+    paving: { name: 'Machová dlažba', short: 'Dlažba', desc: 'Oblé svetlé kamene, medzi ktorými rastie mach a drobné kvietky – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
     barracks: { desc: 'Posiela listových strážcov proti horde. Od 7. misie môžu namiesto nich vychádzať glejvári, ktorí sekajú viacerých naraz (prepína sa v ponuke)' },
     range: { desc: 'Vysiela elfských lukostrelcov – držia sa za strážcami, dostrelia najďalej zo všetkých rás a každý tretí výstrel sú dva šípy' },
     stables: { desc: 'Vysiela jazdcov na jeleňoch – rýchlo obídu líniu a idú po strelcoch a šamanoch. Prvý bod kopijou po rozbehu nepriateľa odhodí' },
@@ -10097,7 +10098,7 @@
   }
   function paveAt(px, py, type) { // plátno dlaždice na bode (px, py); kresliť cez drawPave (jemná kresba má plátno 2×)
     type = type || 1;
-    const orc = BUILD_RACE === 'orc', desert = PLAY_RACE === 'desert', key = (orc ? 'o' : desert ? 'd' : '') + type + ':' + px + ',' + py; // púštni: pieskovcové kvádre
+    const orc = BUILD_RACE === 'orc', desert = PLAY_RACE === 'desert', elf = PLAY_RACE === 'elf', key = (orc ? 'o' : desert ? 'd' : elf ? 'e' : '') + type + ':' + px + ',' + py; // púštni: pieskovcové kvádre
     if (paveCache[key]) return paveCache[key];
     const S = 2 * T; // dlažba aj orkské dosky v jemnej kresbe (2 pixely na bod); hra ju kreslí na T × T bodov
     const c = document.createElement('canvas'); c.width = S; c.height = S;
@@ -10105,6 +10106,7 @@
     const put = (x, y, rgb) => { const k = (y * S + x) * 4; id.data[k] = rgb[0]; id.data[k + 1] = rgb[1]; id.data[k + 2] = rgb[2]; id.data[k + 3] = 255; };
     if (orc) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, plankRGB2(2 * px + x, 2 * py + y));
     else if (desert) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, sandPaveRGB(2 * px + x, 2 * py + y));
+    else if (elf) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, elfPaveRGB(2 * px + x, 2 * py + y)); // elfovia: krémové kamene v machu
     else for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(x, y, paveRGB(2 * px + x, 2 * py + y));
     x2.putImageData(id, 0, 0);
     return (paveCache[key] = c);
@@ -10117,7 +10119,7 @@
     if (cur === type) { snapshot(); delete st.paving[key]; st.gold += dc; AUDIO.play('sell'); renderBuild(); return true; } // druhý ťuk dlažbu zoberie
     if (!cur && st.gold < dc) { toast('Nedostatok zlata'); AUDIO.play('deny'); return false; }
     snapshot(); st.paving[key] = type; if (!cur) st.gold -= dc; AUDIO.play('build');
-    for (let k = 0; k < 5; k++) part(tileX(c) + 8 + (Math.random() - 0.5) * 12, tileY(r) + 10, (Math.random() - 0.5) * 20, -Math.random() * 14, 0.35, BUILD_RACE === 'orc' ? '#c08848' : '#a0a0aa', 60);
+    for (let k = 0; k < 5; k++) part(tileX(c) + 8 + (Math.random() - 0.5) * 12, tileY(r) + 10, (Math.random() - 0.5) * 20, -Math.random() * 14, 0.35, BUILD_RACE === 'orc' ? '#c08848' : isElf() ? '#cfc6a8' : '#a0a0aa', 60);
     renderBuild();
     return true;
   }

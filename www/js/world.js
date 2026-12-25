@@ -84,8 +84,7 @@ orderLands('human');
 // plavebná trasa: loď pláva z predchádzajúceho územia v poradí rasy
 const seaFrom = to => { const i = LANDS.findIndex(l => l.id === to); return i > 0 ? LANDS[i - 1].id : LANDS[0].id; };
 
-// misie mimo domovského ostrova: theme = krajina bojiska (index do THEMES v scene.js), castle = rozloženie tábora z editora hradov
-// (zatiaľ požičané z misií domovského ostrova), giants = obri v poslednej vlne, posledná misia územia = útok na hrad
+// misie mimo domovského ostrova: theme = krajina bojiska (index do THEMES v scene.js), giants = obri v poslednej vlne, posledná misia územia = útok na hrad
 const WORLD_MISSIONS = (() => { // misie území mimo ostrova ľudí podľa id územia (index = poradie misie v území)
   const L = [
     // Oblasť orkov: tri ostrovy a ostrovček, posledná misia = náčelníkov tábor (hlavné mesto orkov); desc = pohľad orkov, fdesc = pohľad útočníka
@@ -117,8 +116,8 @@ const WORLD_MISSIONS = (() => { // misie území mimo ostrova ľudí podľa id �
     const last = i === d.names.length - 1;
     const desc = d.desc.length === d.names.length ? d.desc[i] : last ? d.desc[d.desc.length - 1] : d.split && i >= d.split ? d.desc[1] : d.desc[0];
     const f = d.fdesc ? { fdesc: d.fdesc[i] } : {};
-    arr.push(last ? Object.assign({ name, desc, theme: d.last, castle: 10, assault: true }, f)
-      : Object.assign({ name, desc, theme: d.themes[i % d.themes.length], castle: 6 + (i % 4) }, f, i % 3 === 2 ? { giants: { 10: [i % 2 ? 'mammoth' : 'giantRam'] } } : {}));
+    arr.push(last ? Object.assign({ name, desc, theme: d.last, assault: true }, f)
+      : Object.assign({ name, desc, theme: d.themes[i % d.themes.length] }, f, i % 3 === 2 ? { giants: { 10: [i % 2 ? 'mammoth' : 'giantRam'] } } : {}));
   }); });
   return out;
 })();

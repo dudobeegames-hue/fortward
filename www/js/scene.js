@@ -123,6 +123,38 @@ function plankRGB2(X, Y) {
   return pickRamp(PLANK2, Math.max(0, Math.min(1, v)), X, Y);
 }
 
+// elfská dlažba v jemnej kresbe: oblé krémové kamene rôznych tvarov, medzi nimi mach s drobnými kvietkami; na niektorých leží spadnutý list.
+// Kameň = najbližšie semienko v rozhádzanej mriežke; počíta sa z polohy, takže políčka na seba plynulo nadväzujú
+const ELF_STONE = ['#666655', '#888877', '#999988', '#aaaa88', '#bbbb99', '#ccccaa', '#ddddbb'].map(hexRGB);
+const ELF_MOSS = ['#1e3c1c', '#2c5426', '#3e6e30', '#568a3c'].map(hexRGB);
+const ELF_BLOOM = ['#ffffff', '#f4a8cc', '#f8d048'].map(hexRGB), ELF_LEAF = ['#4a7a2e', '#7aa83e', '#c89a30'].map(hexRGB);
+const EPW = 9, EPH = 8; // rozstup kameňov v pixeloch jemnej kresby
+function elfStone(X, Y) { // [stĺpec, riadok, stred x, stred y] kameňa, alebo null = mach v škáre
+  const c = Math.floor(X / EPW), r = Math.floor(Y / EPH); let a = 1e9, b = 1e9, best = null;
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    const cc = c + i, rr = r + j, sx = (cc + 0.5 + (rr & 1 ? 0.25 : -0.25) + (hash2(cc, rr, 41) - 0.5) * 0.6) * EPW, sy = (rr + 0.5 + (hash2(cc, rr, 42) - 0.5) * 0.6) * EPH;
+    const d = Math.hypot(X - sx, (Y - sy) * 1.1);
+    if (d < a) { b = a; a = d; best = [cc, rr, Math.round(sx), Math.round(sy)]; } else if (d < b) b = d;
+  }
+  return b - a < 1.5 ? null : best;
+}
+function elfPaveRGB(X, Y) {
+  const q = elfStone(X, Y);
+  if (!q) {
+    if (hash2(X, Y, 45) > 0.985) return ELF_BLOOM[Math.floor(hash2(X, Y, 46) * 3)]; // kvietok
+    return ELF_MOSS[Math.min(3, Math.floor(hash2(X, Y, 44) * 2.2 + (elfStone(X, Y - 1) ? 0 : 1.2)))]; // pod kameňom je mach v tieni
+  }
+  const [c, r, sx, sy] = q, dx = X - sx, dy = Y - sy;
+  if (hash2(c, r, 47) > 0.93) { // spadnutý list: šikmé 3 × 2 pixely so stopkou
+    const L = ELF_LEAF, k = hash2(c, r, 48) > 0.6 ? 2 : 1;
+    if ((dy === 0 && (dx === 0 || dx === 1)) || (dy === -1 && (dx === 1 || dx === 2))) return dy ? L[k] : L[k === 2 ? 2 : 0];
+  }
+  let v = 0.58 + (hash2(c, r, 43) - 0.5) * 0.26 + (hash2(X, Y, 49) - 0.5) * 0.1;
+  if (!elfStone(X, Y + 1) || !elfStone(X + 1, Y)) v -= 0.24; // zatienená spodná a pravá hrana
+  else if (!elfStone(X, Y - 1) || !elfStone(X - 1, Y)) v += 0.2; // svetlá horná a ľavá
+  return pickRamp(ELF_STONE, Math.max(0, Math.min(1, v)), X, Y);
+}
+
 // kamenná dlažba v jemnej kresbe (pixel X, Y = 2 × bod hry): tehlička 6 × 5 pixelov (polovica starej), škára 1 px, svetlá horná a ľavá hrana,
 // zatienená spodná a pravá; počíta sa z polohy, takže dlažba hráča a nádvorie radnice na seba nadväzujú
 function paveRGB(X, Y) {

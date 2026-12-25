@@ -1,6 +1,6 @@
 'use strict';
-// Fortward – editor hradov: hrady protivníka pre misie 6–10 sa stavajú do mriežky bojiska ako budovy v hre
-// a ukladajú cez dev server (POST /castles) do js/castles.js.
+// Fortward – editor hradov: hrad protivníka pre každú misiu krajiny rasy sa stavia do mriežky bojiska ako budovy v hre
+// a ukladá cez dev server (POST /castles) do js/castles.js.
 (() => {
   // bojisko najnižšieho telefónu (11 stĺpcov mriežky, políčko 16 px), predĺžené ako v misiách s táborom: hrad je hore,
   // na vyššom displeji je od zóny hráča ďalej, takže čo sa zmestí tu, nezasiahne do zóny nikde
@@ -36,12 +36,12 @@
   }
   migrate(data);
   // záloha neuložených zmien v prehliadači (keby nebežal dev server alebo sa okno zavrelo)
-  const DRAFT = 'fortward-castle-draft';
+  const DRAFT = 'fortward-castle-draft2'; // 2 = každá misia má vlastnú mapu (stará záloha mala len hrady 6–10)
   const saveDraft = () => { try { localStorage.setItem(DRAFT, JSON.stringify(data)); } catch (e) { /* bez zálohy */ } };
   const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) { /* bez zálohy */ } };
   let draft = null;
   try { draft = localStorage.getItem(DRAFT); } catch (e) { /* bez zálohy */ }
-  let mission = 6, race = 'orc', view = 0, tool = null, sel = null, drag = null, dirty = false, scene = null, hover = null;
+  let mission = 1, race = 'human', tool = null, sel = null, drag = null, dirty = false, scene = null, hover = null;
   const lay = () => (data[race][mission] = data[race][mission] || []);
   const $ = id => document.getElementById(id);
   const pcOf = q => CAMP_PIECES[race][q.k];
@@ -60,22 +60,14 @@
     setDirty(true); renderAll();
   }
 
-  // hrad k (6–10) a krajina rasy: názvy podľa misií Ostrova ľudí, krajina (zem, cesty, ozdoby) podľa územia rasy ako v hre
+  // mission = poradie misie v krajine rasy (1 – posledná); každá má vlastnú mapu, názov a krajinu ako v hre
   const RACE_NAME = { human: 'ľudia', orc: 'orkovia', undead: 'nemŕtvi', desert: 'púštni', elf: 'elfovia' };
-  // misie sveta, v ktorých stojí hrad m tejto rasy: [{ l: krajina, i: poradie misie v nej }] – ako castleLay a campRace v game.js;
-  // krajiny bez vlastných hradov (sever, roj) si požičiavajú orkské
-  const landsOf = r => LANDS_BASE.filter(l => l.race === r || (r === 'orc' && !CAMP_PIECES[l.race]));
-  const castleOf = (l, i) => (!l.home && WORLD_MISSIONS[l.id][i].castle) || (i >= HOME_PROVINCES ? i + 1 : 6 + i % 4);
-  function missionsOf(m, r = race) {
-    const out = [];
-    for (const l of landsOf(r)) for (let i = 0; i < l.count; i++) if (castleOf(l, i) === m) out.push({ l, i });
-    return out.sort((a, b) => (b.l.race === r) - (a.l.race === r) || (m === 10 ? 0 : (b.i >= HOME_PROVINCES) - (a.i >= HOME_PROVINCES))); // najprv vlastná krajina a misie, kde hrad stojí vždy
-  }
-  const curMis = () => { const L = missionsOf(mission); return L[Math.min(view, L.length - 1)]; };
-  const nameOf = q => (q.l.home ? MISSIONS : WORLD_MISSIONS[q.l.id])[q.i].name;
-  const mName = (m, r) => { const q = missionsOf(m, r)[0]; return q ? nameOf(q) : 'hrad ' + m; };
-  // téma bojiska ako v hre (sceneFor v game.js): ostrov ľudí má HOME_THEMES, ostatné územia tému svojej misie; view = ktorá z misií s týmto hradom
-  function buildField() { const { l, i } = curMis(); scene = buildScene(W, H, G, 7 + (l.home ? i + 1 : l.first + i) * 13, l.home ? HOME_THEMES[i] : WORLD_MISSIONS[l.id][i].theme, campClearRects(lay(), G), 'none', l.terrain, true); }
+  const landOf = (r = race) => LANDS_BASE.find(l => l.race === r);
+  const mDef = m => { const l = landOf(); return (l.home ? MISSIONS : WORLD_MISSIONS[l.id])[m - 1]; };
+  // najnižšie číslo misie v celej hre: 1–5 má hrad, len keď krajinu napadne iná rasa (tá má najprv aspoň 8 misií doma)
+  const gameNo = m => m > HOME_PROVINCES ? m : 8 + m;
+  // téma bojiska ako v hre (sceneFor v game.js): ostrov ľudí má HOME_THEMES, ostatné územia tému svojej misie
+  function buildField() { const l = landOf(), i = mission - 1; scene = buildScene(W, H, G, 7 + (l.home ? i + 1 : l.first + i) * 13, l.home ? HOME_THEMES[i] : mDef(mission).theme, campClearRects(lay(), G), 'none', l.terrain, true); }
   let sceneTimer = 0; // po zmene hradu sa krajina prekreslí (pod stavbami nebudú stromy ani skaly)
   const rebuildSoon = () => { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { buildField(); draw(); if (dirty) saveDraft(); }, 200); };
 
@@ -161,7 +153,7 @@
     const k = sel ? sel.k : tool, pc = k && CAMP_PIECES[race][k];
     if (!pc) { $('info').textContent = 'Ťukni na stavbu v palete a potom na políčko bojiska.'; return; }
     const r = CAMP_ROLES[pc.role], [w, h] = campSize(pc);
-    const L = sel ? lvlOf(sel) : 1, same = sel ? lay().filter(q => q.k === sel.k) : [], pl = playerLvlAt(mission);
+    const L = sel ? lvlOf(sel) : 1, same = sel ? lay().filter(q => q.k === sel.k) : [], pl = playerLvlAt(gameNo(mission));
     const power = pc.role === 'tower' || pc.role === 'bombard' ? ' · sila striel ×' + campPowMul(L).toFixed(1) : pc.role === 'totem' ? ' · liečenie ×' + (1 + 0.25 * (L - 1)).toFixed(2) : '';
     $('info').innerHTML = '<b>' + pc.name + (sel ? ' · úr. ' + L : '') + '</b> – ' + ROLE_NAME[pc.role] + (pc.role === 'spawn' ? ' (' + unitTxt(pc, sel) + ')' : '') + '<br>' + r.what +
       '<br>zdravie ' + Math.round(r.hp * (pc.hp || 1) * campHpMul(L)) + ' (+20 % za každú ďalšiu misiu)' + power + ' · zlato za zničenie ' + r.gold + ' · veľkosť ' + w + '×' + h + ' políčok' +
@@ -183,7 +175,7 @@
     }
   }
   function renderList() {
-    $('mLabel').textContent = mission + ' – ' + nameOf(curMis()) + ' (' + RACE_NAME[race] + ')';
+    $('mLabel').textContent = mission + ' – ' + mDef(mission).name + ' (' + RACE_NAME[race] + ')';
     const list = $('list'); list.innerHTML = '';
     const L = lay();
     if (!L.length) list.innerHTML = '<span class="help">Hrad je prázdny – v misii nebude tábor.</span>';
@@ -201,22 +193,16 @@
       (units.length ? '<br>z tábora vychádzajú: ' + units.join(', ') + ' – ostatné druhy prichádzajú zhora' : '<br>tábor nemá liahne – všetky jednotky prichádzajú zhora') : '';
   }
   function renderMissions() {
-    const box = $('missions'); box.innerHTML = '';
-    for (let m = HOME_PROVINCES + 1; m <= HOME_PROVINCES + 5; m++) {
-      const bt = document.createElement('button'); bt.textContent = m; bt.title = mName(m) + (data[race][m] && data[race][m].length ? '' : ' (prázdny)');
+    const box = $('missions'), l = landOf(); box.innerHTML = '';
+    $('land').textContent = l.name + ' – ' + l.count + ' máp';
+    for (let m = 1; m <= l.count; m++) {
+      const bt = document.createElement('button'), n = (data[race][m] || []).length; bt.textContent = m + '. ' + mDef(m).name + (n ? '' : ' (prázdna)');
       bt.className = m === mission ? 'on' : '';
-      bt.onclick = () => { mission = m; view = 0; sel = null; buildField(); renderAll(); };
+      bt.onclick = () => { mission = m; sel = null; buildField(); renderAll(); };
       box.appendChild(bt);
     }
+    $('mNote').textContent = mission <= HOME_PROVINCES ? 'Misie 1–5: hrad tu stojí, keď krajinu napadne iná rasa. Keď hráš za túto rasu, sú to obranné misie bez hradu.' : mission === l.count ? 'Posledná misia: útok na hrad.' : 'Hrad tu stojí vždy.';
     for (const bt of document.querySelectorAll('[data-race]')) bt.className = bt.dataset.race === race ? 'on' : '';
-    const vb = $('views'); vb.innerHTML = ''; // misie, v ktorých hrad stojí: klik ukáže ich krajinu
-    missionsOf(mission).forEach((q, k) => {
-      const bt = document.createElement('button'); bt.textContent = (q.i + 1) + '. ' + nameOf(q); bt.className = k === Math.min(view, missionsOf(mission).length - 1) ? 'on' : '';
-      bt.title = q.l.name + (q.i < HOME_PROVINCES ? ' – hrad tu stojí, len keď to nie je prvé územie hráča' : '');
-      bt.onclick = () => { view = k; buildField(); renderAll(); };
-      if (q.l.race !== race) bt.textContent += ' (' + q.l.name + ')';
-      vb.appendChild(bt);
-    });
   }
   function renderAll() { renderMissions(); renderPalette(); renderInfo(); renderList(); draw(); }
 
@@ -262,10 +248,10 @@
   });
 
   // ---- tlačidlá ----
-  for (const bt of document.querySelectorAll('[data-race]')) bt.onclick = () => { race = bt.dataset.race; view = 0; tool = null; sel = null; buildField(); renderAll(); };
+  for (const bt of document.querySelectorAll('[data-race]')) bt.onclick = () => { race = bt.dataset.race; mission = Math.min(mission, landOf().count); tool = null; sel = null; buildField(); renderAll(); };
   $('clearBtn').onclick = () => { if (!lay().length || !confirm('Vymazať celý hrad misie ' + mission + '?')) return; data[race][mission] = []; sel = null; setDirty(true); renderAll(); };
   $('copyBtn').onclick = () => {
-    const a = prompt('Z ktorého hradu skopírovať (' + (HOME_PROVINCES + 1) + '–' + (HOME_PROVINCES + 5) + '; inej rasy napr. orc 7, human 10, undead 8, desert 9, elf 6)?') || '', mm = a.match(/^\s*(orc|human|undead|desert|elf)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
+    const a = prompt('Z ktorého hradu skopírovať (číslo misie 1–' + landOf().count + '; inej rasy napr. orc 7, human 10, undead 8, desert 9, elf 6)?') || '', mm = a.match(/^\s*(orc|human|undead|desert|elf)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
     if (!(data[fr] && data[fr][m] && data[fr][m].length) || (m === mission && fr === race)) { status('Hrad ' + (a || '?') + ' je prázdny'); return; }
     data[race][mission] = data[fr][m].filter(q => CAMP_PIECES[race][q.k]).map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll(); // stavby, ktoré rasa nemá, sa vynechajú
   };
