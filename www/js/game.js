@@ -4078,18 +4078,11 @@
   const wallNoTower = b => { const m = wallMask(b); return m === 5 || m === 10 || m === 7 || m === 11 || m === 13 || m === 14 || m === 15; }; // strelec smie na rovný úsek, T-spoj a kríženie; nie na rohy a konce s vežičkou
   const UNDEAD_WALL_DROP = [0, 1, 1, 1, 1]; // nemŕtvi: strelec na vodorovnej hradbe o kus nižšie (UW2, UW3: vysoký zadný múr – inak stojí na ňom, nie na chodníku)
   const wallDrop = wl => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && UNDEAD_WALL_ART.lv[wl] ? UNDEAD_WALL_DROP[wl] || 0 : 0;
-  const wallVCxC = new Map(); // stred zvislého úseku hradby v bodoch podľa kresby (nemŕtvi: širšia vežička posunie úsek ďalej k okraju políčka)
-  function wallVCx(wl, sd) {
-    const a = wallArtOf(), lv = a && a.lv && a.lv[wallArtLv(wl)], key = (a === WALL_ART ? 'h' : a === (typeof ORC_WALL_ART !== 'undefined' && ORC_WALL_ART) ? 'o' : PLAY_RACE) + wl + ':' + sd;
-    if (!lv) return sd === 1 ? 7 : sd === 2 ? 9 : 8;
-    if (!wallVCxC.has(key)) { let x0 = 99, x1 = -1; for (const r of lv[5 + 16 * sd]) for (let x = 0; x < r.length; x++) if (r[x] !== '.') { if (x < x0) x0 = x; if (x > x1) x1 = x; } wallVCxC.set(key, x1 < 0 ? 8 : (x0 + x1 + 1) / 4); }
-    return wallVCxC.get(key);
-  }
   function wallFoot(b) {
     const m = wallMask(b);
-    const vert = (m & 5) && !(m & 10), sd = wallSide(b.c), x0 = tileX(b.c), y0 = tileY(b.r);
+    const vert = (m & 5) && !(m & 10), x0 = tileX(b.c), y0 = tileY(b.r);
     const dy = (WALL_FRONT_PX - wallFrontRel(Math.max(1, Math.min(5, b.lvl)) - 1)) / 2; // vyššia palisáda: chodník vyššie
-    return vert ? { x: x0 + wallVCx(Math.max(1, Math.min(5, b.lvl)) - 1, sd), y: y0 + 10, vert } : { x: x0 + T / 2, y: y0 + 8 - dy + wallDrop(Math.max(1, Math.min(5, b.lvl)) - 1), vert }; // vodorovná: päta za predným cimburím (nohy skryje)
+    return vert ? { x: x0 + T / 2, y: y0 + 10, vert } : { x: x0 + T / 2, y: y0 + 8 - dy + wallDrop(Math.max(1, Math.min(5, b.lvl)) - 1), vert }; // vodorovná: päta za predným cimburím (nohy skryje)
   }
   // ľudský lukostrelec na hrubej hradbe kreslený sadou z PixelLabu v 8 smeroch (inak null)
   const archer8 = () => isOrc() ? SPR.garcher8 : isUndead() ? SPR.uarcher8 : isDesert() && SPR.rifleman8 ? SPR.rifleman8 : isElf() && SPR.earcher8 ? SPR.earcher8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin, za nemŕtvych kostlivec z PixelLabu)
@@ -7046,7 +7039,7 @@
         if (TRAPS[b.kind] || b.kind === 'mud' || b.kind === 'hedge') continue;
         if (b.kind === 'wall') { // hradba: ten istý kúsok ako v drawBuilding (napojenie podľa susedov), brána navyše
           const m = (joinsV(b.c, b.r - 1) ? 1 : 0) | (joins(b.c + 1, b.r) ? 2 : 0) | (joinsV(b.c, b.r + 1) ? 4 : 0) | (joins(b.c - 1, b.r) ? 8 : 0);
-          const wl = Math.max(1, Math.min(5, b.lvl)) - 1, ws = wallsOf()[wl][m + 16 * wallSide(b.c)] || wallsOf()[wl][m];
+          const wl = Math.max(1, Math.min(5, b.lvl)) - 1, ws = wallsOf()[wl][m];
           if (m & 5) wallVShadow(shCtx, ws, wallsOf()[wl][10] || ws, tileX(b.c), tileY(b.r), m); // zvislý úsek: súvislý pás tieňa doprava od celej steny
           const ga = b.gate && gateArtOf(wl), hs = ga && !(m & 5) ? ga : ws; // vodorovná brána z PixelLabu: tieň brány namiesto úseku
           if (!(m & 5) || (m & 10)) drawShadow(shCtx, hs, tileX(b.c) + T / 2 - hs.w / 2, tileY(b.r) + 18 - hs.h);
@@ -7078,7 +7071,7 @@
     if (b.kind === 'wall') {
       const m = (joinsV(b.c, b.r - 1) ? 1 : 0) | (joins(b.c + 1, b.r) ? 2 : 0) | (joinsV(b.c, b.r + 1) ? 4 : 0) | (joins(b.c - 1, b.r) ? 8 : 0);
       const wl = Math.max(1, Math.min(5, b.lvl)) - 1;
-      spr = wallsOf()[wl][m + 16 * wallSide(b.c)] || wallsOf()[wl][m];
+      spr = wallsOf()[wl][m];
       const ga = b.gate && gateArtOf(wl), gv = ga && (m & 5); // brána z PixelLabu: na vodorovnej hradbe celý úsek, na zvislej stred brány na úseku
       // napojenie na susedné budovy (veže, radnica); k okrajom obrazovky sa hradby nenaťahujú
       const flat = wallsOf()[wl][spr.hd ? 10 : m | 2 | 8], fr = flat.c.width / flat.w; // jemná kresba: rovný úsek bez piliera, fr = 2
@@ -7179,15 +7172,14 @@
   const wallPad = wl => { const a = wallArtOf(), p = a && a.pad; return Array.isArray(p) ? p[wallArtLv(wl)] || 0 : p || 0; }; // riadky navyše nad rámom 64 px (vysoká vežička UWT4)
   const wallFrontRel = wl => wallFrontPx(wl) - wallPad(wl); // riadok čela v ráme 64 px (poloha strelca)
   const wallFrontPx = wl => { const a = wallArtOf(); return (a && a.front && a.front[wallArtLv(wl)]) || WALL_FRONT_PX; }; // orkská palisáda je vyššia – chodník vyššie
-  const wallSide = c =>c < G.hc0 ? 1 : c > G.hc0 + 2 ? 2 : 0;
   const wallImg = (ctx, spr, x, y) => ctx.drawImage(spr.c, x, y + 18 - spr.h, spr.w, spr.h);
   // posun kresby stavby v bodoch: lukostrelecká veža ľudí z PixelLabu má teleso o kus vpravo od stredu kresby (rebrík vpravo) – posunie sa na stred políčka
-  // brána na zvislej hradbe: celá kresba brány na stred zvislého úseku (podľa strany hradu), päta ako na vodorovnej hradbe
+  // brána na zvislej hradbe: celá kresba brány na stred políčka (tam je aj zvislý úsek), päta ako na vodorovnej hradbe
   function vGateOf(b) {
     if (b.kind !== 'wall' || !b.gate) return null;
     const m = (joinsV(b.c, b.r - 1) ? 1 : 0) | (joins(b.c + 1, b.r) ? 2 : 0) | (joinsV(b.c, b.r + 1) ? 4 : 0) | (joins(b.c - 1, b.r) ? 8 : 0);
     const gf = (m & 5) && gateArtOf(Math.max(1, Math.min(5, b.lvl)) - 1), ga = gf && (gf.v || gf); // brána zboku (GnB.png), inak predná
-    return ga ? { ga, m, x: tileX(b.c) + (isElf() ? wallVCx(Math.max(1, Math.min(5, b.lvl)) - 1, wallSide(b.c)) : [8, 7, 9][wallSide(b.c)]) - ga.w / 2, y: tileY(b.r) + 18 - ga.h } : null;
+    return ga ? { ga, m, x: tileX(b.c) + T / 2 - ga.w / 2, y: tileY(b.r) + 18 - ga.h } : null;
   }
   function drawVGate(b, time) {
     const q = vGateOf(b);
@@ -7384,7 +7376,7 @@
       const ga = b.gate && gateArtOf(wl);
       if (ga) { g.drawImage(bldCanvas(ga, time, seed), x0 + T / 2 - ga.w / 2, y0 + 18 - ga.h, ga.w, ga.h); return; }
       const m = (joinsV(b.c, b.r - 1) ? 1 : 0) | (joins(b.c + 1, b.r) ? 2 : 0) | (joinsV(b.c, b.r + 1) ? 4 : 0) | (joins(b.c - 1, b.r) ? 8 : 0); // napojí sa na susedov na novom mieste
-      wallImg(g, wallsOf()[wl][m + 16 * wallSide(b.c)] || wallsOf()[wl][m], x0, y0);
+      wallImg(g, wallsOf()[wl][m], x0, y0);
       if (b.gate) g.drawImage(gatesOf()[wl].c, x0, y0 - 15);
       return;
     }
@@ -7473,7 +7465,7 @@
         if (drag.kind === 'mud') { const ms = mudSpr(mudMask(q.c, q.r, (c, r) => inPath.has(key(c, r)) || mudAt(c, r)), 2 * x, 2 * y); g.drawImage(ms.c, x, y, T, T); }
         else if (drag.kind === 'hedge') { const hs = hedgeSpr((inPath.has(key(q.c, q.r - 1)) || hedgeAt(q.c, q.r - 1) ? 1 : 0) | (inPath.has(key(q.c + 1, q.r)) || hedgeAt(q.c + 1, q.r) ? 2 : 0) | (inPath.has(key(q.c, q.r + 1)) || hedgeAt(q.c, q.r + 1) ? 4 : 0) | (inPath.has(key(q.c - 1, q.r)) || hedgeAt(q.c - 1, q.r) ? 8 : 0)); g.drawImage(hs.c, x, y + T + 1 - hs.h, hs.w, hs.h); }
         else if (stake) g.drawImage(BSPR.stake.c, x, y + T + 1 - BSPR.stake.h, BSPR.stake.w, BSPR.stake.h); // jemná kresba: plátno 2×, kreslí sa v bodoch hry
-        else wallImg(g, wallsOf()[0][m + 16 * wallSide(q.c)] || wallsOf()[0][m], x, y);
+        else wallImg(g, wallsOf()[0][m], x, y);
         if (i >= ok) { g.fillStyle = 'rgba(232,72,56,0.55)'; g.fillRect(x, y - 6, T, T + 6); }
       });
       g.globalAlpha = 1;
@@ -9135,7 +9127,7 @@
     if (playing) drawSpringGround(); // veža jari: rozkvitnutá zem
     if (playing) for (const f of st.blooms || []) drawBloomGround(f); // kvet druidky: na chvíľu premenená zem
     if (playing) drawDeadGround(); // kostnica: mŕtva zem okolo hradu (pod dlažbou a stavbami)
-    if (playing) for (const key in st.paving) { const [pc, pr] = key.split(','), px = tileX(+pc), py = tileY(+pr); drawPave(g, px, py, st.paving[key]); } // dlažba pod všetkým
+    if (playing) for (const key in st.paving) { const [pc, pr] = key.split(','); drawPaveCut(+pc, +pr, st.paving[key]); } // dlažba pod všetkým
     if (playing && !isAssault()) drawOre(); // zlatá ruda (miesta pre bane)
     if (playing) { firepitN = 0; for (const b of st.blds) if (b.kind === 'firepit') firepitN++; }
     if (playing) for (const b of st.blds) if (TRAPS[b.kind]) drawPit(b, time); else if (b.kind === 'mud') drawMud(b); // pasce a bahno ležia na zemi
@@ -10041,6 +10033,18 @@
   const isPave = k => !!PAVE[k];
   const drawPave = (ctx, x, y, type) => ctx.drawImage(paveAt(x, y, type), x, y, T, T);
   const paveCache = {};
+  // dlažba pod hradbou (a pod vežou v rade hradieb) nesmie trčať spoza múru von: smerom od hradu sa oreže v strede múru, ak vedľajšie políčko
+  // nie je vydláždené; dnu (k hradu) sa oreže, len keď je dlažba iba na vonkajšej strane. Rovnako úzky pás pod pätou múru
+  function drawPaveCut(c, r, type) {
+    const o = occAt(c, r), x = tileX(c), y = tileY(r), wallish = (cc, rr) => { const q = occAt(cc, rr); return !!q && q !== HALL && !!JOINERS[q.kind]; };
+    if (!o || o === HALL || !JOINERS[o.kind] || (o.kind !== 'wall' && !(wallish(c, r - 1) || wallish(c, r + 1) || wallish(c - 1, r) || wallish(c + 1, r)))) { drawPave(g, x, y, type); return; }
+    const pv = (cc, rr) => !!st.paving[cc + ',' + rr], arm = d => o.kind === 'wall' && joins(c + d, r); // arm: vodorovný úsek dlažbu zakryje
+    const left = pv(c - 1, r) || arm(-1), right = pv(c + 1, r) || arm(1), mid = G.hc0 + 1;
+    const L = left || (!right && c > mid), R = right || (!left && c <= mid); // nič vydláždené vedľa: ostane strana k hradu
+    const x0 = L ? 0 : T / 2, x1 = R ? T : T / 2, h = pv(c, r + 1) || occAt(c, r + 1) ? T : T - 3;
+    const im = paveAt(x, y, type), k = im.width / T;
+    g.drawImage(im, x0 * k, 0, (x1 - x0) * k, h * k, x + x0, y, x1 - x0, h);
+  }
   function paveAt(px, py, type) { // plátno dlaždice na bode (px, py); kresliť cez drawPave (jemná kresba má plátno 2×)
     type = type || 1;
     const orc = BUILD_RACE === 'orc', desert = PLAY_RACE === 'desert', key = (orc ? 'o' : desert ? 'd' : '') + type + ':' + px + ',' + py; // púštni: pieskovcové kvádre
