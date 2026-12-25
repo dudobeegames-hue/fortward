@@ -2760,19 +2760,6 @@
     }
   }
 
-  // elfský Listový strážca (kasárne): cielenému úderu či šípu sa občas úplne vyhne – uskočí nabok a nechá za sebou priesvitný odraz
-  const DODGE = { p: 0.25, hp: 0.9, t: 0.32, hop: 5 };
-  const canDodge = u => u.ktype === 'knight' && !u.isKing && !u.siege && isElf() && !(u.stunT > 0);
-  function dodge(u) {
-    u.dodgeAt = performance.now(); u.dodgeS = Math.random() < 0.5 ? -1 : 1;
-    leafBurst(u.x, u.y - 7, 3, 16);
-  }
-  function dodgeOff(u) { // posun pri úskoku (kolmo na smer pohľadu) po polbodoch, null = neuskakuje
-    const p = u.dodgeAt ? (performance.now() - u.dodgeAt) / 1000 / DODGE.t : 1;
-    if (p >= 1) return null;
-    const a = (u.face8 == null ? 6 : u.face8) * Math.PI / 4, k = Math.sin(Math.PI * Math.sqrt(p)) * DODGE.hop * u.dodgeS, h = v => Math.round(v * 2) / 2;
-    return { x: h(-Math.sin(a) * k), y: h(Math.cos(a) * k * 0.6), a: 0.45 * (1 - p) };
-  }
   function hitUnit(u, dmg, aimed) { // aimed: šíp či guľka namierená na jednotku
     if (curAtk && curAtk.d.colossus && !cleaving) { // úľový koloss dupne: zasiahne všetkých okolo
       cleaving = true; const c0 = curAtk;
@@ -2785,7 +2772,6 @@
       cleaving = false;
     }
     if (u.isKing && u.tpBack > 0) return; // čarodejku počas teleportu nič nezraní
-    if ((curAtk || aimed) && !cleaving && canDodge(u) && Math.random() < DODGE.p) { dodge(u); return; }
     if (u.immT > 0) return; // rytierka po prísahe za hrobom, znovuzrodený elf: chvíľu nezraniteľní
     u.hp -= dmg * bannerMul(u) * (u.isKing && u.revived ? 2 - 0.25 * spT('undying') : 1) * (u.armor || 1) * (u.rageT > 0 ? 1.2 : 1) * (u.hideT > 0 ? 0.5 - 0.1 * spT('hide') : 1) * (u.sunT > 0 ? 0.7 - 0.05 * spT('bless') : 1) * (u.stoneT > 0 ? 0.4 - 0.05 * spT('stone') : 1) * (u.thornT > 0 ? 0.65 : 1); u.flash = 0.08; // v zúrivosti sa nekryje, medvedia koža zastaví polovicu
     part(u.x, u.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 20, 0.3, u.skel ? '#d8ccb0' : '#e84838', 100); // kostlivec nekrváca
@@ -3226,7 +3212,7 @@
   const topMul = b => b.lvl >= MAX_LVL ? RAGE5_DMG : 1;
   function spawnKnight(b, extra, dx) {
     const c = bCenter(b);
-    const ktype = unitOf(b) || 'knight', kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[ktype], khp = knightHp(b) * kt.hp * (!isElf() ? 1 : ktype === 'knight' ? DODGE.hp : ktype === 'spear' ? GLAIVE.hp : 1); // elfovia majú menej zdravia: strážca zato uhýba, glejvár seká viacerých
+    const ktype = unitOf(b) || 'knight', kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[ktype], khp = knightHp(b) * kt.hp * (!isElf() ? 1 : ktype === 'spear' ? GLAIVE.hp : 1); // elfský glejvár má menej zdravia, zato seká viacerých
     st.soldiers.push({ home: b, extra, gold: goldArmor(b), rage5: bloodRage(b), x: c.x + 1 + (dx || 0), y: tileY(b.r) + T + 1, hp: khp, max: khp, dmg: knightDmg(b) * kt.dmg * topMul(b), spd: kt.spd, spr: kt.spr, ktype, climb: b.kind === 'falconry', gun: isDesert() && ktype === 'rider', cd: 0, tgt: null, anim: 0, flash: 0, dead: false, slot: st.soldierN++ });
     for (let k = 0; k < 4; k++) part(c.x, tileY(b.r) + T, (Math.random() - 0.5) * 20, -Math.random() * 10, 0.3, '#c6a272', 40);
   }
@@ -3331,8 +3317,9 @@
     deadM = { key, m, MW, MH, cv };
     return deadM;
   }
-  function zoneMask(c, R) { // kruh so zvlneným okrajom okolo bodu c, ohraničený vodou (kostnica nemŕtvych, veža jari elfov)
-    const RR = 2, MW = W * RR, MH = FH * RR, m = new Uint8Array(MW * MH), wat = scene && scene.water;
+  let blkM = null;
+  function waterBlk() { // políčka vody (aj s mostmi) – pre scénu sa počítajú raz
+    const wat = scene && scene.water; if (blkM && blkM.sc === scene && blkM.n === W * FH) return blkM.blk;
     const blk = new Uint8Array(W * FH); // voda a to, čo ju premosťuje (most, brod): v tom istom riadku je voda vľavo aj vpravo do 24 bodov (most má ~15)
     if (wat) for (let y = 0; y < FH; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; if (wat[i]) { blk[i] = 1; continue; }
@@ -3340,9 +3327,16 @@
       for (let k = 1; k <= 24 && !(l && r); k++) { if (!l && x - k >= 0 && wat[i - k]) l = true; if (!r && x + k < W && wat[i + k]) r = true; }
       if (l && r) blk[i] = 1;
     }
-    const isW = (px, py) => !!blk[(py >> 1) * W + (px >> 1)];
-    const inR = (px, py) => { const x = px / RR, y = py / RR; return Math.hypot(x - c.x, y - c.y) <= R + (vnoise(x * 0.09, y * 0.09, 41) - 0.5) * 7; }; // zvlnený okraj kruhu
-    const st0 = [Math.round(c.x * RR), Math.round((c.y + 4) * RR)];
+    blkM = { sc: scene, n: W * FH, blk }; return blk;
+  }
+  function zoneMask(c, R, cut) { // kruh so zvlneným okrajom okolo bodu c, ohraničený vodou (kostnica nemŕtvych, veža jari elfov); cut = len výrez okolo kruhu (kvet druidky), OX, OY = jeho roh v jemnej mriežke
+    const RR = 2, OX = cut ? Math.max(0, Math.floor((c.x - R - 5) * RR)) : 0, OY = cut ? Math.max(0, Math.floor((c.y - R - 5) * RR)) : 0;
+    const MW = (cut ? Math.min(W * RR, Math.ceil((c.x + R + 5) * RR)) : W * RR) - OX, MH = (cut ? Math.min(FH * RR, Math.ceil((c.y + R + 5) * RR)) : FH * RR) - OY;
+    if (MW <= 0 || MH <= 0) return null;
+    const m = new Uint8Array(MW * MH), blk = waterBlk();
+    const isW = (px, py) => !!blk[((py + OY) >> 1) * W + ((px + OX) >> 1)];
+    const inR = (px, py) => { const x = (px + OX) / RR, y = (py + OY) / RR; return Math.hypot(x - c.x, y - c.y) <= R + (vnoise(x * 0.09, y * 0.09, 41) - 0.5) * 7; }; // zvlnený okraj kruhu
+    const st0 = [Math.max(0, Math.min(MW - 1, Math.round(c.x * RR) - OX)), Math.max(0, Math.min(MH - 1, Math.round((c.y + 4) * RR) - OY))];
     const q = [st0[1] * MW + st0[0]]; if (!isW(st0[0], st0[1])) m[q[0]] = 1; else q.length = 0;
     while (q.length) { // vyplnenie od kostnice: cez vodu sa nedostane (druhý breh rieky ostane čistý)
       const i = q.pop(), px = i % MW, py = (i / MW) | 0;
@@ -3354,7 +3348,7 @@
     }
     for (let py = 0; py < MH; py++) for (let px = 0; px < MW; px++) { const i = py * MW + px; if (m[i] !== 1) continue; // okraj: pri zdravej zemi (nie pri vode)
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = px + dx, ny = py + dy; if (nx >= 0 && ny >= 0 && nx < MW && ny < MH && !m[ny * MW + nx] && !isW(nx, ny)) { m[i] = 2; break; } } }
-    return { m, MW, MH, RR };
+    return { m, MW, MH, RR, OX, OY };
   }
   // ---- veža jari elfov: kvitnúca zem, liečenie a tlaková vlna ----
   const SPRING_GROW = 2.6, SPRING_WILT = 3, SPRING_WAVE = 0.75;
@@ -3364,20 +3358,29 @@
     const b = springB(); if (!b) return null;
     const c = bCenter(b), R = bRange(b), key = [st.mission, st.endless ? 1 : 0, b.c, b.r, Math.round(R), W, FH].join();
     if (springM && springM.key === key) return springM;
-    const { m, MW, MH, RR } = zoneMask(c, R), sc = soilScene('grass'), sR = sc.R || 1, sd = sc.bg.getContext('2d').getImageData(0, 0, sc.bg.width, sc.bg.height).data, sw = sc.bg.width;
+    return springM = Object.assign({ key, mission: st.mission }, elfLand(c, R));
+  }
+  let grassM = null;
+  function grassPx() { // pixely jarnej trávy tejto misie (číta sa raz)
+    const sc = soilScene('grass'); if (grassM && grassM.sc === sc) return grassM;
+    return grassM = { sc, sR: sc.R || 1, sw: sc.bg.width, sh: sc.bg.height, sd: sc.bg.getContext('2d').getImageData(0, 0, sc.bg.width, sc.bg.height).data };
+  }
+  function elfLand(c, R, cut, seed = 29) { // elfská zem: svieža tráva s kvietkami v kruhu okolo bodu c (veža jari, s cut kvet druidky)
+    const zm = zoneMask(c, R, cut); if (!zm) return null;
+    const { m, MW, MH, RR, OX, OY } = zm, { sR, sd, sw } = grassPx();
     const cv = document.createElement('canvas'); cv.width = MW; cv.height = MH;
-    const x2 = cv.getContext('2d'), id = x2.createImageData(MW, MH), d = id.data, rd = scene.roadD, road = (px, py, k) => rd && rd(px / RR, py / RR) < k;
+    const x2 = cv.getContext('2d'), id = x2.createImageData(MW, MH), d = id.data, rd = scene.roadD, road = (px, py, k) => rd && rd((px + OX) / RR, (py + OY) / RR) < k;
     const put = (px, py, c3) => { if (px < 0 || py < 0 || px >= MW || py >= MH || m[py * MW + px] !== 1 || road(px, py, 0.5)) return; const o = (py * MW + px) * 4; d[o] = c3[0]; d[o + 1] = c3[1]; d[o + 2] = c3[2]; d[o + 3] = 255; };
     for (let py = 0; py < MH; py++) for (let px = 0; px < MW; px++) { // svieža jarná tráva; cesta ostáva
       const v = m[py * MW + px]; if (!v || road(px, py, 0.5)) continue;
-      const o = (py * MW + px) * 4, si = (Math.floor(py / RR * sR) * sw + Math.floor(px / RR * sR)) * 4, gx = px / RR, gy = py / RR, rim = R + (vnoise(gx * 0.09, gy * 0.09, 41) - 0.5) * 7 - Math.hypot(gx - c.x, gy - c.y); // vzdialenosť od okraja kruhu
+      const o = (py * MW + px) * 4, gx = (px + OX) / RR, gy = (py + OY) / RR, si = (Math.floor(gy * sR) * sw + Math.floor(gx * sR)) * 4, rim = R + (vnoise(gx * 0.09, gy * 0.09, 41) - 0.5) * 7 - Math.hypot(gx - c.x, gy - c.y); // vzdialenosť od okraja kruhu
       if (rim < 7 && BAYER4[(py & 3) * 4 + (px & 3)] >= rim / 7) continue; // okraj sa rozptýli do okolitej zeme
       d[o] = Math.min(255, sd[si] * 1.05 + 8); d[o + 1] = Math.min(255, sd[si + 1] * 1.02 + 8); d[o + 2] = Math.min(255, sd[si + 2] * 0.95 + 2); d[o + 3] = 255;
     }
-    let seed = 29; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const PET = [[255, 255, 255], [252, 200, 222], [238, 140, 186], [248, 224, 112], [196, 168, 240]], MID = [240, 200, 72], STEM = [46, 106, 44], LEAF = [150, 214, 104];
     for (let k = 0; k < Math.round(R * R / 9); k++) { // steblá trávy a drobné kvietky, občas v trsoch
-      const a = rnd() * 6.283, q = Math.sqrt(rnd()) * R, px = Math.round((c.x + Math.cos(a) * q) * RR), py = Math.round((c.y + Math.sin(a) * q) * RR), kind = rnd();
+      const a = rnd() * 6.283, q = Math.sqrt(rnd()) * R, px = Math.round((c.x + Math.cos(a) * q) * RR) - OX, py = Math.round((c.y + Math.sin(a) * q) * RR) - OY, kind = rnd();
       if (kind < 0.5) { put(px, py, LEAF); put(px, py + 1, STEM); if (kind < 0.2) put(px + 1, py + 1, LEAF); continue; }
       const n = kind > 0.92 ? 4 : 1, col = PET[Math.floor(rnd() * PET.length)];
       for (let f = 0; f < n; f++) {
@@ -3386,7 +3389,7 @@
       }
     }
     x2.putImageData(id, 0, 0);
-    return springM = { key, m, MW, MH, cv, x: c.x, y: c.y, R, mission: st.mission };
+    return { m, MW, MH, cv, x: c.x, y: c.y, R, OX, OY };
   }
   const onSpringGround = (x, y) => { const dm = springMask(); if (!dm) return false; const px = Math.round(x * 2), py = Math.round(y * 2); return px >= 0 && py >= 0 && px < dm.MW && py < dm.MH && !!dm.m[py * dm.MW + px]; };
   function drawSpringGround() { // po postavení sa zeleň rozleje od veže, po jej páde sa stiahne a zvädne
@@ -4089,7 +4092,7 @@
     return vert ? { x: x0 + wallVCx(Math.max(1, Math.min(5, b.lvl)) - 1, sd), y: y0 + 10, vert } : { x: x0 + T / 2, y: y0 + 8 - dy + wallDrop(Math.max(1, Math.min(5, b.lvl)) - 1), vert }; // vodorovná: päta za predným cimburím (nohy skryje)
   }
   // ľudský lukostrelec na hrubej hradbe kreslený sadou z PixelLabu v 8 smeroch (inak null)
-  const archer8 = () => isOrc() ? SPR.garcher8 : isUndead() ? SPR.uarcher8 : isDesert() && SPR.rifleman8 ? SPR.rifleman8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin, za nemŕtvych kostlivec z PixelLabu)
+  const archer8 = () => isOrc() ? SPR.garcher8 : isUndead() ? SPR.uarcher8 : isDesert() && SPR.rifleman8 ? SPR.rifleman8 : isElf() && SPR.earcher8 ? SPR.earcher8 : SPR.footArcher8; // ten istý lukostrelec ako v armáde (za orkov goblin, za nemŕtvych kostlivec z PixelLabu)
   const wallArcher8 = (b, wl) => b.unit && b.unit.type === 'archer' && wallThick(wl) && archer8() || null;
   function fireWallUnit(b) {
     const u = b.unit, d = WUNIT[u.type], c = bCenter(b), wl = Math.max(1, Math.min(5, b.lvl)) - 1;
@@ -4481,6 +4484,7 @@
     if (b.spawnT > 0) return;
     b.spawnT = HELPER_RESPAWN;
     const key = helperKey(b), h = HELPERS[key], c = bCenter(b), hp = h.hp * lvlMul(b, 0.3);
+    if (key === 'chapel' && isElf()) grassPx(); // druidka: jarná tráva pod kvety sa pripraví vopred, aby prvý kvet hru nesekol
     st.soldiers.push({ home: b, helper: key, x: c.x + 1, y: tileY(b.r) + T + 1, hp, max: hp, spd: h.spd, spr: h.spr, rate: h.rate(b), cd: 0, tgt: null, anim: 0, flash: 0, swing: 0, dead: false });
     for (let k = 0; k < 4; k++) part(c.x, tileY(b.r) + T, (Math.random() - 0.5) * 20, -Math.random() * 10, 0.3, '#c6a272', 40);
   }
@@ -4494,10 +4498,19 @@
   // keď šamana zabijú, aura hneď zhasne. Potom chvíľu oddychuje, kým zapichne znova
   const TOTEM = { t: 5, cd: 2.5, r: 34, dmg: 1.25, heal: 0.7 };
   const totemOn = u => u.totemT > 0 && !u.dead;
-  // elfská druidka: pod zraneným vyrastie liečivý kvet – lieči všetkých okolo, ostane kvitnúť, aj keď druidka odíde alebo padne.
-  // Kto už stojí pri kvete, k tomu ďalší nesadí (viac druidiek sa rozdelí)
-  const BLOOM = { t: 6, cd: 4, sow: 0.9, delay: 0.35, r: 26, heal: 0.45 };
-  const bloomAt = o => (st.blooms || []).some(f => f.t > 1 && Math.hypot(o.x - f.x, (o.y - f.y) * 1.4) < f.r);
+  // elfská druidka: pri zranenom zasadí kvet a zem okolo neho sa premení na elfskú (tráva s kvietkami ako pri veži jari) – kto na nej stojí, lieči sa.
+  // Ostane kvitnúť, aj keď druidka odíde alebo padne; na konci kvet zvädne a zem sa stiahne naspäť. Kto už na nej stojí, k tomu ďalší nesadí (viac druidiek sa rozdelí)
+  const BLOOM = { t: 8, cd: 4, sow: 0.9, delay: 0.35, r: 32, heal: 0.4, grow: 0.9, wilt: 1.6 };
+  const bloomAt = o => (st.blooms || []).some(f => f.t > BLOOM.wilt && Math.hypot(o.x - f.x, o.y - f.y) < f.r - 3 && onBloomLand(f, o.x, o.y, true));
+  const bloomR = f => { const a = Math.max(0, Math.min(1, f.age / BLOOM.grow)), b = Math.max(0, Math.min(1, f.t / BLOOM.wilt)); return (f.r + 5) * (1 - (1 - a) * (1 - a)) * Math.sqrt(b); }; // polomer premenenej zeme: rozleje sa od kvetu, na konci sa stiahne
+  const bloomLand = f => f.land === undefined ? (f.land = elfLand({ x: f.x, y: f.y }, f.r, true, 1 + Math.floor(f.seed * 9973))) : f.land;
+  function onBloomLand(f, x, y, grown) { // stojí na premenenej zemi (cez vodu sa nerozleje)
+    if (!grown && Math.hypot(x - f.x, y - f.y) > bloomR(f)) return false;
+    const L = bloomLand(f); if (!L) return false; if (L.wet === undefined) L.wet = !L.m.some(v => v);
+    if (L.wet) return Math.hypot(x - f.x, y - f.y) < f.r; // zasadený na moste či v brode: zem sa nepremení, no lieči
+    const px = Math.round(x * 2) - L.OX, py = Math.round(y * 2) - L.OY;
+    return px >= 0 && py >= 0 && px < L.MW && py < L.MH && !!L.m[py * L.MW + px];
+  }
   function updateBlooms(dt) {
     if (!st.blooms || !st.blooms.length) return;
     const now = performance.now(), fx = st.healFx || (st.healFx = []);
@@ -4506,29 +4519,27 @@
       f.t -= dt;
       for (const o of st.soldiers.concat(st.king && !st.king.dead ? [st.king] : [])) {
         const mx = o.isKing ? kingMax() : o.max;
-        if (o.dead || o.siege || o.fly || !(o.hp < mx) || Math.hypot(o.x - f.x, (o.y - f.y) * 1.4) > f.r) continue;
+        if (o.dead || o.siege || o.fly || !(o.hp < mx) || !onBloomLand(f, o.x, o.y)) continue;
         o.hp = Math.min(mx, o.hp + f.heal * dt);
         if (!(o.ankhFxAt > now - 2600)) { o.ankhFxAt = now; fx.push({ u: o, t: 0, max: 0.8, big: !!o.isKing }); }
         if (Math.random() < dt * 4) part(o.x + (Math.random() - 0.5) * 8, o.y - Math.random() * 8, 0, -10, 0.6, Math.random() < 0.5 ? '#a8ec8c' : '#ffffff', 0);
       }
-      if (Math.random() < dt * 9) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * f.r; part(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r / 1.4, (Math.random() - 0.5) * 4, -7 - Math.random() * 6, 0.8, ['#a8ec8c', '#ffffff', '#f8e070'][Math.floor(Math.random() * 3)], 0); }
+      if (Math.random() < dt * 9) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * Math.min(f.r, bloomR(f)); part(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, (Math.random() - 0.5) * 4, -7 - Math.random() * 6, 0.8, ['#a8ec8c', '#ffffff', '#f8e070'][Math.floor(Math.random() * 3)], 0); }
     }
     st.blooms = st.blooms.filter(f => f.t > 0);
   }
   const bloomK = f => f.age < 0 ? 0 : Math.max(0, Math.min(1, f.age / 0.5, f.t / 0.6)); // rast po zasadení, vädnutie na konci
-  function drawBloomGround(f) { // zelený kruh na zemi v jemnej mriežke, po okraji lístky a drobné sedmokrásky
-    const k = bloomK(f); if (!k) return;
-    const R = f.r * (1 - (1 - k) * (1 - k)), ga = g.globalAlpha, tm = performance.now() / 1000;
-    g.globalAlpha = ga * (0.16 + 0.05 * Math.sin(tm * 3 + f.seed)); g.fillStyle = '#a8ec8c';
-    for (let q = -R / 1.4; q < R / 1.4; q += 0.5) { const w = h2(Math.sqrt(Math.max(0, R * R - q * q * 1.96))); g.fillRect(h2(f.x) - w, h2(f.y + q), w * 2, 0.5); }
-    g.globalAlpha = ga;
-    for (let i = 0; i < 30; i++) {
-      const a = i / 30 * 6.283 + f.seed, x = f.x + Math.cos(a) * R, y = f.y + Math.sin(a) * R / 1.4;
-      if (i % 5 === 0) { fpx(x - 0.5, y, '#ffffff', 1.5, 0.5); fpx(x, y - 0.5, '#ffffff', 0.5, 1.5); fpx(x, y, '#f0c848', 0.5, 0.5); fpx(x, y + 1, '#1e5a2c', 0.5, 0.5); }
-      else { fpx(x - 0.5, y + 0.5, '#1e5a2c', 1.5, 0.5); fpx(x - 0.5, y, i % 2 ? '#5cc25a' : '#a8ec8c', 1.5, 0.5); }
+  function drawBloomGround(f) { // elfská zem okolo kvetu (pod dlažbou, stavbami a jednotkami) a slabá vlnka liečenia
+    if (f.age < 0) return; const L = bloomLand(f), R = bloomR(f); if (!L || R < 0.5) return;
+    const ga = g.globalAlpha, draw = () => g.drawImage(L.cv, L.OX / 2, L.OY / 2, L.MW / 2, L.MH / 2);
+    if (R >= f.r + 4.9) draw();
+    else { // rastie či vädne: kruh po jemných riadkoch (bez vyhladenej hrany)
+      g.save(); g.beginPath();
+      for (let q = -R; q < R; q += 0.5) { const w = h2(Math.sqrt(R * R - q * q)); g.rect(h2(f.x) - w, h2(f.y + q), w * 2, 0.5); }
+      g.clip(); g.globalAlpha = ga * Math.min(1, f.t / BLOOM.wilt * 2); draw(); g.restore();
     }
-    const w = (tm * 0.6 + f.seed) % 1; g.globalAlpha = ga * 0.6 * (1 - w) * k; // vlnka liečenia od kvetu von
-    for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283; fpx(f.x + Math.cos(a) * R * w, f.y + Math.sin(a) * R * w / 1.4, '#e8ffd8', 1, 0.5); }
+    const w = (performance.now() / 1000 * 0.6 + f.seed) % 1, wr = Math.min(R, f.r) * w; g.globalAlpha = ga * 0.45 * (1 - w) * bloomK(f);
+    for (let i = 0; i < 70; i++) { const a = i / 70 * 6.283; fpx(f.x + Math.cos(a) * wr, f.y + Math.sin(a) * wr, '#e8ffd8', 1, 0.5); }
     g.globalAlpha = ga;
   }
   const bloomHeads = {};
@@ -6579,8 +6590,6 @@
       else if (heal) { u.face8 = u.tgt.y < u.y - 2 ? 6 : 2; u._lx = u.x; u._ly = u.y; }
       const cast = !totem && (heal || (hammer && u.working)) && set[u.face8].atk; // kúzlo liečiteľa / búchanie kladivom: snímky útoku dokola
       const fr = totem ? plantFr(set[u.face8].atk, u.plantT) : cast ? cast[u.castT > 0 ? Math.min(cast.length - 1, Math.floor((1 - u.castT / NECRO.cast) * cast.length)) : Math.floor(performance.now() / 120) % cast.length] : repair && u.working ? set[6].idle : unit8Frame(u, set), y = Math.round(u.y - fr.h) + U8_PB;
-      const dg = u.dodgeAt ? dodgeOff(u) : null; // elfský strážca uskakuje: priesvitný odraz ostane na mieste, postava je vedľa
-      if (dg) { g.globalAlpha = dg.a; g.drawImage(fr.c, Math.round(u.x - fr.w / 2), y, fr.w, fr.h); g.globalAlpha = 1; g.translate(dg.x, dg.y); }
       if (fr.hd) { // aj púštny pavúk: tieň priamo pod telom na zemi (nie posunutý ako pod letcom) // tieň pod kopytami / nohami: výška zeme zo státia v tomto smere (v kluse neposkakuje), šírka podľa snímky
         const fw = u.helper === 'chapel' ? 2 : 0, ft = footOf(fr, fw), gr = footOf(set[u.face8 == null ? 6 : u.face8].idle, fw), left = Math.round(u.x - fr.w / 2);
         shadow(left + (ft.x0 + ft.x1) / 2, y + gr.y - (sprName === 'dspider' ? 2.5 : 0), Math.max(3, Math.round((ft.x1 - ft.x0) / 2))); // pavúk: pod bruchom, nie pod koncami predných nôh
@@ -6588,7 +6597,6 @@
       else shadow(u.x, u.y, 4);
       cryAura(u, false, true);
       g.drawImage(u.flash > 0 ? fr.f : fr.c, Math.round(u.x - fr.w / 2), y, fr.w, fr.h); // w, h v bodoch hry (jemný sprite má plátno 2× väčšie)
-      if (dg) g.translate(-dg.x, -dg.y);
       if (u.sweepAt) drawSweep(u);
       cryAura(u, false);
       if (u.stunT > 0) { // hviezdičky nad omráčeným
@@ -7165,7 +7173,7 @@
   // strana od hradu pre zvislý úsek hradby: 1 = vľavo (úsek pri ľavom okraji políčka), 2 = vpravo (pri pravom), 0 = nad/pod hradom (v strede)
   const wallMix = new Map(); // nemŕtvi a púštni: údaje hradieb (hrúbka, riadok čela) po úrovniach – vlastné z ich *-wall-art.js, chýbajúce úrovne ľudské
   const mixWallArt = A => wallMix.get(A) || (wallMix.set(A, { pad: [0, 1, 2, 3, 4].map(l => A.lv[l] ? A.pad || 0 : 0), lv: [0, 1, 2, 3, 4].map(l => A.lv[l] || WALL_ART.lv[l]), thick: [0, 1, 2, 3, 4].map(l => A.lv[l] ? A.thick[l] : WALL_ART.thick && WALL_ART.thick[l]), front: [0, 1, 2, 3, 4].map(l => A.lv[l] ? A.front[l] : WALL_ART.front && WALL_ART.front[l]) }), wallMix.get(A));
-  const wallArtOf = () => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(UNDEAD_WALL_ART) : PLAY_RACE === 'desert' && typeof DESERT_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(DESERT_WALL_ART) : BUILD_RACE === 'orc' ? (typeof ORC_WALL_ART !== 'undefined' ? ORC_WALL_ART : null) : (typeof WALL_ART !== 'undefined' ? WALL_ART : null);
+  const wallArtOf = () => PLAY_RACE === 'undead' && typeof UNDEAD_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(UNDEAD_WALL_ART) : PLAY_RACE === 'desert' && typeof DESERT_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(DESERT_WALL_ART) : PLAY_RACE === 'elf' && typeof ELF_WALL_ART !== 'undefined' && typeof WALL_ART !== 'undefined' ? mixWallArt(ELF_WALL_ART) : BUILD_RACE === 'orc' ? (typeof ORC_WALL_ART !== 'undefined' ? ORC_WALL_ART : null) : (typeof WALL_ART !== 'undefined' ? WALL_ART : null);
   const wallArtLv = wl => BUILD_RACE === 'orc' ? orcWallArtIdx(wl) : wl; // za orkov 3 podoby hradieb na 5 úrovní
   const wallThick = wl => { const a = wallArtOf(); return a && a.thick && a.thick[wallArtLv(wl)]; }; // hradba s ochodzou (strelec na nej stojí celý)
   const wallPad = wl => { const a = wallArtOf(), p = a && a.pad; return Array.isArray(p) ? p[wallArtLv(wl)] || 0 : p || 0; }; // riadky navyše nad rámom 64 px (vysoká vežička UWT4)
@@ -7179,7 +7187,7 @@
     if (b.kind !== 'wall' || !b.gate) return null;
     const m = (joinsV(b.c, b.r - 1) ? 1 : 0) | (joins(b.c + 1, b.r) ? 2 : 0) | (joinsV(b.c, b.r + 1) ? 4 : 0) | (joins(b.c - 1, b.r) ? 8 : 0);
     const gf = (m & 5) && gateArtOf(Math.max(1, Math.min(5, b.lvl)) - 1), ga = gf && (gf.v || gf); // brána zboku (GnB.png), inak predná
-    return ga ? { ga, m, x: tileX(b.c) + [8, 7, 9][wallSide(b.c)] - ga.w / 2, y: tileY(b.r) + 18 - ga.h } : null;
+    return ga ? { ga, m, x: tileX(b.c) + (isElf() ? wallVCx(Math.max(1, Math.min(5, b.lvl)) - 1, wallSide(b.c)) : [8, 7, 9][wallSide(b.c)]) - ga.w / 2, y: tileY(b.r) + 18 - ga.h } : null;
   }
   function drawVGate(b, time) {
     const q = vGateOf(b);
@@ -9125,6 +9133,7 @@
     drawSceneFx(time);
     const playing = st.phase !== 'title';
     if (playing) drawSpringGround(); // veža jari: rozkvitnutá zem
+    if (playing) for (const f of st.blooms || []) drawBloomGround(f); // kvet druidky: na chvíľu premenená zem
     if (playing) drawDeadGround(); // kostnica: mŕtva zem okolo hradu (pod dlažbou a stavbami)
     if (playing) for (const key in st.paving) { const [pc, pr] = key.split(','), px = tileX(+pc), py = tileY(+pr); drawPave(g, px, py, st.paving[key]); } // dlažba pod všetkým
     if (playing && !isAssault()) drawOre(); // zlatá ruda (miesta pre bane)
@@ -9175,7 +9184,7 @@
     for (const w of st.gales || []) objs.push({ y: w.y + w.R * 0.7, f: () => drawGale(w) }); // schopnosti elfov
     for (const r of st.roots || []) for (const q of r.spikes) objs.push({ y: q.y, f: () => drawRootSpike(q, r) });
     for (const h of st.thickets || []) for (const s of h.sp) objs.push({ y: s.y, f: () => drawBranch(h, s) }); // koreňová veža elfov
-    for (const f of st.blooms || []) objs.push({ y: -1e9 + 1, f: () => drawBloomGround(f) }, { y: f.y - 0.5, f: () => drawBloom(f) }); // liečivý kvet druidky
+    for (const f of st.blooms || []) objs.push({ y: f.y - 0.5, f: () => drawBloom(f) }); // liečivý kvet druidky
     for (const w of st.springWaves || []) objs.push({ y: -1e9 + 2, f: () => drawSpringWave(w) });
     for (const s of st.flies || []) objs.push({ y: -1e9 + 1, f: () => drawFlyGlow(s) }, { y: 9991, f: () => drawFlies(s, time) }); // svetlušky: žiara na zemi, roj nad postavami aj letcami
     for (const e of st.enemies) if (e.glowT > 0 && !e.dead) objs.push({ y: 9991, f: () => drawGlowMark(e, time) });
@@ -9414,7 +9423,7 @@
     for (const k of ['firepit', 'beartrap']) ICONS[k] = BSPR[k].hd ? sprIcon(BSPR[k]) : spriteURL(BSPR[k], 3);
     ICONS.stake = spriteURL(BSPR.stake, 3);
     ICONS.wall = spriteURL(wallsOf()[0][10], 3);
-    ICONS.gate = spriteURL(BUILD_RACE === 'orc' ? OBSPR.gateIcon : BSPR.gateIcon, 3);
+    ICONS.gate = spriteURL(BUILD_RACE === 'orc' ? OBSPR.gateIcon : PLAY_RACE === 'elf' && ESPR.gateIcon ? ESPR.gateIcon : BSPR.gateIcon, 3);
     ICONS.hall = spriteURL(bsprOf('hall', 3), 2);
   }
   // ---- rasa hráča: podoba a názvy jeho stavieb (logika ostáva rovnaká, menia sa len obrázky a mená) ----
@@ -9435,11 +9444,11 @@
   };
   const wunit = type => isDesert() && type === 'archer' ? Object.assign({}, WUNIT[type], { name: 'Puškár' }) : WUNIT[type]; // strelec na hradbe: za púštnych puškár
   const ELF_NAMES = { // elfovia: vlastné mená len pre vlastné stavby
-    barracks: { desc: 'Posiela listových strážcov proti horde – štvrtine úderov a šípov sa celkom vyhnú. Od 7. misie môžu namiesto nich vychádzať glejvári, ktorí sekajú viacerých naraz (prepína sa v ponuke)' },
+    barracks: { desc: 'Posiela listových strážcov proti horde. Od 7. misie môžu namiesto nich vychádzať glejvári, ktorí sekajú viacerých naraz (prepína sa v ponuke)' },
     range: { desc: 'Vysiela elfských lukostrelcov – držia sa za strážcami, dostrelia najďalej zo všetkých rás a každý tretí výstrel sú dva šípy' },
     stables: { desc: 'Vysiela jazdcov na jeleňoch – rýchlo obídu líniu a idú po strelcoch a šamanoch. Prvý bod kopijou po rozbehu nepriateľa odhodí' },
     falconry: { name: 'Hniezdo svetlušiek', short: 'Hniezdo', desc: 'Vypúšťa roje fialových svetlušiek – letia ponad hradby a lovia letcov, šamanov a podkopníkov. Každý tretí zásah nepriateľa na chvíľu uspí; strelci ich ľahko zostrelia' },
-    chapel: { name: 'Kvetinová svätyňa', short: 'Svätyňa', desc: 'Vyšle druidku, ktorá chodí za strážcami a hrdinom. Pod zraneným nechá vyrásť liečivý kvet, ktorý chvíľu lieči všetkých okolo seba' },
+    chapel: { name: 'Kvetinová svätyňa', short: 'Svätyňa', desc: 'Vyšle druidku, ktorá chodí za strážcami a hrdinom. Pri zranenom zasadí kvet a zem okolo neho sa na chvíľu premení na elfskú – kto na nej stojí, lieči sa' },
     workshop: { name: 'Dielňa drevíkov', short: 'Dielňa', desc: 'Vyšle drevíka – oživený brezový peň s kladivom, ktorý chodí opravovať poškodené budovy' },
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z galérie pod listovou strechou lietajú šípy na hordu v dosahu' },
     pitch: { name: 'Koreňová veža', short: 'Korene', desc: 'Pod hordou v dosahu vyrazia zo zeme konáre – kto sa cez ne prediera, ide polovičnou rýchlosťou. Letcov nezachytia' },
@@ -9840,7 +9849,7 @@
       const b = st.sel, d = BUILD[b.kind];
       let stats = '';
       if (b.kind === 'chapel' && isUndead()) stats = 'nekromant zdvihne kostlivca každé ' + NECRO.cd(b).toFixed(1) + ' s, najviac ' + NECRO.max(b) + ' naraz';
-      else if (b.kind === 'chapel' && isElf()) stats = 'kvet lieči okolie ' + (HELPERS.chapel.rate(b) * BLOOM.heal).toFixed(1) + '/s';
+      else if (b.kind === 'chapel' && isElf()) stats = 'na zemi okolo kvetu sa jednotky liečia ' + (HELPERS.chapel.rate(b) * BLOOM.heal).toFixed(1) + '/s';
       else if (b.kind === 'chapel') stats = (isOrc() ? 'šaman' : 'liečiteľ') + ' lieči ' + (isOrc() ? 'orkov a náčelníka ' : isElf() ? 'elfov a hrdinu ' : 'rytierov a hrdinu ') + HELPERS.chapel.rate(b).toFixed(1) + '/s';
       else if (b.kind === 'mine') stats = 'po vlne +' + Math.round(mineGold(b) * goldMul()) + ' zlata';
       else if (b.kind === 'workshop') stats = (isElf() ? 'drevík' : 'remeselník') + ' opravuje budovy ' + craftRate(b).toFixed(1) + '/s';
@@ -9860,7 +9869,7 @@
       else if (isMirror(b)) stats = 'lúč ' + Math.round(bDmg(b) / bCd(b)) + '/s, na tom istom cieli rastie až na ' + Math.round(bDmg(b) / bCd(b) * MIRROR_DEF.max) + '/s · dosah ' + Math.round(bRange(b));
       else if (b.kind === 'ballista') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' každému v rade · dosah ' + bRange(b);
       else if (d.range) stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · dosah ' + bRange(b);
-      else if (homeUnit(b)) { const kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[unitOf(b)]; stats = (b.kind === 'falconry' ? 'pavúky' : UNIT_PLURAL[unitOf(b)].toLowerCase()) + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '') + (isElf() && unitOf(b) === 'knight' ? ' · vyhne sa ' + DODGE.p * 100 + ' % úderov' : isElf() && unitOf(b) === 'spear' ? ' · sek zasiahne viacerých' : ''); }
+      else if (homeUnit(b)) { const kt = b.kind === 'falconry' ? SPIDER_KT : KTYPES[unitOf(b)]; stats = (b.kind === 'falconry' ? 'pavúky' : UNIT_PLURAL[unitOf(b)].toLowerCase()) + ' ' + knightCap(b) + ' · sila ' + Math.round(knightDmg(b) * kt.dmg * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '') + (isElf() && unitOf(b) === 'spear' ? ' · sek zasiahne viacerých' : ''); }
       else if (b.kind === 'falconry') stats = (isOrc() ? 'netopiere ' : isDesert() ? 'pavúky ' : isElf() ? 'roje ' : 'sokoly ') + falconCap(b) + ' · sila ' + Math.round(falconDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : isElf() ? ' · hustejší roj +10 %' : ' · zlaté brnenie +10 %') : '');
       else if (b.kind === 'range') stats = (isOrc() ? 'strelci ' : isDesert() ? 'puškári ' : 'lukostrelci ') + archerCap(b) + ' · poškodenie ' + Math.round(archerDmg(b) * topMul(b)) + (b.lvl >= MAX_LVL ? (isOrc() ? ' · krvavá zúrivosť +10 %' : ' · zlaté brnenie +10 %') : '');
       else if (b.kind === 'pit') stats = 'poškodenie ' + Math.round(bDmg(b)) + ' · spomalí';
@@ -10469,7 +10478,7 @@
       if (k === 'archer') spawnArcher(b, true);
       else if (k === 'falcon' && isDesert()) spawnKnight(b, true); // púštni: pavúky (pozemní, prelezú hradby)
       else if (k === 'falcon') { const hp = falconHp(b); st.soldiers.push({ home: b, fly: true, rage5: bloodRage(b), x: 0, y: 0, hp, max: hp, dmg: falconDmg(b) * topMul(b), spd: 52, cd: 0.3, tgt: null, anim: Math.random() * 2, flash: 0, dead: false, slot: st.soldierN++ }); }
-      else if (k === 'monk') { const h = HELPERS.chapel, hp = h.hp * lvlMul(b, 0.3); st.soldiers.push({ home: b, helper: 'chapel', x: 0, y: 0, hp, max: hp, spd: h.spd, spr: h.spr, rate: h.rate(b), cd: 0, tgt: null, anim: 0, flash: 0, swing: 0, dead: false }); }
+      else if (k === 'monk') { if (isElf()) grassPx(); const h = HELPERS.chapel, hp = h.hp * lvlMul(b, 0.3); st.soldiers.push({ home: b, helper: 'chapel', x: 0, y: 0, hp, max: hp, spd: h.spd, spr: h.spr, rate: h.rate(b), cd: 0, tgt: null, anim: 0, flash: 0, swing: 0, dead: false }); }
       else spawnKnight(b, true);
     }
     const us = st.soldiers.slice(n0), cx = tileX(c) + T / 2, cy = tileY(r) + T / 2 + 3;

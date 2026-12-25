@@ -1797,6 +1797,13 @@ function initBuildingSprites() {
     const [A, pole] = E_ART[kind]; if (!A) continue;
     ESPR[kind] = pole ? artBuilding(Object.assign({}, A, { pennants: [[pole]], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }), 0, 'ownFlag') : artBuilding(A, 0, false);
   }
+  // elfské hradby a brány z PixelLabu (elf-wall-art.js: EW1–5 + vežičky EWT1–5, brány EG1–5, EG1B–5B); keby niektorá úroveň chýbala, je ľudská v zelenom (elfMix), na holých žrdiach brán svetlozelené zástavky
+  if (typeof ELF_WALL_ART !== 'undefined') {
+    const A = ELF_WALL_ART, own = A.lv.map(lv => lv && lv.map((_, m) => artBuilding({ chars: A.chars, pal: A.pal, lv }, m, false)));
+    const sp = rows => artBuilding({ chars: A.chars, pal: A.pal, lv: [rows], pennants: [poleTops(rows, 4)], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }, 0, 'ownFlag');
+    const gates = (A.gate || []).map(gt => gt && Object.assign(sp(gt.rows), { flags: gt.flags, v: gt.v ? sp(gt.v) : null }));
+    ESPR.wall = elfMix(own, BSPR.wall); ESPR.gateArt = elfMix(gates, BSPR.gateArt || []); ESPR.gateIcon = gates[0];
+  }
   // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
   if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
   // duchová veža nemŕtvych z PixelLabu (undead-tower-art.js, 5 úrovní, bez zástavy); lit = rozsvietené okná a kryštál pri vysatí života
@@ -1876,16 +1883,18 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 // rasa hráča: jeho stavby sa kreslia v jej podobe (orkovia = budovy hordy z tábora); tábor protivníka berie BSPR priamo
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
-const ESPR = {}; // elfské stavby: vlastné je všetko okrem hradieb a brán, tie sú zatiaľ ľudské prefarbené na zeleno (elfOf)
+const ESPR = {}; // elfské stavby: vlastné je všetko; čo by chýbalo, je ľudské prefarbené na zeleno (elfOf)
 const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
 const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove), strážna veža (tower) a duchová veža (na mieste smolnej, pitch)
 // rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
 let PLAY_RACE = 'human';
 // elfovia: ľudská stavba v zelenom (pole úrovní aj vnorené polia hradieb sa prefarbia po kúskoch, raz)
 const elfOf = v => Array.isArray(v) ? (v._elf || Object.defineProperty(v, '_elf', { value: v.map(elfOf), enumerable: false })._elf) : elfSprite(v);
-const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : PLAY_RACE === 'undead' && USPR.wall ? USPR.wall : PLAY_RACE === 'desert' && DSPR.wall ? DSPR.wall : PLAY_RACE === 'elf' ? elfOf(BSPR.wall) : BSPR.wall;
+// vlastné kresby úrovní, chýbajúce ľudské v zelenom – prefarbia sa až pri prvom použití
+const elfMix = (own, base) => { const a = [0, 1, 2, 3, 4].map(l => own[l] || null); a.forEach((v, l) => { if (!v) Object.defineProperty(a, l, { get: () => base[l] ? elfOf(base[l]) : null, enumerable: true }); }); return a; };
+const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : PLAY_RACE === 'undead' && USPR.wall ? USPR.wall : PLAY_RACE === 'desert' && DSPR.wall ? DSPR.wall : PLAY_RACE === 'elf' ? ESPR.wall || elfOf(BSPR.wall) : BSPR.wall;
 const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : PLAY_RACE === 'elf' ? elfOf(BSPR.gatehouse) : BSPR.gatehouse;
-const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : ((PLAY_RACE === 'undead' && USPR.gateArt) || (PLAY_RACE === 'desert' && DSPR.gateArt) || (PLAY_RACE === 'elf' && BSPR.gateArt && elfOf(BSPR.gateArt)) || BSPR.gateArt || [])[wl] || null; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
+const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : ((PLAY_RACE === 'undead' && USPR.gateArt) || (PLAY_RACE === 'desert' && DSPR.gateArt) || (PLAY_RACE === 'elf' && (ESPR.gateArt || (BSPR.gateArt && elfOf(BSPR.gateArt)))) || BSPR.gateArt || [])[wl] || null; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
 function bsprOf(kind, lvl) {
   const v = (PLAY_RACE === 'undead' && USPR[kind]) || (PLAY_RACE === 'desert' && DSPR[kind]) || (PLAY_RACE === 'elf' && (ESPR[kind] || (BSPR[kind] && elfOf(BSPR[kind])))) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
   return Array.isArray(v) ? v[Math.max(1, Math.min(5, lvl || 1)) - 1] : v;
