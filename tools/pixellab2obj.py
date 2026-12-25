@@ -63,7 +63,7 @@ def main():
                 r += CHARS[pal.index(col)]
             rows.append(r)
         levels.append(rows)
-        print('%s: %dx%d px (v hre %gx%g bodov)' % (os.path.relpath(f, ROOT), pw, ph, pw / 2, ph / 2))
+        print('%s: %dx%d px (v hre %gx%g bodov)' % (os.path.basename(f), pw, ph, pw / 2, ph / 2))
     assert len(pal) <= len(CHARS), 'priveľa farieb: %d' % len(pal)
     if snap: pal = [snap16(c) for c in pal]  # znaky ostanú, len farby sa zaokrúhlia (duplicitné odtiene nevadia)
     js = ["'use strict';",

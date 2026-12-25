@@ -9439,7 +9439,7 @@
     range: { desc: 'Vysiela elfských lukostrelcov – držia sa za strážcami, dostrelia najďalej zo všetkých rás a každý tretí výstrel sú dva šípy' },
     stables: { desc: 'Vysiela jazdcov na jeleňoch – rýchlo obídu líniu a idú po strelcoch a šamanoch. Prvý bod kopijou po rozbehu nepriateľa odhodí' },
     falconry: { name: 'Hniezdo svetlušiek', short: 'Hniezdo', desc: 'Vypúšťa roje fialových svetlušiek – letia ponad hradby a lovia letcov, šamanov a podkopníkov. Každý tretí zásah nepriateľa na chvíľu uspí; strelci ich ľahko zostrelia' },
-    chapel: { desc: 'Vyšle druidku, ktorá chodí za strážcami a hrdinom. Pod zraneným nechá vyrásť liečivý kvet, ktorý chvíľu lieči všetkých okolo seba' },
+    chapel: { name: 'Kvetinová svätyňa', short: 'Svätyňa', desc: 'Vyšle druidku, ktorá chodí za strážcami a hrdinom. Pod zraneným nechá vyrásť liečivý kvet, ktorý chvíľu lieči všetkých okolo seba' },
     workshop: { name: 'Dielňa drevíkov', short: 'Dielňa', desc: 'Vyšle drevíka – oživený brezový peň s kladivom, ktorý chodí opravovať poškodené budovy' },
     tower: { name: 'Strážna veža', short: 'Veža', desc: 'Z galérie pod listovou strechou lietajú šípy na hordu v dosahu' },
     pitch: { name: 'Koreňová veža', short: 'Korene', desc: 'Pod hordou v dosahu vyrazia zo zeme konáre – kto sa cez ne prediera, ide polovičnou rýchlosťou. Letcov nezachytia' },

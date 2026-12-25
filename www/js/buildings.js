@@ -1790,6 +1790,13 @@ function initBuildingSprites() {
   if (typeof ELF_FIREFLY_ART !== 'undefined') { const F = ELF_FIREFLY_ART.lv.map((_, i) => artBuilding(ELF_FIREFLY_ART, i, false)), L = F.map(s => litOverlay(s, null, (h, q, v, y) => h >= 40 && h <= 58 && q >= 0.3 && v >= 0.9 && y < 48, LIT_GOLD)); ESPR.mage = [F[0], F[0], F[0], F[1], F[2]]; ESPR.mageLit = [L[0], L[0], L[0], L[1], L[2]]; }
   // veža jari elfov z PixelLabu (elf-spring-art.js, TX5: jedna podoba, od 5. úrovne hradu na mieste balisty); zelené srdce v kmeni pulzuje pri liečení
   if (typeof ELF_SPRING_ART !== 'undefined') { const s = artBuilding(ELF_SPRING_ART, 0, false), l = litOverlay(s, [22, 28], () => false); ESPR.ballista = [s, s, s, s, s]; ESPR.ballistaLit = [l, l, l, l, l]; }
+  // ostatné elfské budovy z PixelLabu (jedna kresba, elf-*-art.js, príprava tools/ebuild_fix.py); kasárne, strelnica a stajne majú na žrdi svetlozelenú zástavku
+  const E_ART = { barracks: [typeof ELF_BARRACKS_ART !== 'undefined' && ELF_BARRACKS_ART, [23, 1, 1]], range: [typeof ELF_RANGE_ART !== 'undefined' && ELF_RANGE_ART, [24, 1, 1]], stables: [typeof ELF_STABLES_ART !== 'undefined' && ELF_STABLES_ART, [36, 1, 1]],
+    falconry: [typeof ELF_FALCONRY_ART !== 'undefined' && ELF_FALCONRY_ART], mine: [typeof ELF_MINE_ART !== 'undefined' && ELF_MINE_ART], chapel: [typeof ELF_CHAPEL_ART !== 'undefined' && ELF_CHAPEL_ART], workshop: [typeof ELF_WORKSHOP_ART !== 'undefined' && ELF_WORKSHOP_ART] }; // falconry = hniezdo svetlušiek, chapel = kvetinová svätyňa
+  for (const kind in E_ART) {
+    const [A, pole] = E_ART[kind]; if (!A) continue;
+    ESPR[kind] = pole ? artBuilding(Object.assign({}, A, { pennants: [[pole]], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }), 0, 'ownFlag') : artBuilding(A, 0, false);
+  }
   // hrad nemŕtvych z PixelLabu (undead-castle-art.js, 5 úrovní), tmavá roztrhaná zástava s tyrkysovým pásom veje
   if (typeof UNDEAD_CASTLE_ART !== 'undefined') USPR.hall = UNDEAD_CASTLE_ART.lv.map((_, i) => artBuilding(UNDEAD_CASTLE_ART, i, 'ownFlag'));
   // duchová veža nemŕtvych z PixelLabu (undead-tower-art.js, 5 úrovní, bez zástavy); lit = rozsvietené okná a kryštál pri vysatí života
@@ -1869,7 +1876,7 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 // rasa hráča: jeho stavby sa kreslia v jej podobe (orkovia = budovy hordy z tábora); tábor protivníka berie BSPR priamo
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
-const ESPR = {}; // elfské stavby: vlastný je hrad, strážna a koreňová veža, ostatné sú ľudské prefarbené na zeleno (elfOf)
+const ESPR = {}; // elfské stavby: vlastné je všetko okrem hradieb a brán, tie sú zatiaľ ľudské prefarbené na zeleno (elfOf)
 const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
 const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove), strážna veža (tower) a duchová veža (na mieste smolnej, pitch)
 // rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
