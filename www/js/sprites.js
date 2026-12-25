@@ -664,7 +664,7 @@ function initSprites() {
   // čierny kopijník a prízračný rytier (nemŕtvi, čierne mauzóleum): útok = napriahnutie 2 snímky, bod / sek, dokončenie (snímky skontrolované)
   lazySpr('ulancer8', () => { const set = buildArt8(ULANCER_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
   Object.defineProperty(SPR, 'ulancer', { configurable: true, enumerable: true, get: () => [SPR.ulancer8[2].idle] });
-  if (typeof URIDER_ART !== 'undefined') { lazySpr('urider8', () => { const set = buildArt8(URIDER_ART, null, 5); for (const v of set) v.idle = v.walk[0]; return set; }); Object.defineProperty(SPR, 'urider', { configurable: true, enumerable: true, get: () => [SPR.urider8[2].idle] }); } // kostený jazdec (stajne nemŕtvych), útok kopijou opravený v tools/urider_fix.py
+  if (typeof URIDER_ART !== 'undefined') { lazySpr('urider8', () => { return buildArt8(URIDER_ART, null, 5); }); Object.defineProperty(SPR, 'urider', { configurable: true, enumerable: true, get: () => [SPR.urider8[2].idle] }); } // kostený jazdec (stajne nemŕtvych) na koni s tyrkysovým plameňom, snímky pripravuje tools/urider_fix.py
   // elfovia z PixelLabu: Listový strážca (eguard-art.js), glejvár (eglaive-art.js), lukostrelec (earcher-art.js); státie = 1. snímka chôdze
   const elfUnit = (k, art, gold, more) => {
     if (!art) return;
