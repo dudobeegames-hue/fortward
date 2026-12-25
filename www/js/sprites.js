@@ -1372,6 +1372,7 @@ const INF_FACTION = {
   human: (h, s, v) => h >= 200 && h <= 255 && s >= 0.35 && v >= 0.25,
   orc: (h, s, v) => h >= 15 && h <= 42 && v >= 0.45 && (s >= 0.8 || (v >= 0.9 && s >= 0.6)),
   desert: (h, s, v) => h >= 36 && h <= 56 && s >= 0.58 && v >= 0.45, // zlatý turban, šerpa a výšivky (koža a koža remeňov ostanú)
+  elfUnit: (h, s, v) => h >= 80 && h <= 165 && s >= 0.25 && v >= 0.2, // zelené plášte a lístie elfských jednotiek (stavby elfov ostanú zelené, červené majú len vlajky)
   undead: (h, s, v) => h >= 168 && h <= 192 && s >= 0.5 && v >= 0.4, // tyrkysová žiara #35ddda (okná, runy, kryštál, pás zástavy)
 };
 function infectFrame(fr, d, race) {
@@ -1555,8 +1556,8 @@ function elfSet(set) {
   return out;
 }
 // SPR['e_' + meno]: zelená podoba sady (aj 8-smerovej a zlatej) – vyrobí sa až pri prvom použití
-const ELF_OWN = { eking: 1, etree: 1, ehunt: 1, eguard: 1, eglaive: 1, earcher: 1, estump: 1, edruid: 1, estag: 1 }; // vlastné kresby elfov: neprefarbujú sa
-const ELF_UNIT = { soldier: 'eguard', knight: 'eguard', spear: 'eglaive', footArcher: 'earcher', archer: 'earcher', craft: 'estump', monk: 'edruid', rider: 'estag' }; // jednotky s vlastnou kresbou (ostatné sú zatiaľ ľudské v zelenom)
+const ELF_OWN = { eking: 1, etree: 1, ehunt: 1, eguard: 1, eglaive: 1, earcher: 1, estump: 1, edruid: 1, estag: 1, eSiegeRam: 1, eSiegeCat: 1 }; // vlastné kresby elfov: neprefarbujú sa
+const ELF_UNIT = { soldier: 'eguard', knight: 'eguard', spear: 'eglaive', footArcher: 'earcher', archer: 'earcher', craft: 'estump', monk: 'edruid', rider: 'estag', siegeRam: 'eSiegeRam', siegeCat: 'eSiegeCat' }; // jednotky s vlastnou kresbou (ostatné sú zatiaľ ľudské v zelenom)
 function elfSprKey(k) {
   if (ELF_UNIT[k] && SPR[ELF_UNIT[k] + '8']) return ELF_UNIT[k];
   if (ELF_OWN[k]) return k;

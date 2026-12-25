@@ -4,16 +4,17 @@
 (() => {
   // bojisko najnižšieho telefónu (11 stĺpcov mriežky, políčko 16 px), predĺžené ako v misiách s táborom: hrad je hore,
   // na vyššom displeji je od zóny hráča ďalej, takže čo sa zmestí tu, nezasiahne do zóny nikde
-  const SCREEN_H = 360, T = 16, W = 200, H = SCREEN_H + Math.round(SCREEN_H * CAMP_EXTRA), GROUND_PAD = 10, MAX_LVL = 5, SCALE = 2;
+  // rozmery ako v hre (game.js: TOP_PAD, GROUND_PAD, HALL_ROWS, FREE_ROWS)
+  const SCREEN_H = 360, T = 16, W = 200, TOP_PAD = 64, H = SCREEN_H + TOP_PAD + Math.round(SCREEN_H * CAMP_EXTRA), GROUND_PAD = 14, HALL_ROWS = 2, FREE_ROWS = 10, SCALE = 2;
   const G = { T, cols: 11 };
-  G.gx0 = Math.floor((W - G.cols * T) / 2); G.rows = Math.floor((H - GROUND_PAD) / T); G.gy0 = H - GROUND_PAD - G.rows * T;
+  G.gx0 = Math.floor((W - G.cols * T) / 2); G.rows = Math.floor((H - GROUND_PAD - TOP_PAD) / T); G.gy0 = H - GROUND_PAD - G.rows * T;
   const tileX = c => G.gx0 + c * T, tileY = r => G.gy0 + r * T;
-  G.hc0 = Math.floor(G.cols / 2) - 1; G.hr0 = G.rows - 3;
-  G.hallCx = tileX(G.hc0) + 1.5 * T; G.hallTop = tileY(G.hr0); G.hallBot = G.hallTop + 3 * T;
-  const ZONE_ROW = G.rows - (5 + MAX_LVL); // najvyšší riadok zóny hráča (pri radnici najvyššej úrovne)
+  G.hc0 = Math.floor(G.cols / 2) - 1; G.hr0 = G.rows - HALL_ROWS;
+  G.hallCx = tileX(G.hc0) + 1.5 * T; G.hallTop = tileY(G.hr0); G.hallBot = G.hallTop + HALL_ROWS * T;
+  const ZONE_ROW = G.rows - FREE_ROWS; // najvyšší riadok, kam môže stavať hráč
   G.zoneTopMax = tileY(ZONE_ROW);
-  const HUD_BAND = 20, TOWER_REACH = G.zoneTopMax - 96; // horný pás pod HUD; približný najďalší dostrel veží zo zóny
-  const ROW_MIN = 1;                                     // riadok 0 zakrýva HUD
+  const TOWER_REACH = G.zoneTopMax - 96; // približný najďalší dostrel veží zo zóny
+  const ROW_MIN = 1;                                     // riadok 0 ostáva voľný na príchod hordy
 
   initSprites(); initBuildingSprites();
   const cv = document.getElementById('field'), g = cv.getContext('2d');
@@ -40,7 +41,7 @@
   const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (e) { /* bez zálohy */ } };
   let draft = null;
   try { draft = localStorage.getItem(DRAFT); } catch (e) { /* bez zálohy */ }
-  let mission = 6, race = 'orc', tool = null, sel = null, drag = null, dirty = false, scene = null, hover = null;
+  let mission = 6, race = 'orc', view = 0, tool = null, sel = null, drag = null, dirty = false, scene = null, hover = null;
   const lay = () => (data[race][mission] = data[race][mission] || []);
   const $ = id => document.getElementById(id);
   const pcOf = q => CAMP_PIECES[race][q.k];
@@ -60,13 +61,21 @@
   }
 
   // hrad k (6–10) a krajina rasy: názvy podľa misií Ostrova ľudí, krajina (zem, cesty, ozdoby) podľa územia rasy ako v hre
-  const RACE_NAME = { orc: 'orkovia', human: 'ľudia', undead: 'nemŕtvi' };
-  const landOf = () => (typeof LANDS_BASE !== 'undefined' ? LANDS_BASE : []).find(l => l.race === race);
-  const mName = m => (MISSIONS[m - 1] && MISSIONS[m - 1].name) || 'hrad ' + m;
-  const nodeAt = m => m - 1;
-  // téma bojiska ako v hre (sceneFor v game.js): ostrov ľudí má HOME_THEMES, ostatné územia tému svojej misie
-  const themeAt = (l, n) => { const d = l && !l.home && WORLD_MISSIONS[l.id][n]; return d ? d.theme : HOME_THEMES[n % HOME_THEMES.length]; };
-  function buildField() { const l = landOf(); scene = buildScene(W, H, G, 7 + (nodeAt(mission) + 1) * 13, themeAt(l, nodeAt(mission)), campClearRects(lay(), G), 'none', l && l.terrain, true); }
+  const RACE_NAME = { human: 'ľudia', orc: 'orkovia', undead: 'nemŕtvi', desert: 'púštni', elf: 'elfovia' };
+  // misie sveta, v ktorých stojí hrad m tejto rasy: [{ l: krajina, i: poradie misie v nej }] – ako castleLay a campRace v game.js;
+  // krajiny bez vlastných hradov (sever, roj) si požičiavajú orkské
+  const landsOf = r => LANDS_BASE.filter(l => l.race === r || (r === 'orc' && !CAMP_PIECES[l.race]));
+  const castleOf = (l, i) => (!l.home && WORLD_MISSIONS[l.id][i].castle) || (i >= HOME_PROVINCES ? i + 1 : 6 + i % 4);
+  function missionsOf(m, r = race) {
+    const out = [];
+    for (const l of landsOf(r)) for (let i = 0; i < l.count; i++) if (castleOf(l, i) === m) out.push({ l, i });
+    return out.sort((a, b) => (b.l.race === r) - (a.l.race === r) || (m === 10 ? 0 : (b.i >= HOME_PROVINCES) - (a.i >= HOME_PROVINCES))); // najprv vlastná krajina a misie, kde hrad stojí vždy
+  }
+  const curMis = () => { const L = missionsOf(mission); return L[Math.min(view, L.length - 1)]; };
+  const nameOf = q => (q.l.home ? MISSIONS : WORLD_MISSIONS[q.l.id])[q.i].name;
+  const mName = (m, r) => { const q = missionsOf(m, r)[0]; return q ? nameOf(q) : 'hrad ' + m; };
+  // téma bojiska ako v hre (sceneFor v game.js): ostrov ľudí má HOME_THEMES, ostatné územia tému svojej misie; view = ktorá z misií s týmto hradom
+  function buildField() { const { l, i } = curMis(); scene = buildScene(W, H, G, 7 + (l.home ? i + 1 : l.first + i) * 13, l.home ? HOME_THEMES[i] : WORLD_MISSIONS[l.id][i].theme, campClearRects(lay(), G), 'none', l.terrain, true); }
   let sceneTimer = 0; // po zmene hradu sa krajina prekreslí (pod stavbami nebudú stromy ani skaly)
   const rebuildSoon = () => { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { buildField(); draw(); if (dirty) saveDraft(); }, 200); };
 
@@ -106,7 +115,7 @@
     b.fillStyle = 'rgba(255,255,255,0.10)';
     for (let c = 0; c <= G.cols; c++) b.fillRect(tileX(c), G.gy0, 1, G.rows * T);
     for (let r = 0; r <= G.rows; r++) b.fillRect(G.gx0, tileY(r), G.cols * T, 1);
-    const hall = race === 'human' ? OBSPR.hall[0] : BSPR.hall[0]; // proti ľudským hradom hrá hráč za orkov
+    const hall = race === 'human' ? OBSPR.hall[0] : BSPR.hall[0]; // kresba hradu hráča je len orientačná: proti ľudským hradom hrá hráč za orkov
     b.drawImage(hall.c, Math.round(G.hallCx - hall.w / 2), G.hallBot - hall.h, hall.w, hall.h);
     b.fillStyle = '#f8d048'; for (let x = G.gx0; x < G.gx0 + G.cols * T; x += 4) b.fillRect(x, TOWER_REACH, 2, 1); // dostrel veží
     const items = lay().slice().sort((p, o) => (p.r + sizeOf(p.k)[1]) - (o.r + sizeOf(o.k)[1]) || o.c - p.c);
@@ -116,7 +125,7 @@
       if (inReach(q)) { const [w, h] = sizeOf(q.k); b.fillStyle = '#e84838'; b.fillRect(tileX(q.c) + 2, tileY(q.r + h) - 2, w * T - 4, 1); }
     }
     if (sel && !(drag && drag.moved)) { const [w, h] = sizeOf(sel.k); frame(sel.c, sel.r, w, h, '#fff070'); }
-    b.fillStyle = 'rgba(0,0,0,0.45)'; b.fillRect(0, 0, W, G.gy0 + HUD_BAND); // pás pod HUD
+    b.fillStyle = 'rgba(0,0,0,0.45)'; b.fillRect(0, 0, W, G.gy0); // pás krajiny nad mriežkou (v hre pod horným panelom)
     // náhľad: nová stavba pod myšou alebo ťahaná stavba – zelený rámik = dá sa, červený = nedá
     const ghost = drag && drag.moved ? { k: drag.q.k, c: drag.c, r: drag.r, skip: drag.q } : tool && hover ? { k: tool, c: hover.c, r: hover.r } : null;
     if (ghost) {
@@ -174,7 +183,7 @@
     }
   }
   function renderList() {
-    $('mLabel').textContent = mission + ' – ' + mName(mission) + ' (' + RACE_NAME[race] + ')';
+    $('mLabel').textContent = mission + ' – ' + nameOf(curMis()) + ' (' + RACE_NAME[race] + ')';
     const list = $('list'); list.innerHTML = '';
     const L = lay();
     if (!L.length) list.innerHTML = '<span class="help">Hrad je prázdny – v misii nebude tábor.</span>';
@@ -196,10 +205,18 @@
     for (let m = HOME_PROVINCES + 1; m <= HOME_PROVINCES + 5; m++) {
       const bt = document.createElement('button'); bt.textContent = m; bt.title = mName(m) + (data[race][m] && data[race][m].length ? '' : ' (prázdny)');
       bt.className = m === mission ? 'on' : '';
-      bt.onclick = () => { mission = m; sel = null; buildField(); renderAll(); };
+      bt.onclick = () => { mission = m; view = 0; sel = null; buildField(); renderAll(); };
       box.appendChild(bt);
     }
     for (const bt of document.querySelectorAll('[data-race]')) bt.className = bt.dataset.race === race ? 'on' : '';
+    const vb = $('views'); vb.innerHTML = ''; // misie, v ktorých hrad stojí: klik ukáže ich krajinu
+    missionsOf(mission).forEach((q, k) => {
+      const bt = document.createElement('button'); bt.textContent = (q.i + 1) + '. ' + nameOf(q); bt.className = k === Math.min(view, missionsOf(mission).length - 1) ? 'on' : '';
+      bt.title = q.l.name + (q.i < HOME_PROVINCES ? ' – hrad tu stojí, len keď to nie je prvé územie hráča' : '');
+      bt.onclick = () => { view = k; buildField(); renderAll(); };
+      if (q.l.race !== race) bt.textContent += ' (' + q.l.name + ')';
+      vb.appendChild(bt);
+    });
   }
   function renderAll() { renderMissions(); renderPalette(); renderInfo(); renderList(); draw(); }
 
@@ -245,10 +262,10 @@
   });
 
   // ---- tlačidlá ----
-  for (const bt of document.querySelectorAll('[data-race]')) bt.onclick = () => { race = bt.dataset.race; tool = null; sel = null; buildField(); renderAll(); };
+  for (const bt of document.querySelectorAll('[data-race]')) bt.onclick = () => { race = bt.dataset.race; view = 0; tool = null; sel = null; buildField(); renderAll(); };
   $('clearBtn').onclick = () => { if (!lay().length || !confirm('Vymazať celý hrad misie ' + mission + '?')) return; data[race][mission] = []; sel = null; setDirty(true); renderAll(); };
   $('copyBtn').onclick = () => {
-    const a = prompt('Z ktorého hradu skopírovať (' + (HOME_PROVINCES + 1) + '–' + (HOME_PROVINCES + 5) + '; inej rasy napr. orc 7, human 10)?') || '', mm = a.match(/^\s*(orc|human|undead)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
+    const a = prompt('Z ktorého hradu skopírovať (' + (HOME_PROVINCES + 1) + '–' + (HOME_PROVINCES + 5) + '; inej rasy napr. orc 7, human 10, undead 8, desert 9, elf 6)?') || '', mm = a.match(/^\s*(orc|human|undead|desert|elf)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
     if (!(data[fr] && data[fr][m] && data[fr][m].length) || (m === mission && fr === race)) { status('Hrad ' + (a || '?') + ' je prázdny'); return; }
     data[race][mission] = data[fr][m].filter(q => CAMP_PIECES[race][q.k]).map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll(); // stavby, ktoré rasa nemá, sa vynechajú
   };

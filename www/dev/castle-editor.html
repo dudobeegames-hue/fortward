@@ -58,8 +58,8 @@
 <body>
 <header>
   <h1>Editor hradov</h1>
-  <div class="grp"><span>Misia</span><span id="missions"></span></div>
-  <div class="grp"><span>Protivník</span><button data-race="orc">Orkovia</button><button data-race="human">Ľudia</button><button data-race="undead">Nemŕtvi</button></div>
+  <div class="grp"><span>Hrad</span><span id="missions"></span></div>
+  <div class="grp"><span>Protivník</span><button data-race="human">Ľudia</button><button data-race="orc">Orkovia</button><button data-race="undead">Nemŕtvi</button><button data-race="desert">Púštni</button><button data-race="elf">Elfovia</button></div>
   <div class="grp">
     <button id="copyBtn" title="Skopíruje hrad z inej misie do tejto">Kopírovať z misie…</button>
     <button id="clearBtn" class="del">Vymazať hrad</button>
@@ -72,14 +72,15 @@
   <span id="status"></span>
 </header>
 <main>
-  <div id="wrap"><canvas id="field"></canvas></div>
+  <div><div class="box" style="margin-bottom:8px;max-width:404px"><h2>Misie s týmto hradom (klik ukáže krajinu)</h2><div id="views" style="display:flex;flex-wrap:wrap;gap:4px;font-size:12px"></div></div>
+  <div id="wrap"><canvas id="field"></canvas></div></div>
   <aside>
     <div class="box"><h2>Stavby protivníka</h2><div id="palette"></div></div>
     <div class="box"><h2>Vybraná stavba</h2><div id="info">Ťukni na stavbu v palete a potom na bojisko.</div></div>
     <div class="box"><h2>Hrad misie <span id="mLabel"></span></h2><div id="list"></div><div id="sum" class="help" style="margin-top:6px"></div></div>
     <div class="box help">
       <div class="legend">
-        <span><i style="background:rgba(0,0,0,.45)"></i>pod panelom HUD (v hre zakryté)</span>
+        <span><i style="background:rgba(0,0,0,.45)"></i>krajina nad bojiskom (pod horným panelom)</span>
         <span><i style="background:rgba(232,72,56,.35)"></i>zóna hráča (sem sa stavať nedá)</span>
         <span><i style="background:#f8d048"></i>približný dostrel veží hráča</span>
       </div>
@@ -89,8 +90,8 @@
       <p><b>Úrovne</b> fungujú ako v hre: každá ďalšia úroveň dá stavbe +35 % zdravia, vežiam a katapultom +40 % sily striel.
       Ľudské veže, hradby, brány a radnica menia aj vzhľad; pri ostatných je úroveň napísaná číslom. Červené políčka úrovne = silnejšia, než akú má hráč v tej misii.</p>
       <p>Stavby v dosahu veží hráča budú pod paľbou hneď od začiatku. <b>Hrady 6–9</b> sú tábory (cudzí ostrov ich má aj v misiách 1–5 dookola),
-      <b>hrad 10</b> je posledná misia krajiny. Hrady rasy sa použijú v jej krajine: ľudia na Ostrove ľudí, orkovia v Oblasti orkov,
-      nemŕtvi na Popolavom ostrove (kým nemajú žiadny hrad, stojí tam orkský tábor); ostatné krajiny si zatiaľ požičiavajú orkské hrady.</p>
+      <b>hrad 10</b> je posledná misia krajiny. Hrady rasy sa použijú v jej krajine: ľudia na Ostrove ľudí, orkovia v Oblasti orkov, nemŕtvi na Popolavom ostrove,
+      púštni na Piesočnom ostrove a elfovia na Pralesnom ostrove. Severná krajina a Ostrov roja si zatiaľ požičiavajú orkské hrady (za orkov ľudské).</p>
     </div>
   </aside>
 </main>

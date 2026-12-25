@@ -79,6 +79,42 @@ const CAMP_PIECES = {
     gatehouse:{ role: 'wall',    name: 'Brána',           spr: o => gateSprite(o.mask != null ? o.mask : 10, campLvl(o), 'undead'), hp: 1.5, dy: 2, lvlArt: true },
     hall:     { role: 'keep',    name: 'Citadela nemŕtvych', spr: o => (USPR.hall || BSPR.hall)[campLvl(o)], size: [3, 3], lvlArt: true },
   },
+  desert: { // stavby púštnych (Piesočný ostrov): budovy hráča za púštnych z PixelLabu (DSPR); jednotky vo vzhľade DESERT_SPR v hre
+    barracks: { role: 'spawn', unit: ['orc', 'goblin'], opts: { orc: 'púštni bojovníci', goblin: 'dvojčepeľníci' }, name: 'Púštne kasárne', spr: () => DSPR.barracks || BSPR.barracks },
+    range: { role: 'spawn', unit: 'garcher', label: 'puškári', name: 'Púštna strelnica', spr: () => DSPR.range || BSPR.range },
+    stables: { role: 'spawn', unit: 'wolf', label: 'jazdci s puškami', name: 'Púštne stajne', spr: () => DSPR.stables || BSPR.stables },
+    falconry: { role: 'spawn', unit: 'brute', label: 'pavúky', name: 'Pavúčie hniezdo', spr: () => DSPR.falconry || BSPR.falconry },
+    chapel: { role: 'spawn', unit: 'shaman', label: 'kňazi slnka', name: 'Svätyňa slnka', spr: () => DSPR.chapel || BSPR.chapel },
+    workshop: { role: 'support', name: 'Dielňa staviteľa', spr: () => DSPR.workshop || BSPR.workshop },
+    tower: { role: 'tower', name: 'Strážna veža', spr: o => (DSPR.tower || BSPR.tower)[campLvl(o)], lvlArt: true },
+    pitch: { role: 'tower', name: 'Hadia veža', spr: o => (DSPR.pitch || BSPR.tower)[campLvl(o)], lvlArt: true },
+    mage: { role: 'totem', name: 'Obelisk života', spr: o => (DSPR.mage || BSPR.mage)[campLvl(o)], lvlArt: true },
+    ballista: { role: 'bombard', name: 'Zrkadlová veža', spr: () => (DSPR.ballista || BSPR.ballista)[0], fixed: true },
+    mine: { role: 'support', name: 'Zlatá baňa', spr: () => DSPR.mine || BSPR.mine },
+    pit: { role: 'trap', name: 'Jama s ostňami', spr: () => BSPR.pit },
+    firepit: { role: 'trap', name: 'Ohnivá jama', spr: () => BSPR.firepit },
+    wall: { role: 'wall', name: 'Hradby', spr: o => DSPR.wall[campLvl(o)][o.mask != null ? o.mask : 10], hp: 1.1, dy: 2, lvlArt: true },
+    gatehouse: { role: 'wall', name: 'Brána', spr: o => gateSprite(o.mask != null ? o.mask : 10, campLvl(o), 'desert'), hp: 1.5, dy: 2, lvlArt: true },
+    hall: { role: 'keep', name: 'Chrám slnka', spr: o => (DSPR.hall || BSPR.hall)[campLvl(o)], size: [3, 3], lvlArt: true },
+  },
+  elf: { // stavby elfov (Pralesný ostrov): budovy hráča za elfov z PixelLabu (ESPR); jednotky vo vzhľade ELF_FOE_SPR v hre
+    barracks: { role: 'spawn', unit: ['goblin', 'orc'], opts: { goblin: 'listoví strážcovia', orc: 'glejvári' }, name: 'Elfské kasárne', spr: () => ESPR.barracks || BSPR.barracks },
+    range: { role: 'spawn', unit: 'garcher', label: 'elfskí lukostrelci', name: 'Elfská strelnica', spr: () => ESPR.range || BSPR.range },
+    stables: { role: 'spawn', unit: 'wolf', label: 'jazdci na jeleňoch', name: 'Jelenie stajne', spr: () => ESPR.stables || BSPR.stables },
+    falconry: { role: 'spawn', unit: 'bat', label: 'roje svetlušiek', name: 'Hniezdo svetlušiek', spr: () => ESPR.falconry || BSPR.falconry },
+    chapel: { role: 'spawn', unit: 'shaman', label: 'druidky', name: 'Kvetinová svätyňa', spr: () => ESPR.chapel || BSPR.chapel },
+    workshop: { role: 'support', name: 'Dielňa drevíkov', spr: () => ESPR.workshop || BSPR.workshop },
+    tower: { role: 'tower', name: 'Strážna veža', spr: o => (ESPR.tower || BSPR.tower)[campLvl(o)], lvlArt: true },
+    pitch: { role: 'tower', name: 'Koreňová veža', spr: o => (ESPR.pitch || BSPR.tower)[campLvl(o)], lvlArt: true },
+    mage: { role: 'tower', name: 'Svetlušková veža', spr: o => (ESPR.mage || BSPR.mage)[campLvl(o)], lvlArt: true },
+    ballista: { role: 'totem', name: 'Veža jari', spr: () => (ESPR.ballista || BSPR.ballista)[0], fixed: true },
+    mine: { role: 'support', name: 'Zlatá baňa', spr: () => ESPR.mine || BSPR.mine },
+    pit: { role: 'trap', name: 'Jama s ostňami', spr: () => BSPR.pit },
+    firepit: { role: 'trap', name: 'Ohnivá jama', spr: () => BSPR.firepit },
+    wall: { role: 'wall', name: 'Hradby', spr: o => ESPR.wall[campLvl(o)][o.mask != null ? o.mask : 10], hp: 1.1, dy: 2, lvlArt: true },
+    gatehouse: { role: 'wall', name: 'Brána', spr: o => gateSprite(o.mask != null ? o.mask : 10, campLvl(o), 'elf'), hp: 1.5, dy: 2, lvlArt: true },
+    hall: { role: 'keep', name: 'Kráľovský strom', spr: o => (ESPR.hall || BSPR.hall)[campLvl(o)], size: [3, 3], lvlArt: true },
+  },
 };
 const campSize = pc => pc.size || [1, 1];
 // trebuchet tábora orkov: kresba z PixelLabu ako u hráča (otočený k hráčovi), pri výstrele (fired 0.8 → 0) protiváha padne a rameno vymrští
@@ -140,12 +176,12 @@ function campWallSlices(ctx, o, bld, left, bottom, wallPc) {
 }
 // brána = úsek hradby so strážnicou nad ním (ako v hre), pre každé napojenie raz zložená
 const GATE_SPR = {};
-function gateSprite(m, l, orc) { // orc: true = orkovia, 'undead' = nemŕtvi, inak ľudia
+function gateSprite(m, l, orc) { // orc: true = orkovia, 'undead' = nemŕtvi, 'desert' = púštni, 'elf' = elfovia, inak ľudia
   l = l || 0;
-  const und = orc === 'undead' && typeof USPR !== 'undefined' && USPR.gateArt;
-  const key = m + ',' + l + (und ? 'u' : orc ? 'o' : '');
-  const ga = und ? USPR.gateArt[l] : orc ? OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(l)] : BSPR.gateArt && BSPR.gateArt[l]; // brána z PixelLabu (ľudia G1–G5, orkovia OG1–OG3, nemŕtvi UG1–UG5) – ako u hráča
-  const WS = (und ? USPR : orc ? OBSPR : BSPR).wall; // úsek hradby pod bránou v rase tábora
+  const RS = { undead: USPR, desert: DSPR, elf: ESPR }[orc], und = RS && RS.gateArt && RS; // stavby rasy s vlastnou bránou z PixelLabu
+  const key = m + ',' + l + (und ? orc : orc ? 'o' : '');
+  const ga = und ? und.gateArt[l] : orc ? OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(l)] : BSPR.gateArt && BSPR.gateArt[l]; // brána z PixelLabu (ľudia G1–G5, orkovia OG1–OG3, nemŕtvi UG1–UG5) – ako u hráča
+  const WS = (und ? und : orc ? OBSPR : BSPR).wall; // úsek hradby pod bránou v rase tábora
   if (ga && !(m & 5) && ga.w <= 16) return ga; // vodorovná hradba: celá brána namiesto úseku
   if (ga && !(m & 5) && !GATE_SPR[key]) { // vysoká brána (širšia ako políčko): za ňou úsek hradby, aby medzi hradbou a bránou nesvietila tráva
     const ws = WS[l][m], k = ga.c.width / ga.w, H = Math.ceil(Math.max(ws.h, ga.h));
@@ -170,7 +206,7 @@ function gateSprite(m, l, orc) { // orc: true = orkovia, 'undead' = nemŕtvi, in
   if (!GATE_SPR[key]) {
     const S = orc && !und ? OBSPR : BSPR; // brána ľudí alebo orkov (nemŕtvi majú vždy bránu z PixelLabu)
     const c = document.createElement('canvas'); c.width = 16; c.height = 33;
-    const ws = (und ? USPR : S).wall[l][m], x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ws.c, 0, 33 - ws.h, ws.w, ws.h); x.drawImage(S.gatehouse[l].c, 0, 0); // hradba spodkom dole (jemná palisáda je vyššia)
+    const ws = (und ? und : S).wall[l][m], x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(ws.c, 0, 33 - ws.h, ws.w, ws.h); x.drawImage(S.gatehouse[l].c, 0, 0); // hradba spodkom dole (jemná palisáda je vyššia)
     GATE_SPR[key] = spriteFromCanvas(c);
   }
   return GATE_SPR[key];
