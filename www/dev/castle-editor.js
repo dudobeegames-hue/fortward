@@ -64,7 +64,9 @@
   const landOf = () => (typeof LANDS_BASE !== 'undefined' ? LANDS_BASE : []).find(l => l.race === race);
   const mName = m => (MISSIONS[m - 1] && MISSIONS[m - 1].name) || 'hrad ' + m;
   const nodeAt = m => m - 1;
-  function buildField() { const l = landOf(); scene = buildScene(W, H, G, 7 + (nodeAt(mission) + 1) * 13, nodeAt(mission), campClearRects(lay(), G), 'none', l && l.terrain, true); }
+  // téma bojiska ako v hre (sceneFor v game.js): ostrov ľudí má HOME_THEMES, ostatné územia tému svojej misie
+  const themeAt = (l, n) => { const d = l && !l.home && WORLD_MISSIONS[l.id][n]; return d ? d.theme : HOME_THEMES[n % HOME_THEMES.length]; };
+  function buildField() { const l = landOf(); scene = buildScene(W, H, G, 7 + (nodeAt(mission) + 1) * 13, themeAt(l, nodeAt(mission)), campClearRects(lay(), G), 'none', l && l.terrain, true); }
   let sceneTimer = 0; // po zmene hradu sa krajina prekreslí (pod stavbami nebudú stromy ani skaly)
   const rebuildSoon = () => { clearTimeout(sceneTimer); sceneTimer = setTimeout(() => { buildField(); draw(); if (dirty) saveDraft(); }, 200); };
 

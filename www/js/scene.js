@@ -38,7 +38,7 @@ const THEMES = [
   { key: 'stream', ground: 'grass', road: 'dirt',    deco: 'bush',    river: { y: 0.3, hw: 4.5, bridge: true } }, // potok s mostom (bez mlyna)
   { key: 'birch',  ground: 'grass', road: 'dirt',    deco: 'birch' },
   { key: 'ford',   ground: 'grass', road: 'dirt',    deco: 'rocks',   river: { y: 0.42, hw: 8, ford: true } },
-  { key: 'hill',   ground: 'dry',   road: 'dirt',    deco: 'outcrop' },
+  { key: 'hill',   ground: 'grass', road: 'dirt',    deco: 'outcrop' },                                         // zelený vrch so skalkami (do 2026-12-25 suchá hnedá zem)
   { key: 'swamp',  ground: 'swamp', road: 'mud',     deco: 'swamp',   anim: 'fog' },
   { key: 'heath',  ground: 'grassDark', road: 'dirt', deco: 'heath' }, // vresovisko: ploché fialové škvrny vresu a nízke kríky (skalné steny a kamene tu boli, jednotky cez ne chodili)
   { key: 'ruins',  ground: 'grassDark', road: 'cobble', deco: 'ruins' },

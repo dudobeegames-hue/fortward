@@ -1809,7 +1809,7 @@
   function clearHeroFx() {
     st.cryT = 0; st.spellSel = null;
     st.fireWalls = []; st.pitchFires = []; st.sunFlashes = []; st.shields = []; st.fallFx = []; st.bolts = []; st.blasts = []; st.healFx = []; st.castFx = [];
-    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.sunRays = []; st.quakes = []; st.sinks = []; st.eyes = []; st.redChains = []; st.gales = []; st.thickets = []; st.blooms = []; st.flies = []; st.springWaves = []; st.fans = []; st.snares = []; st.moons = []; st.roots = []; st.grasps = []; st.corpses = []; st.acidPools = []; st.axes = [];
+    st.clouds = []; st.totems = []; st.pools = []; st.curseFx = []; st.ghosts = []; st.soulBeam = null; st.banners = []; st.reapFx = []; st.sunRays = []; st.quakes = []; st.hits = []; st.sinks = []; st.eyes = []; st.redChains = []; st.gales = []; st.thickets = []; st.blooms = []; st.flies = []; st.springWaves = []; st.fans = []; st.snares = []; st.moons = []; st.roots = []; st.grasps = []; st.corpses = []; st.acidPools = []; st.axes = [];
     const k = st.king; // zúrivosť, medvedia koža, hostina a rozbehnutý nápor sa do ďalšej vlny neprenesú
     if (k) { k.revived = false; k.rageT = 0; k.hideT = 0; k.sunT = 0; k.stoneT = 0; k.moonT = 0; k.thornT = 0; k.huntT = 0; k.feastT = 0; k.charge = null; k.stunT = 0; k.kb = null; k.tpFrom = null; k.post = null; } // po vlne sa hrdina vráti k radnici (stanovište platí len počas vlny)
     syncHeroHome();
@@ -3058,13 +3058,32 @@
     const side = k.x < o.x ? -1 : 1, tx = t.sp.x, ty = t.sp.y;
     if (Math.hypot(tx - k.x, ty - k.y) > 2) { moveKnight(k, tx, ty, k.spd * waterMul(k), dt); k.anim += dt * 6; return; }
     if (k.cd > 0) return;
-    k.cd = heroDef().cd * attrMul('aspd') * rageMul(k); k.swing = 0.3; AUDIO.play('kingHit');
-    hitCamp(o, kingDmg() * (st.cryT > 0 ? cryDmg() : 1) * (k.feastT > 0 ? 1.3 : 1));
-    for (let q = 0; q < 4; q++) part(o.x + side * 4, o.y - 8, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.35, '#c6a272', 80);
+    k.cd = heroDef().cd * attrMul('aspd') * rageMul(k); k.swing = 0.3;
+    strikeLater(k, heroLag(), () => {
+      AUDIO.play('kingHit');
+      hitCamp(o, kingDmg() * (st.cryT > 0 ? cryDmg() : 1) * (k.feastT > 0 ? 1.3 : 1));
+      for (let q = 0; q < 4; q++) part(o.x + side * 4, o.y - 8, (Math.random() - 0.5) * 30, -10 - Math.random() * 20, 0.35, '#c6a272', 80);
+    });
   }
   // nepriatelia, ku ktorým vojak nenašiel cestu: na pár sekúnd ich pri výbere cieľa vynechá
   const skipped = (u, e) => !!(u.skip && u.skip.has(e));
   function skipTick(u, dt) { if (u.skip) for (const [e, s] of u.skip) { if (e.dead || s - dt <= 0) u.skip.delete(e); else u.skip.set(e, s - dt); } }
+  // časovanie úderu: zbraň sa najprv napriahne, poškodenie padne až so snímkou zásahu (nie na začiatku švihu), potom úder doznie na mieste
+  const STRIKE = { wind: 0.22, windRider: 0.12, swing: 0.24, lag: 0.07 };
+  // hrdina: počas švihu (0,3 s) prehrá snímky set.seq – zásah je druhá z troch (tretia zo štyroch u medvedieho vojvodu), u paladina hneď prvá
+  const heroLag = () => { const set = hero8(heroDef().spr), n = set && set.seq ? set.seq.length : 0; return n === 2 ? 0.04 : n === 4 ? 0.17 : 0.13; };
+  const strikeLater = (u, lag, fn) => (st.hits || (st.hits = [])).push({ u, t: lag, fn });
+  const dropHits = u => { const n = (st.hits || []).length; if (n) st.hits = st.hits.filter(h => h.u !== u); return n && st.hits.length < n; };
+  function updateHits(dt) {
+    if (!st.hits || !st.hits.length) return;
+    const due = [];
+    for (const h of st.hits) if ((h.t -= dt) <= 1e-6) due.push(h);
+    if (!due.length) return;
+    st.hits = st.hits.filter(h => h.t > 1e-6);
+    for (const h of due) if (!h.u.dead && !(h.u.stunT > 0)) h.fn();
+  }
+  // cieľ medzitým padol inému pod rukou: úder dostane najbližší, kto stojí hneď vedľa (inak ide do prázdna)
+  const strikeFoe = (u, t, fly) => !t.dead ? t : nearestEnemyWhere(t.x, t.y, e => (fly || !e.d.fly) && !e.dug && Math.hypot(e.x - t.x, e.y - t.y) < 10 && !campWallBetween(u, e), false, !!fly);
   // rytier alebo kráľ: nájdi nepriateľa v okruhu domova, bojuj, inak sa vráť
   function updateFighter(u, dt, homeX, homeY, aggro, dmg, cleave, mover) {
     const go = mover || moveTo;
@@ -3118,8 +3137,14 @@
           return;
         }
         if (!t.foe) t.foe = u;
+        if (u.windFor !== t) { u.windFor = t; const w = Math.max(0, (rider ? STRIKE.windRider : STRIKE.wind) - u.cd); u.cd += w; u.owe = w; } // k novému cieľu sa najprv napriahne – neudrie hneď pri dotyku; o ten čas príde ďalší úder skôr (u.owe), sila ostane rovnaká
         if (u.cd <= 0) {
-          u.cd = (u.isKing ? heroDef().cd * attrMul('aspd') : brute ? BRUTE_CD : 0.8) * rageMul(u); u.swing = u.isKing ? 0.3 : 0.15; // kráľov úder má dlhší švih (3 snímky)
+          u.cd = (u.isKing ? heroDef().cd * attrMul('aspd') : brute ? BRUTE_CD : 0.8) * rageMul(u); u.cd -= u.owe || 0; u.owe = 0; u.swing = u.isKing ? 0.3 : STRIKE.swing; // kráľov úder má dlhší švih (3 snímky)
+          const charge = u.ktype === 'rider' && (u.run || 0) >= CHARGE_RUN; u.run = 0;
+          if (isGlaive(u)) { u.sweepAt = performance.now(); u.sweepA = Math.atan2(t.y - u.y, t.x - u.x); }
+          const aimed = t;
+          strikeLater(u, u.isKing ? heroLag() : STRIKE.lag, () => {
+          const t = strikeFoe(u, aimed); if (!t) { u.cd = Math.min(u.cd, STRIKE.wind); return; } // sek do prázdna: skoro udrie znova
           AUDIO.play(u.isKing ? 'kingHit' : brute ? 'thud' : 'clang');
           let mul = 1;
           if (brute) { // úder kyjom: silný, omráči (bossa a obra len krátko), zviri prach
@@ -3129,7 +3154,7 @@
             for (let k = 0; k < 7; k++) part(t.x + (Math.random() - 0.5) * 8, t.y - 1, (Math.random() - 0.5) * 30, -Math.random() * 16, 0.4, k % 2 ? '#a88a5a' : '#c6a272', 80);
           }
           if (spear && t.d.cav) mul *= isGlaive(u) ? GLAIVE.cav : SPEAR_VS_CAV;                                   // kopija proti jazde
-          if (u.ktype === 'rider' && (u.run || 0) >= CHARGE_RUN) {                      // úder po rozbehu
+          if (charge) {                      // úder po rozbehu
             mul *= RIDER_CHARGE;
             if (isUndead() && !isAssault()) { // desivý nápor: kostený jazdec vrazí do hordy – nepriatelia okolo na chvíľu utečú (slabšia vlna ako zvonica)
               (st.bells || (st.bells = [])).push({ x: t.x, y: t.y, R: DREAD_RUSH.r, at: performance.now(), dmg: 0, fear: DREAD_RUSH.fear, hold: DREAD_RUSH.hold, hit: new Set() });
@@ -3137,17 +3162,16 @@
             } else if (isElf()) stagHit(u, t);
             else for (let k = 0; k < 6; k++) part(t.x, t.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 30, 0.35, k % 2 ? '#f8d048' : '#ffffff', 60);
           }
-          u.run = 0;
           if (u.feastT > 0) { // krvavá hostina: silnejší úder a vojvoda sa lieči z rany
             mul *= 1.3; u.hp = Math.min(kingMax(), u.hp + dmg * mul * (0.5 + 0.25 * spT('feast')));
             for (let k = 0; k < 5; k++) part(t.x, t.y - 6, (Math.random() - 0.5) * 30, -Math.random() * 25, 0.4, k % 2 ? '#c81818' : '#ff6a50', 80);
           }
           if (u.isKing && heroDef().quake) { // golem: päste dopadnú o zem (3. snímka útoku) – tlaková vlna zasiahne skupinu okolo miesta úderu
             const dx = t.x - u.x, dy = t.y - u.y, dd = Math.hypot(dx, dy) || 1, f = Math.min(dd, 6) / dd;
-            st.quakes.push({ leaf: heroDef().leaf, x: u.x + dx * f, y: u.y + dy * f + 1, R: 15, delay: 0.1, age: 0, max: 0.42, dmg: dmg * mul, push: 4, tgt: t, seed: Math.random() * 6 });
+            st.quakes.push({ leaf: heroDef().leaf, x: u.x + dx * f, y: u.y + dy * f + 1, R: 15, delay: 0, age: 0, max: 0.42, dmg: dmg * mul, push: 4, tgt: t, seed: Math.random() * 6 });
           }
           else if (isGlaive(u)) { // sek glejou: cieľ naplno, ostatní pred ním na dosah 60 %
-            const dx = t.x - u.x, dy = t.y - u.y; u.sweepAt = performance.now(); u.sweepA = Math.atan2(dy, dx);
+            const dx = t.x - u.x, dy = t.y - u.y;
             damage(t, dmg * mul);
             for (const e of st.enemies) if (e !== t && !e.dead && !e.d.fly && !e.dug && Math.hypot(e.x - u.x, e.y - u.y) < GLAIVE.reach && (e.x - u.x) * dx + (e.y - u.y) * dy > 0 && !campWallBetween(u, e)) damage(e, dmg * GLAIVE.side * (e.d.cav ? GLAIVE.cav : 1));
           }
@@ -3158,9 +3182,11 @@
             st.moons.push({ x: u.x + dx / dd * 6, y: u.y - 7 + dy / dd * 6, ux: dx / dd, uy: dy / dd, left: SPELLS.moon.reach, dmg: dmg * mul * (0.6 + 0.15 * spT('moon')), hit: new Set() });
             AUDIO.play('arrow');
           }
+          if (t.dead) u.cd = Math.max(0, u.cd - (u.isKing ? heroLag() : STRIKE.lag)); // čas do dopadu úderu sa mu vráti pri ďalšom cieli
+          });
         }
       }
-    } else { go(u, homeX, homeY, spd * 0.85, dt); u.run = (u.run || 0) + spd * dt * 0.85; }
+    } else if (!(u.swing > 0)) { go(u, homeX, homeY, spd * 0.85, dt); u.run = (u.run || 0) + spd * dt * 0.85; }
     u.swing = Math.max(0, (u.swing || 0) - dt);
   }
 
@@ -4128,7 +4154,7 @@
     if (t) {
       const a = u.slot * 2.39996, tx = t.x + Math.cos(a) * 4, ty = t.y - (t.d.fly ? 0 : 4) + Math.sin(a) * 2.5; // každý útočí z inej strany cieľa, nie z jedného bodu
       if (Math.hypot(tx - u.x, ty - u.y) > 3 && Math.hypot(t.x - u.x, t.y - (t.d.fly ? 0 : 4) - u.y) > 3) { moveTo(u, tx, ty, u.spd, dt); return; }
-      if (u.cd <= 0) { u.cd = 0.8; u.swing = isUndead() ? 0.32 : 0.15; AUDIO.play('hit'); damage(t, u.dmg * (t.d.fly ? 2 : 1)); if (isElf()) swarmBite(u, t); } // netopiere roztrhá
+      if (u.cd <= 0) { u.cd = 0.8; u.swing = isUndead() ? 0.32 : 0.15; strikeLater(u, isUndead() ? 0.12 : STRIKE.lag, () => { if (t.dead) return; AUDIO.play('hit'); damage(t, u.dmg * (t.d.fly ? 2 : 1)); if (isElf()) swarmBite(u, t); }); } // netopiere roztrhá
       return;
     }
     // nič na love: krúži nad svojou sokoliarňou
@@ -5041,14 +5067,16 @@
       return true;
     }
     if (id === 'reap') { // žatva: švih kosou dookola, zraní všetkých v kruhu a za každého zasiahnutého sa rytierka vylieči
-      const hit = st.enemies.filter(e => !e.dead && !e.d.egg && Math.hypot(e.x - k.x, (e.y - k.y) / 0.7) < sp.R);
-      for (const e of hit) damage(e, 16 * pow);
-      k.hp = Math.min(kingMax(), k.hp + kingMax() * 0.04 * hit.length);
-      k.swing = 0.3; // prehrá švih kosou
+      k.swing = 0.3; k.cd = Math.max(k.cd, 0.35); // prehrá švih kosou, rany padnú až so sekom
+      strikeLater(k, heroLag(), () => {
+        const hit = st.enemies.filter(e => !e.dead && !e.d.egg && Math.hypot(e.x - k.x, (e.y - k.y) / 0.7) < sp.R);
+        for (const e of hit) damage(e, 16 * pow);
+        k.hp = Math.min(kingMax(), k.hp + kingMax() * 0.04 * hit.length);
+        for (const e of hit) e.flash = 0.15;
+        for (const e of hit) for (let q = 0; q < 4; q++) part(e.x, e.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 25, 0.35, q % 2 ? '#35ddda' : '#c8fffa', 60);
+      });
       st.reapFx.push({ x: k.x, y: k.y, R: sp.R, t: 0, max: 0.65, a0: (k.face8 || 0) * Math.PI / 4 });
       for (let q = 0; q < 36; q++) { const a = q / 36 * 6.28; part(k.x + Math.cos(a) * sp.R * 0.8, k.y - 4 + Math.sin(a) * sp.R * 0.5, Math.cos(a) * 40 - Math.sin(a) * 30, Math.sin(a) * 26 + Math.cos(a) * 18 - 10, 0.5, ['#ffffff', '#aaffff', '#35ddda'][q % 3], 30); } // iskry odletujú v smere švihu
-      for (const e of hit) e.flash = 0.15;
-      for (const e of hit) for (let q = 0; q < 4; q++) part(e.x, e.y - 6, (Math.random() - 0.5) * 40, -Math.random() * 25, 0.35, q % 2 ? '#35ddda' : '#c8fffa', 60);
       st.reapCd = spCd(id); AUDIO.play('clang'); AUDIO.play('boom'); st.shake = Math.max(st.shake, 0.25);
       return true;
     }
@@ -5217,7 +5245,7 @@
       r.t -= dt;
     }
     st.sunRays = (st.sunRays || []).filter(r => r.delay > 0 || r.t > 0);
-    updateQuakes(dt); updateElfFx(dt); updateThickets(dt); updateFlies(dt); updateSpringWaves(dt);
+    updateHits(dt); updateQuakes(dt); updateElfFx(dt); updateThickets(dt); updateFlies(dt); updateSpringWaves(dt);
     for (const o of st.eyes || []) o.t -= dt;
     st.eyes = (st.eyes || []).filter(o => o.t > 0);
     for (const c of st.redChains || []) c.t -= dt;
@@ -6354,7 +6382,7 @@
     const sd = smoothDir(u, mvx, mvy);
     if (near) turn8(u, dir8(t.x - u.x, t.y - u.y), 3);
     else if (moving) turn8(u, sd, 5);
-    else if (Math.hypot(heroPos(u).x - u.x, heroPos(u).y - u.y) < 3) turn8(u, 6, 5);
+    else if (!(u.swing > 0) && Math.hypot(heroPos(u).x - u.x, heroPos(u).y - u.y) < 3) turn8(u, 6, 5); // úder dokončí tým smerom, kam ho začal
     if (u.face8 == null) u.face8 = 6;
     const v = set[u.face8];
     if (u.swing > 0 && set.seq) return v.atk[set.seq[Math.max(0, Math.min(set.seq.length - 1, Math.floor((1 - u.swing / set.seqT) * set.seq.length)))]]; // kresba z PixelLabu: úder či kúzlo prehrá snímky za sebou
@@ -6471,7 +6499,7 @@
     if (moving && od >= 3 && Math.hypot(u._svx, u._svy) > 0.12 && !(u.archer && near && !u.retreat)) turn8(u, sd, 2);
     else if (near) turn8(u, dir8(t.x - u.x, t.y - u.y), u.archer ? 8 : 3); // lukostrelec sa otáča pomalšie (cieľ prechádza medzi smermi)
     else if (moving && (u.retreat || !(st.phase === 'battle' && u.fslot && Math.hypot(u.fslot.x - u.x, u.fslot.y - u.y) < 5))) turn8(u, sd, u.retreat ? 2 : 5); // drobné dorovnanie na miesto v šíku (po odtlačení) ho neotočí; ústup lukostrelca áno (inak cúva)
-    else if (!t) turn8(u, u.helper && !(u.helper === 'chapel' && (st.phase === 'battle' || u.dep)) ? 2 : 6, 5); // bez cieľa: vojaci aj liečiteľ v boji (v šíku) k horde, mních útočného vojska aj pred útokom k hradu; remeselník a liečiteľ mimo boja k hráčovi (na juh)
+    else if (!t && !(u.swing > 0)) turn8(u, u.helper && !(u.helper === 'chapel' && (st.phase === 'battle' || u.dep)) ? 2 : 6, 5); // bez cieľa: vojaci aj liečiteľ v boji (v šíku) k horde, mních útočného vojska aj pred útokom k hradu; remeselník a liečiteľ mimo boja k hráčovi (na juh)
     if (u.face8 == null) u.face8 = u.helper ? 2 : 6;
     const v = set[u.face8];
     if (u.archer) { // lukostrelec: po výstrele chvíľu povolená tetiva (návrat), potom zdvihne luk, napne a mieri; s cieľom mieri aj pri presune v rade (striedanie s chôdzou blikalo)
@@ -6479,7 +6507,7 @@
       if (near) return bowFr(set, v, null, 1 - Math.max(0, u.cd - ARCHER_CD * 0.3) / (ARCHER_CD * 0.3));
     }
     else if (u.gun) { if (u.swing > 0) return swingFr(v, u.swing, GUN.swing); if (near && !moving) return v.atk[0]; } // puškár: záblesk a dym po výstrele, inak mieri
-    else if (u.swing > 0) return swingFr(v, u.swing); // zásah a dokončenie úderu
+    else if (u.swing > 0) return swingFr(v, u.swing, STRIKE.swing); // zásah a dokončenie úderu
     else if (near && !moving && u.cd < 0.25) return windFr(v, u.cd > 0.12);  // napriahnutie (4 snímky: napriahnutie, vrchol)
     if (moving) return v.walk[Math.floor((u._wd || 0) / set.stride) % v.walk.length];
     return v.idle;
@@ -10353,6 +10381,7 @@
     const j = st.joy, m = Math.min(1, Math.hypot(j.x, j.y));
     if (m < 0.18) return false; // mŕtva zóna v strede: hrdina bojuje sám
     j.moved = true; k.tgt = null; k.aim = null; k.next = null;
+    if (dropHits(k)) k.cd = Math.min(k.cd, 0.2); // nedokončený úder nepadol – udrie hneď, ako zastane
     k.swing = 0; // rozbehnutý úder sa zruší – inak by švih (odpočítava ho len boj) zamrzol a hrdina by sa v snímke útoku šmýkal
     const s = (k.spd || 26) * waterMul(k) * (0.35 + 0.65 * m) * dt, ux = j.x / Math.hypot(j.x, j.y), uy = j.y / Math.hypot(j.x, j.y);
     const hr = hallRect();
@@ -10610,8 +10639,8 @@
     if (Math.hypot(sp.x + jx - u.x, sp.y + jy - u.y) > 3) { moveKnight(u, sp.x + jx, sp.y + jy, spd, dt); u.run = (u.run || 0) + spd * dt; return; }
     u.aimP = { x: o.x, y: o.y - 6 };
     if (u.cd > 0) return;
-    u.cd = 0.8; u.swing = 0.15; u.run = 0; AUDIO.play('clang');
-    hitCamp(o, u.dmg * (cry ? cryDmg() : 1));
+    u.cd = 0.8; u.swing = STRIKE.swing; u.run = 0;
+    strikeLater(u, STRIKE.lag, () => { AUDIO.play('clang'); hitCamp(o, u.dmg * (cry ? cryDmg() : 1)); });
   }
   // lukostrelec: keď nemá na dostrel nikoho ani žiadnu stavbu, podíde k najbližšej stavbe, na ktorú vedie cesta
   function assaultArcherSpot(u) {
