@@ -43,6 +43,7 @@ function artBuilding(art, i, anim, inf) {
 // seed = [x, y] bod žiariaceho zeleného semena (koreňová veža elfov): svieti celé semeno a svetlozelené okná, lístky nie
 const LIT_CYAN = [[0xee, 0xff, 0xff], [0x77, 0xff, 0xff], [0x33, 0xdd, 0xdd]], LIT_GREEN = [[0xd8, 0xff, 0xa8], [0xa8, 0xff, 0x78], [0x58, 0xd0, 0x40]];
 // test(h, s, v, y) = vlastné pravidlo, ktoré body svietia; cols = vlastné farby žiary (jadro, vnútorná, vonkajšia)
+const LIT_MOLTEN = [[0xff, 0xf8, 0xc8], [0xff, 0xb8, 0x40], [0xe8, 0x70, 0x18]], LIT_VIOLET = [[0xf4, 0xea, 0xff], [0xb8, 0x88, 0xff], [0x7a, 0x48, 0xc8]]; // roztavený kov a runy trpaslíkov
 const LIT_GOLD = [[0xff, 0xfb, 0xd8], [0xff, 0xe0, 0x78], [0xe0, 0xa0, 0x30]];
 function litOverlay(spr, seed, test, cols) {
   const id = spr.px, W = id.width, H = id.height, a = id.data, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -145,6 +146,7 @@ function flagFrames(id, recolor = true) { // recolor = true: modrá FLAG_BLUE, a
 // spots: [x, y, smer] v pixeloch kresby (vrch žrde, smer 1 = doprava, -1 = doľava); col = farba nakazenej stavby (inak zlatá)
 const PENNANT_GOLD = ['#2a1a0e', '#8a6a1a', '#d8a830', '#f0c848', '#fff2b0'].map(hexRGB);
 const PENNANT_ELF = ['#1e3a22', '#2e5a30', '#58a848', '#90d468', '#d8f0b8'].map(hexRGB); // elfovia: svetlá zelená, aby nesplývala s trávou a strechou
+const PENNANT_NORDIC = ['#24143e', '#4a2a80', '#7a48c8', '#a878ee', '#dcc4ff'].map(hexRGB); // trpaslíci: fialová
 function pennantFrames(id, spots, col, size, erase = true, own = PENNANT_GOLD) { // own = vlastná farba rasy (tmavý obrys → svetlý okraj) // erase = false: žrde sú holé (nie je čo zmazať) // size = [dĺžka, výška] zástavky (predvolene 11 × 6, veže menšie)
   const w = id.width, h = id.height, d = id.data, [L, H] = size || [11, 6];
   const ramp = col ? [PENNANT_GOLD[0], col.map(v => v * 0.6 | 0), col, col.map(v => Math.min(255, v * 1.25 | 0)), col.map(v => Math.min(255, v * 1.5 | 0))] : own;
@@ -1781,6 +1783,25 @@ function initBuildingSprites() {
   if (typeof DESERT_CASTLE_ART !== 'undefined') DSPR.hall = DESERT_CASTLE_ART.lv.map((_, i) => artBuilding(DESERT_CASTLE_ART, i, 'ownFlag'));
   // elfský hrad z PixelLabu (elf-castle-art.js, 5 úrovní: lesný tábor → kráľovský strom, 2026-12-21); zelené zástavy sú v kresbe
   if (typeof ELF_CASTLE_ART !== 'undefined') ESPR.hall = ELF_CASTLE_ART.lv.map((_, i) => artBuilding(ELF_CASTLE_ART, i, false));
+  // hrad trpaslíkov z PixelLabu (nordic-castle-art.js, TTH1–5: banícky tábor → trón pod horou, 2026-12-25); žrde dokreslil tools/ncastle_fix.py, na nich vejú fialové zástavky
+  if (typeof NORDIC_CASTLE_ART !== 'undefined') {
+    const top = [[31, 13, 1], [92, 13, 1]], two = [[32, 10, 1], [92, 10, 1]], four = [...two, [9, 24, 1], [115, 24, 1]];
+    Object.assign(NORDIC_CASTLE_ART, { pennants: [top, two, two, four, four], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_NORDIC });
+    nordicArt('hall', NORDIC_CASTLE_ART, 'ownFlag');
+  }
+  // veže trpaslíkov z PixelLabu (prevod tools/ntower_fix.py): kušová (TAT1–5, na žrdi fialová zástavka), taviaca (TT2–5, na mieste smolnej) a runová (RT3–5, na mieste ohnivej);
+  // pri výleve sa rozžiari kov a pec, pri otrase runy
+  if (typeof NORDIC_TOWER_ART !== 'undefined') { Object.assign(NORDIC_TOWER_ART, { pennants: [[[23, 3, 1]], [[23, 3, 1]], [[24, 1, 1]], [[24, 1, 1]], [[24, 1, 1]]], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_NORDIC }); nordicArt('tower', NORDIC_TOWER_ART, 'ownFlag'); }
+  if (typeof NORDIC_FOUNDRY_ART !== 'undefined') { const F = NORDIC_FOUNDRY_ART.lv.map((_, i) => artBuilding(NORDIC_FOUNDRY_ART, i, false)), L = F.map(s => litOverlay(s, null, (h, q, v) => h >= 10 && h <= 55 && q >= 0.3 && (v >= 0.99 || h < 35 && q >= 0.8 && v >= 0.9), LIT_MOLTEN)); NSPR.pitch = [F[0], F[0], F[1], F[2], F[3]]; NSPR.pitchLit = [L[0], L[0], L[1], L[2], L[3]]; }
+  // veľké delo trpaslíkov (DT5, jedna podoba, na mieste balisty): veža bez dela, na nej otočné delo v 8 smeroch; ballistaIcon = veža aj s delom do ponuky
+  if (typeof NORDIC_GUN_TOWER_ART !== 'undefined' && typeof NORDIC_CANNON_ART !== 'undefined') {
+    const s = artBuilding(NORDIC_GUN_TOWER_ART, 0, false), D = NORDIC_CANNON_ART.lv.map((_, i) => artBuilding(NORDIC_CANNON_ART, i, false)), d = D[1];
+    NSPR.ballista = [s, s, s, s, s]; NSPR.ballistaTurret = D;
+    const up = d.c.height + CANNON_BOT * 2 - s.c.height, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = s.c.width; c.height = s.c.height + up;
+    x.drawImage(s.c, 0, up); x.drawImage(d.c, c.width / 2 + CANNON_DX * 2 - d.c.width / 2, 0);
+    NSPR.ballistaIcon = { c, w: c.width / 2, h: c.height / 2, hd: true };
+  }
+  if (typeof NORDIC_RUNE_ART !== 'undefined') { const R = NORDIC_RUNE_ART.lv.map((_, i) => artBuilding(NORDIC_RUNE_ART, i, false)), L = R.map(s => litOverlay(s, null, (h, q, v) => h >= 250 && h <= 285 && q >= 0.15 && v >= 0.75, LIT_VIOLET)); NSPR.mage = [R[0], R[0], R[0], R[1], R[2]]; NSPR.mageLit = [L[0], L[0], L[0], L[1], L[2]]; }
   // elfská strážna (lukostrelecká) veža z PixelLabu (elf-archer-art.js, 5 úrovní: kmeň s listovou strechou → biely kameň so zlatom a striebornými koreňmi), zelená zástavka veje na holej žrdi
   if (typeof ELF_ARCHER_ART !== 'undefined') { Object.assign(ELF_ARCHER_ART, { pennants: [[[19, 3, 1]], [[19, 3, 1]], [[18, 1, 1]], [[18, 1, 1]], [[18, 1, 1]]], pennantSize: [9, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }); ESPR.tower = ELF_ARCHER_ART.lv.map((_, i) => artBuilding(ELF_ARCHER_ART, i, 'ownFlag')); }
   // koreňová veža elfov z PixelLabu (elf-root-art.js, TT2–TT5: stavia sa od 2. úrovne hradu na mieste smolnej veže), bez zástavy; semeno sa rozžiari, keď veža vyvolá konáre
@@ -1796,6 +1817,15 @@ function initBuildingSprites() {
   for (const kind in E_ART) {
     const [A, pole] = E_ART[kind]; if (!A) continue;
     ESPR[kind] = pole ? artBuilding(Object.assign({}, A, { pennants: [[pole]], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }), 0, 'ownFlag') : artBuilding(A, 0, false);
+  }
+  // hradby trpaslíkov (nordic-wall-art.js: NW1 = balvany a brvnový plot, používateľ ju nakreslil podľa hradu; rohové plošiny skladá nástroj); ďalšie úrovne a brány sú zatiaľ ľudské vo fialovom
+  if (typeof NORDIC_WALL_ART !== 'undefined') {
+    const A = NORDIC_WALL_ART, made = {}, base = BSPR.wall, bare = { '#ffffff': '#9999aa', '#ccccdd': '#9999aa' }, sand = { '#ffffff': SNOW_SAND[0], '#ccccdd': SNOW_SAND[1] }; // sneh na balvanoch podľa krajiny
+    Object.defineProperty(NSPR, 'wall', { configurable: true, enumerable: true, get: () => {
+      if (made[SNOW_MODE]) return made[SNOW_MODE];
+      const sw = SNOW_MODE === 'snow' ? {} : SNOW_MODE === 'sand' ? sand : bare, pal = A.pal.map(c => sw[c] || c);
+      return made[SNOW_MODE] = tintMix(nordicOf)(A.lv.map(lv => lv.map((_, m) => artBuilding({ chars: A.chars, pal, lv }, m, false))), base);
+    } });
   }
   // elfské hradby a brány z PixelLabu (elf-wall-art.js: EW1–5 + vežičky EWT1–5, brány EG1–5, EG1B–5B); keby niektorá úroveň chýbala, je ľudská v zelenom (elfMix), na holých žrdiach brán svetlozelené zástavky
   if (typeof ELF_WALL_ART !== 'undefined') {
@@ -1884,18 +1914,36 @@ const orcWallArtIdx = wl => typeof ORC_WALL_ART === 'undefined' ? wl : Math.min(
 let BUILD_RACE = 'human';
 const OBSPR = {}; // orkské podoby stavieb hráča
 const ESPR = {}; // elfské stavby: vlastné je všetko; čo by chýbalo, je ľudské prefarbené na zeleno (elfOf)
+// sneh na stavbách trpaslíkov podľa krajiny misie: 'snow' = ako v kresbe, 'sand' = na púšti naviaty piesok, 'bare' = inde bez snehu
+// (snowL, snowD a bare v údajoch kresby pripraví tools/nordic_snow.py); podoba sa vyrobí až pri prvom použití
+const CANNON_DX = 1, CANNON_BOT = 25; // delo na veži: stred vpravo od stredu políčka a spodok točne nad pätou veže (v bodoch hry)
+let SNOW_MODE = 'snow';
+const SNOW_SAND = ['#eecc88', '#ccaa66']; // piesok: svetlo, tieň
+function snowArt(art, mode) {
+  if (mode === 'snow' || !art.bare) return art;
+  if (mode === 'sand') return Object.assign({}, art, { pal: art.pal.map((c, i) => art.snowL.includes(art.chars[i]) ? SNOW_SAND[0] : art.snowD.includes(art.chars[i]) ? SNOW_SAND[1] : c) });
+  const sn = new Set(art.snowL + art.snowD);
+  return Object.assign({}, art, { lv: art.lv.map((rows, l) => { let k = 0; return rows.map(r => r.replace(/[^.]/g, c => sn.has(c) ? art.bare[l][k++] : c)); }) });
+}
+function nordicArt(kind, art, anim) { // NSPR[kind] = úrovne stavby v podobe pre krajinu SNOW_MODE
+  const made = {};
+  Object.defineProperty(NSPR, kind, { configurable: true, enumerable: true, get: () => made[SNOW_MODE] || (made[SNOW_MODE] = (A => A.lv.map((_, i) => artBuilding(A, i, anim)))(snowArt(art, SNOW_MODE))) });
+}
+const NSPR = {}; // stavby trpaslíkov: zatiaľ vlastný hrad, ostatné sú ľudské prefarbené na fialovo (nordicOf)
 const DSPR = {}; // púštne stavby (zatiaľ len pevnosť nepriateľa na Piesočnom ostrove)
 const USPR = {}; // stavby nemŕtvych: citadela (aj pevnosť nepriateľa na Popolavom ostrove), strážna veža (tower) a duchová veža (na mieste smolnej, pitch)
 // rasa, za ktorú sa hrá: nemŕtvi zatiaľ stavajú ako ľudia (BUILD_RACE 'human'), len citadela a duchová veža sú ich vlastné (USPR)
 let PLAY_RACE = 'human';
 // elfovia: ľudská stavba v zelenom (pole úrovní aj vnorené polia hradieb sa prefarbia po kúskoch, raz)
-const elfOf = v => Array.isArray(v) ? (v._elf || Object.defineProperty(v, '_elf', { value: v.map(elfOf), enumerable: false })._elf) : elfSprite(v);
+const tintOf = race => { const key = '_tint_' + race, f = v => Array.isArray(v) ? (v[key] || Object.defineProperty(v, key, { value: v.map(f), enumerable: false })[key]) : tintSprite(v, race); return f; };
+const elfOf = tintOf('elf'), nordicOf = tintOf('nordic'); // trpaslíci vo fialovom
 // vlastné kresby úrovní, chýbajúce ľudské v zelenom – prefarbia sa až pri prvom použití
-const elfMix = (own, base) => { const a = [0, 1, 2, 3, 4].map(l => own[l] || null); a.forEach((v, l) => { if (!v) Object.defineProperty(a, l, { get: () => base[l] ? elfOf(base[l]) : null, enumerable: true }); }); return a; };
-const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : PLAY_RACE === 'undead' && USPR.wall ? USPR.wall : PLAY_RACE === 'desert' && DSPR.wall ? DSPR.wall : PLAY_RACE === 'elf' ? ESPR.wall || elfOf(BSPR.wall) : BSPR.wall;
-const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : PLAY_RACE === 'elf' ? elfOf(BSPR.gatehouse) : BSPR.gatehouse;
-const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : ((PLAY_RACE === 'undead' && USPR.gateArt) || (PLAY_RACE === 'desert' && DSPR.gateArt) || (PLAY_RACE === 'elf' && (ESPR.gateArt || (BSPR.gateArt && elfOf(BSPR.gateArt)))) || BSPR.gateArt || [])[wl] || null; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
+const tintMix = tint => (own, base) => { const a = [0, 1, 2, 3, 4].map(l => own[l] || null); a.forEach((v, l) => { if (!v) Object.defineProperty(a, l, { get: () => base[l] ? tint(base[l]) : null, enumerable: true }); }); return a; };
+const elfMix = tintMix(elfOf);
+const wallsOf = () => BUILD_RACE === 'orc' ? OBSPR.wall : PLAY_RACE === 'undead' && USPR.wall ? USPR.wall : PLAY_RACE === 'desert' && DSPR.wall ? DSPR.wall : PLAY_RACE === 'elf' ? ESPR.wall || elfOf(BSPR.wall) : PLAY_RACE === 'nordic' ? NSPR.wall || nordicOf(BSPR.wall) : BSPR.wall;
+const gatesOf = () => BUILD_RACE === 'orc' ? OBSPR.gatehouse : PLAY_RACE === 'elf' ? elfOf(BSPR.gatehouse) : PLAY_RACE === 'nordic' ? nordicOf(BSPR.gatehouse) : BSPR.gatehouse;
+const gateArtOf = wl => BUILD_RACE === 'orc' ? (OBSPR.gateArt && OBSPR.gateArt[orcWallArtIdx(wl)]) || null : ((PLAY_RACE === 'undead' && USPR.gateArt) || (PLAY_RACE === 'desert' && DSPR.gateArt) || (PLAY_RACE === 'elf' && (ESPR.gateArt || (BSPR.gateArt && elfOf(BSPR.gateArt)))) || (PLAY_RACE === 'nordic' && (NSPR.gateArt || (BSPR.gateArt && nordicOf(BSPR.gateArt)))) || BSPR.gateArt || [])[wl] || null; // brána z PixelLabu (nahrádza úsek hradby) alebo nič
 function bsprOf(kind, lvl) {
-  const v = (PLAY_RACE === 'undead' && USPR[kind]) || (PLAY_RACE === 'desert' && DSPR[kind]) || (PLAY_RACE === 'elf' && (ESPR[kind] || (BSPR[kind] && elfOf(BSPR[kind])))) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
+  const v = (PLAY_RACE === 'undead' && USPR[kind]) || (PLAY_RACE === 'desert' && DSPR[kind]) || (PLAY_RACE === 'elf' && (ESPR[kind] || (BSPR[kind] && elfOf(BSPR[kind])))) || (PLAY_RACE === 'nordic' && (NSPR[kind] || (BSPR[kind] && nordicOf(BSPR[kind])))) || (BUILD_RACE === 'orc' && OBSPR[kind]) || BSPR[kind];
   return Array.isArray(v) ? v[Math.max(1, Math.min(5, lvl || 1)) - 1] : v;
 }

@@ -341,7 +341,7 @@ const PAPER = (() => {
   // stromčekov s obrysom, štíty hôr, krajina podľa územia (hlina, ľad, púšť, prales, popol, úľ); hranice provincií ako pás
   // vo farbe toho, kto provinciu drží. Vracia aj miesta príboja a hrebeňov vĺn (hra ich kreslí pohyblivo) ----
   const SWARM_BAND = 0.45; // pás roja pri hraniciach tlmený (menej výrazný ako farby národov)
-  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [70, 214, 200], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [214, 52, 46] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
+  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [150, 88, 232], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [214, 52, 46] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
   const LR = {
     ice:    R(['#5a7a9a', '#7a9ab8', '#9ab8d0', '#c0d8e8', '#e0eef6', '#f8fcff']),
     hive:   R(['#260c0c', '#3e1414', '#5a1e1c', '#782a26', '#983c34', '#b85a4e']),
