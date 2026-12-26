@@ -7297,6 +7297,7 @@
       if (ga && !gv) spr = ga;
       if (ga && !gv) g.drawImage(bldCanvas(ga, time, b.c * 0.7 + b.r * 0.3), x0 + T / 2 - ga.w / 2, y0 + 18 - ga.h, ga.w, ga.h); // zástavy vejú; vysoká brána (B1) je širšia ako políčko – na stred
       else wallImg(g, spr, x0, y0);
+      if (m & 1) { const up = occAt(b.c, b.r - 1), q = up && up !== HALL && vGateOf(up); if (q && q.ga.over) drawVGate(up, time); } // nízka brvnová brána trpaslíkov nad týmto úsekom: predný kôl stojí pred ním (strelec na úseku ostane navrchu)
       // zvislá hradba: celá brána (nie orezaný pás) v rovnakej výške ako na vodorovnej – kreslí ju drawVGate, úsek hradby pod ňou prekryje vchod
       if (b.holyT > 0) holyGlow(spr, x0, y0 + 18 - spr.h, b.holyT, time);
       if (!tallGate) links();
@@ -9661,7 +9662,7 @@
     for (const k of ['firepit', 'beartrap']) ICONS[k] = BSPR[k].hd ? sprIcon(BSPR[k]) : spriteURL(BSPR[k], 3);
     ICONS.stake = spriteURL(BSPR.stake, 3);
     ICONS.wall = spriteURL(wallsOf()[0][10], 3);
-    ICONS.gate = spriteURL(BUILD_RACE === 'orc' ? OBSPR.gateIcon : PLAY_RACE === 'elf' && ESPR.gateIcon ? ESPR.gateIcon : BSPR.gateIcon, 3);
+    ICONS.gate = spriteURL(BUILD_RACE === 'orc' ? OBSPR.gateIcon : PLAY_RACE === 'elf' && ESPR.gateIcon ? ESPR.gateIcon : isNordic() && NSPR.gateArt ? NSPR.gateArt[0] : BSPR.gateIcon, 3);
     ICONS.hall = spriteURL(bsprOf('hall', 3), 2);
   }
   // ---- rasa hráča: podoba a názvy jeho stavieb (logika ostáva rovnaká, menia sa len obrázky a mená) ----

@@ -54,6 +54,7 @@ def rock_side(h, flip, y0):
     return col
 
 
+CUT_COLS = {'NG1.png': (3, 46, 48)}   # brána širšia ako rám 48 px: stĺpce vynechané z krajných balvanov (obrys ostane celý)
 GATE_DX = {}              # posun brány doprava v px podľa súboru (brána natočená do 3/4 má vráta mimo stredu kresby)
 GF = GH - (H - FOOT)      # päta vysokej brány v jej ráme (rovnako vysoko ako päta hradby)
 GOLD_TO_STONE = {(248, 220, 104): (238, 238, 242), (224, 176, 48): (220, 220, 226), (176, 126, 28): (164, 164, 176), (122, 82, 16): (128, 128, 142), (74, 46, 8): (92, 92, 108)}  # zlato lvl5 -> biely kameň
@@ -467,6 +468,12 @@ def main():
         def tall(path, side=False):  # brána do rámu GW×GH: na stred, päta na úrovni päty hradby (side = brána zboku: spodok kresby na pätu)
             braw = Image.open(path).convert('RGBA')
             braw = braw.crop(braw.split()[3].getbbox())
+            if os.path.basename(path) == 'NG1.png': braw.putpixel((44, 17), (0, 0, 0, 0))   # zatúlaný bod vedľa pravého kola
+            drop = CUT_COLS.get(os.path.basename(path), ())
+            if drop:
+                keep = [x for x in range(braw.width) if x not in drop]; q = Image.new('RGBA', (len(keep), braw.height))
+                for i, x in enumerate(keep): q.paste(braw.crop((x, 0, x + 1, braw.height)), (i, 0))
+                braw = q
             if os.path.basename(path).upper().startswith('EG'):   # elfovia: chýbajúci obrys pod vrátami a koreňmi
                 q = Image.new('RGBA', (braw.width, braw.height + 1)); q.alpha_composite(braw)
                 for x in range(braw.width):
@@ -484,7 +491,13 @@ def main():
             # vodorovne na stred rámu podľa tela brány (spodná polovica kresby), nie podľa zástav – tie trčia doprava a bránu by posunuli doľava
             body = [x for x in range(braw.width) if any(ba.getpixel((x, y)) for y in range(braw.height // 2, braw.height))]
             bx = round(GW / 2 - (min(body) + max(body) + 1) / 2)
-            gi = Image.new('RGBA', (GW, GH)); gi.alpha_composite(braw, (bx + GATE_DX.get(os.path.basename(path), 0), ty))
+            gi = Image.new('RGBA', (GW, GH))
+            if os.path.basename(path) == 'NG1B.png':              # brvnová brána zboku by sa na hnedej ochodzi stratila: medzi kolmi je hradba prerušená tmavým priechodom
+                for y in range(58, 86):
+                    for x in range(13, 35):
+                        c = OUT if y in (58, 85) or x in (13, 34) else (0x2a, 0x1a, 0x12, 255) if y < 62 or (x * 7 + y * 13) % 29 == 0 else (0x4a, 0x30, 0x20, 255)
+                        gi.putpixel((x, y), c)
+            gi.alpha_composite(braw, (bx + GATE_DX.get(os.path.basename(path), 0), ty))
             for y in range(GH):
                 for x in range(GW):
                     c = gi.getpixel((x, y))
