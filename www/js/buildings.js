@@ -1818,6 +1818,10 @@ function initBuildingSprites() {
     const [A, pole] = E_ART[kind]; if (!A) continue;
     ESPR[kind] = pole ? artBuilding(Object.assign({}, A, { pennants: [[pole]], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }), 0, 'ownFlag') : artBuilding(A, 0, false);
   }
+  // ostatné budovy trpaslíkov z PixelLabu (jedna kresba bez úrovní, nordic-*-art.js, príprava tools/ebuild_fix.py --nordic): falconry = dielňa vrtuľníkov, chapel = kuchyňa, workshop = vyhňa
+  const N_ART = { barracks: typeof NORDIC_BARRACKS_ART !== 'undefined' && NORDIC_BARRACKS_ART, range: typeof NORDIC_RANGE_ART !== 'undefined' && NORDIC_RANGE_ART, stables: typeof NORDIC_STABLES_ART !== 'undefined' && NORDIC_STABLES_ART, falconry: typeof NORDIC_FALCONRY_ART !== 'undefined' && NORDIC_FALCONRY_ART,
+    chapel: typeof NORDIC_CHAPEL_ART !== 'undefined' && NORDIC_CHAPEL_ART, workshop: typeof NORDIC_WORKSHOP_ART !== 'undefined' && NORDIC_WORKSHOP_ART, mine: typeof NORDIC_MINE_ART !== 'undefined' && NORDIC_MINE_ART };
+  for (const kind in N_ART) if (N_ART[kind]) NSPR[kind] = artBuilding(N_ART[kind], 0, false);
   // hradby trpaslíkov (nordic-wall-art.js: NW1 = balvany a brvnový plot, používateľ ju nakreslil podľa hradu; rohové plošiny skladá nástroj); NW2 = palisáda na kameňoch, NW3–5 = žula, meď a zlato s rohovými stĺpmi NWT3–5; brány NG1–5 a NG1B–5B (zboku) majú na holých žrdiach fialové zástavky
   if (typeof NORDIC_WALL_ART !== 'undefined') {
     const A = NORDIC_WALL_ART, made = {}, madeG = {}, base = BSPR.wall, wood = [[30, 25, 1], [30, 55, 1]], stone = [[31, 18, 1], [31, 38, 1]], vPoles = [wood, wood, stone, stone, [[31, 32, 1]]], bare = { '#ffeeee': '#eebb88', '#ffffee': '#eecc44', '#ffffff': '#9999aa', '#eeeeee': '#9999aa', '#ccccdd': '#9999aa' }, sand = { '#ffeeee': SNOW_SAND[0], '#ffffee': SNOW_SAND[0], '#ffffff': SNOW_SAND[0], '#eeeeee': SNOW_SAND[0], '#ccccdd': SNOW_SAND[1] }; // sneh na balvanoch podľa krajiny

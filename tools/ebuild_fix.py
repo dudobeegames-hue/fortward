@@ -1,12 +1,12 @@
 """Príprava elfských budov z PixelLabu: tam, kde je okraj kresby svetlý, doplní chýbajúci tmavý obrys (1 bod); hotový obrys nezhrubne.
 
-Použitie: python tools/ebuild_fix.py <obrázok.png> <výstup.png> [--pole]   (--pole = kasárne: krátky kolík na hrebeni strechy predĺži na žrď pre zástavku)
+Použitie: python tools/ebuild_fix.py <obrázok.png> <výstup.png> [--pole]   (--nordic = trpaslíci: takmer čierny obrys; --pole = kasárne: krátky kolík na hrebeni strechy predĺži na žrď pre zástavku)
 Potom: python tools/pixellab2obj.py www/js/elf-<budova>-art.js ELF_<BUDOVA>_ART <výstup.png>
 """
 import sys
 from PIL import Image
 
-K, LIGHT = (42, 30, 20, 255), 95
+K, LIGHT = (20, 20, 26, 255) if '--nordic' in sys.argv else (42, 30, 20, 255), 95
 src = Image.open(sys.argv[1]).convert('RGBA')
 im = Image.new('RGBA', (src.width + 2, src.height + 2)); im.paste(src, (1, 1)); o = im.copy(); px, out = im.load(), o.load()
 n = 0

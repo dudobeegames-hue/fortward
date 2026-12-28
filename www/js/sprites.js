@@ -670,7 +670,7 @@ function initSprites() {
     if (!art) return;
     const make = pal => { const set = Object.assign(buildArt8(art, pal, 4), more); if (!(more && more.stride)) for (const v of set) v.idle = v.walk[0]; return set; }; // jazda má vlastné státie
     lazySpr(k + '8', () => make(null));
-    lazySpr(k + 'G8', () => make(Object.fromEntries(Object.entries(art.pal).filter(([, col]) => gold[col]).map(([ch, col]) => [ch, gold[col]]).concat(gold.e ? [['e', gold.e]] : [])))); // zlatá výzbroj z budovy 5. úrovne
+    lazySpr(k + 'G8', () => make(Object.fromEntries(Object.entries(art.pal).filter(([, col]) => gold[col]).map(([ch, col]) => [ch, gold[col]]).concat(['e', 'm', 'w'].filter(ch => gold[ch]).map(ch => [ch, gold[ch]]))))); // zlatá výzbroj z budovy 5. úrovne
     Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] });
   };
   const STEEL_GOLD = { '#5a5e66': '#7a5418', '#9aa0a8': '#c8962c', '#c8ccd0': '#e8b838', '#d0d4d8': '#f8d048', '#e0e8ec': '#fff6c0' };
@@ -680,6 +680,15 @@ function initSprites() {
   elfUnit('estump', typeof ESTUMP_ART !== 'undefined' && ESTUMP_ART, {}); // drevík-opravár (tools/ehelpers_fix.py), útok = údery kladivom
   elfUnit('edruid', typeof EDRUID_ART !== 'undefined' && EDRUID_ART, {}); // druidka, útok = zdvihne palicu a skloní ju k zemi (sadenie kvetu)
   elfUnit('estag', typeof ESTAG_ART !== 'undefined' && ESTAG_ART, { '#1e4a26': '#a87a24', '#2e6a34': '#e8b838', '#4a8a3e': '#f8d048', e: '#f8d048' }, { stride: 5 }); // jazdec na jeleňovi (tools/estag_fix.py), útok = bod kopijou; zlatá deka a špičky parohov (strieborné vlasy majú farbu brnenia, preto sa oceľ nemení)
+  // trpaslíci z PixelLabu (tools/nunits_fix.py): štítonoš, berserker, kušostrelec
+  const DWARF_GOLD = { '#575b67': '#96691e', '#787d8a': '#c8962c', '#9da3af': '#e8b838', m: '#f8d048', w: '#fff6c0' };
+  elfUnit('nshield', typeof NSHIELD_ART !== 'undefined' && NSHIELD_ART, DWARF_GOLD);
+  elfUnit('nberserk', typeof NBERSERK_ART !== 'undefined' && NBERSERK_ART, { m: '#f8d048', w: '#fff6c0' }); // zlaté ostria a kožušina
+  elfUnit('nxbow', typeof NXBOW_ART !== 'undefined' && NXBOW_ART, DWARF_GOLD, { bow: true, bowF: ARCHER_BOW }); // zlatá kuša a nárameníky
+  elfUnit('nram', typeof NRAM_ART !== 'undefined' && NRAM_ART, { '#575b67': '#96691e', '#787d8a': '#c8962c', '#9da3af': '#e8b838' }, { stride: 5 }); // jazdec na baranovi (tools/nram_fix.py), brada ostáva biela
+  elfUnit('ncook', typeof NCOOK_ART !== 'undefined' && NCOOK_ART, {}); // kuchár-liečiteľ (tools/nhelpers_fix.py), útok = napriahne naberačku, zdvihne ju, podá polievku, stojí
+  elfUnit('nsmith', typeof NSMITH_ART !== 'undefined' && NSMITH_ART, {}); // kováč-opravár (tools/nhelpers_fix.py), útok = údery kladivom
+  elfUnit('nheli', typeof NHELI_ART !== 'undefined' && NHELI_ART, { '#575b67': '#96691e', '#787d8a': '#c8962c', '#9da3af': '#e8b838' }); // vrtuľník (tools/nheli_fix.py): chôdza = 4 uhly vrtule s bombou, útok = tie isté bez bomby
   lazySpr('uphantom8', () => { const set = buildArt8(UPHANTOM_ART, null, 4); for (const v of set) v.idle = v.walk[0]; return set; });
   Object.defineProperty(SPR, 'uphantom', { configurable: true, enumerable: true, get: () => [SPR.uphantom8[2].idle] });
   lazySpr('ugrave8', () => { const set = buildArt8(UGRAVE_ART, null, 3); for (const v of set) v.idle = v.walk[0]; return set; }); // hrobár opravár (nemŕtvi, hrobárska dielňa): práca = zdvihnutie, vrchol, úder, odskok (snímky skontrolované)
@@ -1355,6 +1364,7 @@ function lazyVariants(spr) {
 // ---- nakazené jednotky (ovládnuté rojom): farba rasy -> tmavá fialová hmyzu, svietiace oči a ružové kryštály roja ----
 // Pracuje na hotových pixeloch snímky, takže platí pre každú 8-smerovú sadu (aj z PixelLabu s vlastnými farbami).
 // Snímka dostane navyše plátno glow (len oči a svetlo kryštálov), ktoré hra kreslí s pulzujúcou priehľadnosťou.
+const INF_WOOL = ['#3a1014', '#6a1c22', '#96323a'].map(hexRGB); // rúno nakazeného barana
 const INF_RAMP = ['#301a1c', '#4a2628', '#663436', '#82484a', '#a06466'].map(hexRGB); // pancier hmyzu (tmavočervený, od 2026-12-12 namiesto fialového), tma -> svetlo
 const INF_CR = { x: hexRGB('#ffd0c8'), X: hexRGB('#f04848'), Y: hexRGB('#8a1a22'), K: hexRGB('#1c140e') }; // červené kryštály roja
 const INF_EYE = hexRGB('#a02828'), INF_EYE_GLOW = hexRGB('#ff9a8a'), INF_CR_GLOW = hexRGB('#ffffff');
@@ -1374,6 +1384,8 @@ const INF_FACTION = {
   desert: (h, s, v) => h >= 36 && h <= 56 && s >= 0.58 && v >= 0.45, // zlatý turban, šerpa a výšivky (koža a koža remeňov ostanú)
   elfUnit: (h, s, v) => h >= 80 && h <= 165 && s >= 0.25 && v >= 0.2, // zelené plášte a lístie elfských jednotiek (stavby elfov ostanú zelené, červené majú len vlajky)
   nordic: (h, s, v) => h >= 250 && h <= 295 && s >= 0.35 && v >= 0.25, // fialové zástavy trpaslíkov
+  nordicUnit: (h, s, v) => (h >= 250 && h <= 295 && s >= 0.35 && v >= 0.25) || (h >= 205 && h <= 240 && s >= 0.1 && s < 0.35 && v > 0.32 && v < 0.72), // jednotky trpaslíkov: fialová látka aj oceľ (svetlé lesky a biela brada ostanú)
+  nordicRam: (h, s, v) => INF_FACTION.nordicUnit(h, s, v) || (h >= 12 && h <= 34 && s > 0.4 && v >= 0.18 && v < 0.6), // jazdec na baranovi: aj hnedé rúno
   undead: (h, s, v) => h >= 168 && h <= 192 && s >= 0.5 && v >= 0.4, // tyrkysová žiara #35ddda (okná, runy, kryštál, pás zástavy)
 };
 function infectFrame(fr, d, race) {
@@ -1396,7 +1408,7 @@ function infectFrame(fr, d, race) {
     const [h, s, v] = hsv(i);
     if (!isFac(h, s, v)) continue;
     fac[i] = 1;
-    const c = INF_RAMP[v >= 0.9 ? 4 : v >= 0.8 ? 3 : v >= 0.62 ? 2 : v >= 0.42 ? 1 : 0];
+    const c = race === 'nordicRam' && h < 40 ? INF_WOOL[v >= 0.45 ? 2 : v >= 0.3 ? 1 : 0] : INF_RAMP[v >= 0.9 ? 4 : v >= 0.8 ? 3 : v >= 0.62 ? 2 : v >= 0.42 ? 1 : 0];
     a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2];
   }
   const put = (x, y, c, gl) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2]; a[i * 4 + 3] = 255; glow[i] = gl || 0; };
@@ -1567,7 +1579,8 @@ function elfSprKey(k) {
   return tintSprKey(k, 'elf', 'e_');
 }
 // trpaslíci (2026-12-25): kým nemajú vlastné jednotky, bojujú za nich ľudské vo fialovom (SPR['n_' + meno])
-const nordicSprKey = k => tintSprKey(k, 'nordic', 'n_');
+const NORDIC_UNIT = { soldier: 'nshield', knight: 'nshield', spear: 'nberserk', footArcher: 'nxbow', archer: 'nxbow', rider: 'nram', monk: 'ncook', craft: 'nsmith', falcon: 'nheli' }; // jednotky s vlastnou kresbou
+const nordicSprKey = k => NORDIC_UNIT[k] && SPR[NORDIC_UNIT[k] + '8'] ? NORDIC_UNIT[k] : tintSprKey(k, 'nordic', 'n_');
 function tintSprKey(k, race, pre) {
   const e = pre + k;
   for (const suf of ['', '8', 'G8']) if (!(e + suf in SPR) && SPR[k + suf]) {
