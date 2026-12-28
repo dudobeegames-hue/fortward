@@ -953,7 +953,7 @@
   const isOrc = () => st.race === 'Orkovia';
   const isUndead = () => st.race === 'Nemŕtvi'; // nemŕtvi: zatiaľ stavajú a bojujú ako ľudia, vlastná je citadela a duchová veža
   const isElf = () => st.race === 'Elfovia'; // elfovia (2026-12-21): stavajú a bojujú ako ľudia v zelenom, vlastný je kráľovský strom
-  const isNordic = () => st.race === 'Trpaslíci'; // severskí trpaslíci (2026-12-25): zatiaľ stavajú a bojujú ako ľudia vo fialovom, vlastný je hrad
+  const isNordic = () => st.race === 'Trpaslíci'; // severskí trpaslíci (2026-12-25): zatiaľ stavajú a bojujú ako ľudia, farba je ľadová biela
   const isDesert = () => st.race === 'Púštny ľud'; // púštni (2026-12-12): stavajú a bojujú ako ľudia, vlastný je chrám slnka a púštne jednotky
   const landRace = () => isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : isElf() ? 'elf' : isNordic() ? 'nordic' : 'human'; // rasa vlastného územia (začína sa na ňom)
   // územie, ktorého mapa je práve zobrazená (st.land); poradie území aj čísla misií závisia od rasy hráča (orderLands vo world.js)
@@ -995,7 +995,7 @@
   // Pralesný ostrov: nakazení elfovia (netopiere nahradil roj červených svetlušiek – drawEnemy)
   const ELF_FOE_SPR = { goblin: 'eguard', orc: 'eglaive', brute: 'eglaive', garcher: 'earcher', shaman: 'edruid', wolf: 'estag', bear: 'estag', sapper: 'estump', warlord: 'eking', orcKing: 'eking', ram: 'eSiegeRam', giantRam: 'eSiegeRam' };
   // Severná krajina: nakazení trpaslíci (kto ešte nemá vlastnú kresbu, je zatiaľ ork či človek)
-  const NORDIC_FOE_SPR = { goblin: 'nberserk', orc: 'nshield', brute: 'nshield', garcher: 'nxbow', wolf: 'nram', bear: 'nram', shaman: 'ncook', sapper: 'nsmith', bat: 'nheli' };
+  const NORDIC_FOE_SPR = { goblin: 'nberserk', orc: 'nshield', brute: 'nshield', garcher: 'nxbow', wolf: 'nram', bear: 'nram', shaman: 'ncook', sapper: 'nsmith', bat: 'nheli', ram: 'nSiegeRam', giantRam: 'nSiegeRam' };
   const KIN_SPR = { desert: DESERT_SPR, elf: ELF_FOE_SPR, nordic: NORDIC_FOE_SPR };
   // ---- jednotky protivníka sa správajú ako tie isté jednotky hráča: vlastnosti sa berú podľa kresby (rasy), nie podľa orkského druhu ----
   const foeK = e => foeSpr(e.d.spr, e);
@@ -1866,6 +1866,12 @@
   // katapult: balvan na bod; campT = stavba tábora, ktorú má zasiahnuť
   function catRock(u, tx, ty, dmg, campT) {
     u.aimP = { x: tx, y: ty }; // natočí sa k cieľu
+    if (isNordic()) { // poľné delo trpaslíkov: železná guľa letí plochejšie a rýchlejšie, pri dopade vybuchne
+      const up = ty <= u.y, x = u.x, y = u.y + (up ? -19 : 3), d = Math.hypot(tx - x, ty - y);
+      st.proj.push({ k: 'rock', arc: true, cannon: true, sx: x, sy: y, x, y, tx, ty, t: 0, dur: Math.max(0.35, d / 190), h: 6 + d * 0.1, dmg, splash: 20, campT, siege: true });
+      u.cd = SIEGE.cat.cd; u.fired = 1.0; u.muz = { x, y, d: up ? -1 : 1 }; cannonBlast(x, y, up ? 6 : 2); AUDIO.play('boom');
+      return;
+    }
     const sx = u.x, sy = u.y - (isUndead() ? 17 : isDesert() ? 22 : isElf() ? 21 : 12), dist = Math.hypot(tx - sx, ty - sy); // lebka vyletí z lyžice lebkometu (vyššie ako balvan z katapultu)
     st.proj.push({ k: 'rock', arc: true, sx, sy, x: sx, y: sy, tx, ty, t: 0, dur: Math.max(0.5, dist / 120), h: 14 + dist * 0.25, dmg, splash: 20, campT, siege: true, fire: isOrc(), skull: isUndead(), sun: isDesert(), seed: isElf() }); // púštny vrhač hádže pieskovcový balvan so zlatým slnkom // orkský vrhač hádže sud horiacej smoly, lebkomet nemŕtvych lebku v tyrkysovom ohni
     u.cd = SIEGE.cat.cd; u.fired = 1.0; AUDIO.play('bolt');
@@ -4446,6 +4452,11 @@
     }
     return best;
   }
+  function cannonBlast(x, y, f) { // plameň a dym z ústia dela (veľké delo aj poľné delo); f = smer 0–7
+    const ux = Math.cos(f * Math.PI / 4), uy = Math.sin(f * Math.PI / 4);
+    for (let k = 0; k < 16; k++) { const v = 20 + Math.random() * 55, s = (Math.random() - 0.5) * 22; part(x, y, ux * v - uy * s, uy * v + ux * s, 0.12 + Math.random() * 0.2, ['#fff7c8', '#f8d048', '#f89838'][k % 3], 0); } // plameň z hlavne
+    for (let k = 0; k < 14; k++) { const v = 6 + Math.random() * 22, s = (Math.random() - 0.5) * 16; part(x + ux * 2, y + uy * 2, ux * v - uy * s, uy * v + ux * s - 5, 0.7 + Math.random() * 0.6, ['#c4cad4', '#8a8e98', '#5c606a'][k % 3], -8); } // dym
+  }
   function updateCannon(b, dt) {
     b.fired = Math.max(0, (b.fired || 0) - dt); b.cd = Math.max(0, b.cd - dt); b.turnT = Math.max(0, (b.turnT || 0) - dt); b.scanT = (b.scanT || 0) - dt;
     if (b.cd > CANNON_DEF.aim) return;
@@ -4459,9 +4470,7 @@
     const tx = e.x + Math.cos(an) * go, ty = e.y - 3 + Math.sin(an) * go;
     st.proj.push({ k: 'rock', arc: true, cannon: true, sx: x, sy: y, x, y, tx, ty, t: 0, dur, h: 5 + Math.hypot(tx - x, ty - y) * 0.09, dmg: bDmg(b), splash: CANNON_DEF.R });
     b.fired = 0.35; b.cd = bCd(b); b.aimT = null;
-    const ux = Math.cos(f * Math.PI / 4), uy = Math.sin(f * Math.PI / 4);
-    for (let k = 0; k < 16; k++) { const v = 20 + Math.random() * 55, s = (Math.random() - 0.5) * 22; part(x, y, ux * v - uy * s, uy * v + ux * s, 0.12 + Math.random() * 0.2, ['#fff7c8', '#f8d048', '#f89838'][k % 3], 0); } // plameň z hlavne
-    for (let k = 0; k < 14; k++) { const v = 6 + Math.random() * 22, s = (Math.random() - 0.5) * 16; part(x + ux * 2, y + uy * 2, ux * v - uy * s, uy * v + ux * s - 5, 0.7 + Math.random() * 0.6, ['#c4cad4', '#8a8e98', '#5c606a'][k % 3], -8); } // dym
+    cannonBlast(x, y, f);
     st.shake = Math.max(st.shake, 0.12); AUDIO.play('boom');
   }
   // balista: šíp letí rovno cez cieľ až na koniec dosahu a zraní každého na zemi, koho cestou prebodne
@@ -5867,7 +5876,7 @@
         }
         if (q.rune) for (let i = 0; i < 30; i++) { // fialové iskry a kamienky vyskočia zo zeme po celom kruhu
           const a = Math.random() * 6.28, d = q.R * Math.sqrt(Math.random());
-          part(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d * 0.7, 0, -14 - Math.random() * 18, 0.5, ['#dcc4ff', '#a878ee', '#787d8a', '#575b67'][i % 4], 70);
+          part(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d * 0.7, 0, -14 - Math.random() * 18, 0.5, ['#ffffff', '#a8d4f4', '#787d8a', '#575b67'][i % 4], 70);
         }
         const n = q.rune ? 0 : q.big ? 26 : 10;
         for (let i = 0; i < n; i++) { // úlomky kameňa a piesok odletia od miesta úderu
@@ -5885,11 +5894,11 @@
   // za ním prach nadvihnutý zo zeme (pri dupote dva prstence)
   function drawQuake(q) {
     if (q.delay > 0) return;
-    const C = q.rune ? ['#ffffff', '#dcc4ff', '#a878ee', '#7a48c8'] : q.leaf ? ['#e8ffd8', '#a8ec8c', '#5cc25a', '#8a5e36'] : ['#fff0c8', '#e8dcc4', '#c8a878', '#d8bc8c']; // strážca hája: lístie a hlina, golem: piesok
+    const C = q.rune ? ['#ffffff', '#dcf0ff', '#a8d4f4', '#5c9cd0'] : q.leaf ? ['#e8ffd8', '#a8ec8c', '#5cc25a', '#8a5e36'] : ['#fff0c8', '#e8dcc4', '#c8a878', '#d8bc8c']; // strážca hája: lístie a hlina, golem: piesok
     const t = Math.min(1, q.age / q.max), ease = 1 - Math.pow(1 - t, 2.2), a = 1 - t;
-    if (q.rune) for (let i = 0; i < 8; i++) { // fialovo žeravé praskliny, ktoré sa rozbehnú od veže s vlnou
+    if (q.rune) for (let i = 0; i < 8; i++) { // ľadovo žiariace praskliny, ktoré sa rozbehnú od veže s vlnou
       const ang = q.seed + i * 0.785, L = q.R * 0.85 * ease;
-      for (let r = 7; r < L; r += 0.5) { const wob = Math.sin(r * 0.55 + i * 2) * 1.6 + Math.sin(r * 1.7 + i) * 0.6, x = q.x + Math.cos(ang) * r - Math.sin(ang) * wob, y = q.y + (Math.sin(ang) * r + Math.cos(ang) * wob) * 0.7; g.globalAlpha = 0.9 * Math.min(1, a * 1.6); fpx(x, y + 0.5, '#24143e'); fpx(x, y, r < L * 0.6 ? '#dcc4ff' : '#a878ee'); }
+      for (let r = 7; r < L; r += 0.5) { const wob = Math.sin(r * 0.55 + i * 2) * 1.6 + Math.sin(r * 1.7 + i) * 0.6, x = q.x + Math.cos(ang) * r - Math.sin(ang) * wob, y = q.y + (Math.sin(ang) * r + Math.cos(ang) * wob) * 0.7; g.globalAlpha = 0.9 * Math.min(1, a * 1.6); fpx(x, y + 0.5, '#2c4a68'); fpx(x, y, r < L * 0.6 ? '#ffffff' : '#88c8f4'); }
     }
     else for (let i = 0; i < (q.big ? 8 : 5); i++) { // praskliny: lomené čiary zo stredu, blednú
       const ang = q.seed + i * (6.283 / (q.big ? 8 : 5)), L = q.R * (q.big ? 0.55 : 0.45) * (0.7 + 0.3 * Math.sin(i * 3.1 + q.seed));
@@ -5907,7 +5916,7 @@
         if (j % 2 === 0) { g.globalAlpha = al * 0.7; fpx(cx - c * 1.5, cy - s * 0.9 - 2 - (j % 4) * 0.5, C[3]); } // zvírený prach nad valom
       }
     }
-    g.globalAlpha = 0.3 * a; g.fillStyle = q.rune ? '#4a2a80' : '#5a3a24'; g.beginPath(); g.ellipse(q.x, q.y, Math.max(1, q.R * ease * 0.9), Math.max(1, q.R * ease * 0.63), 0, 0, 6.29); g.fill(); // prachový závoj
+    g.globalAlpha = 0.3 * a; g.fillStyle = q.rune ? '#4a7098' : '#5a3a24'; g.beginPath(); g.ellipse(q.x, q.y, Math.max(1, q.R * ease * 0.9), Math.max(1, q.R * ease * 0.63), 0, 0, 6.29); g.fill(); // prachový závoj
     g.globalAlpha = 1;
   }
   // ---- schopnosti elfov ----
@@ -6664,7 +6673,7 @@
     }
     if (p.k === 'rock') {
       AUDIO.play('boom');
-      for (const e of st.enemies) if (!e.dead && !e.d.fly && Math.hypot(e.x - p.tx, (e.y - 3) - p.ty) <= p.splash + (e.d.giant ? 8 : 0)) damage(e, p.dmg * (p.cannon && bigFoe(e) ? CANNON_DEF.big : 1), p.siege);
+      for (const e of st.enemies) if (!e.dead && !e.d.fly && Math.hypot(e.x - p.tx, (e.y - 3) - p.ty) <= p.splash + (e.d.giant ? 8 : 0)) damage(e, p.dmg * (p.cannon && !p.siege && bigFoe(e) ? CANNON_DEF.big : 1), p.siege);
       if (p.cannon) { // výbušná guľa: ohnivý výbuch, dym a spálená zem
         (st.blasts || (st.blasts = [])).push({ x: p.tx, y: p.ty + 3, t: 0, max: 0.5, R: p.splash });
         st.marks.push({ x: p.tx, y: p.ty + 3, life: 3, max: 3, scorch: true, R: p.splash * 0.8, seed: Math.random() * 6.28 });
@@ -6798,7 +6807,7 @@
   let enemyN = 0; // poradové číslo nepriateľa (stále poradie pri rovnakej hĺbke)
   // nepriatelia z rás sú ovládnutí rojom: nakazená sada (fialová, oči, kryštály); hmyz roja je roj sám
   const SWARM_KIN = { guardian: 1, acidbomb: 1, colossus: 1, brood: 1, egg: 1, burrow: 1, fly: 1, shieldb: 1, spitter: 1, drone: 1 }; // sprity hmyzu (d.spr)
-  const foeSet8 = e => { const k = foeSpr(e.d.spr, e), s = SPR[k + '8'], L = lookOf(e); return s && !SWARM_KIN[e.d.spr] ? infectSet(s, KIN_SPR[L] && KIN_SPR[L][e.d.spr] === k ? (L === 'elf' ? 'elfUnit' : L === 'nordic' ? (k === 'nram' || k === 'ncook' || k === 'nsmith' || k === 'nheli' ? 'nordicRam' : 'nordicUnit') : L) : L === 'undead' || L === 'human' ? L : L === 'nordic' ? foeRace() : 'orc') : s; };
+  const foeSet8 = e => { const k = foeSpr(e.d.spr, e), s = SPR[k + '8'], L = lookOf(e); if (k === 'nSiegeRam' && s && s.art && s !== SPR.siegeRam8) return infectNordicRam(s); return s && !SWARM_KIN[e.d.spr] ? infectSet(s, KIN_SPR[L] && KIN_SPR[L][e.d.spr] === k ? (L === 'elf' ? 'elfUnit' : L === 'nordic' ? (k === 'nram' || k === 'ncook' || k === 'nsmith' || k === 'nheli' ? 'nordicRam' : 'nordicUnit') : L) : L === 'undead' || L === 'human' ? L : L === 'nordic' ? foeRace() : 'orc') : s; };
   // svit očí a kryštálov nakazenej snímky: pomalý pulz, raz za čas záblesk
   function drawInfGlow(fr, x, y, time, ph) {
     if (!fr.glow) return;
@@ -6816,6 +6825,7 @@
       if (rise < 1) { g.save(); g.beginPath(); g.rect(e.x - 12, e.y - 24, 24, 24.5); g.clip(); g.translate(0, Math.round((1 - rise) * 14 * 2) / 2); drawEnemyBody(e, time); g.restore(); return; }
     }
     drawEnemyBody(e, time);
+    if (e.d.ram && foeSpr(e.d.spr, e) === 'nSiegeRam') ramSteam(e, { ax: 16, ay: 24 });
     if (e.sweepAt) drawSweep(e); // sek glejou
   }
   function drawEnemyBody(e, time) {
@@ -7119,6 +7129,19 @@
   }
   // obliehací stroj v 8 smeroch: natočí sa smerom jazdy, pri streľbe k cieľu; snímka jazdy podľa prejdenej cesty
   // (pootočenie kolies), akcia = úder baranidla, výstrel katapultu či veže, šľahnutie plameňa
+  function muzzleFlash(m, t) { // výstrel poľného dela: krátky plameň z ústia a kúdol dymu, ktorý sa rozplynie (t = čas od výstrelu)
+    for (let k = 0; k < 4; k++) { // dym
+      const p = Math.min(1, t / 0.75), r = 1.5 + p * 2.5 + (k % 2) * 0.5, px = h2(m.x + (k - 1.5) * (1 + p * 2.5)), py = h2(m.y + m.d * (1 + k % 3 + p * 4) - p * 4);
+      g.globalAlpha = 0.75 * (1 - p); fDisc(px, py, r, r, '#8a8e98'); fDisc(px - 0.5, py - 0.5, r * 0.6, r * 0.6, '#d8dee6');
+    }
+    g.globalAlpha = 1;
+    if (t < 0.13) { const L = t < 0.05 ? 5 : 3.5; for (const [k, w, c] of [[1, 2.5, '#f89838'], [0.75, 1.5, '#f8d048'], [0.5, 1, '#fff7c8']]) fDisc(m.x, h2(m.y + m.d * L * k * 0.7), w, L * k, c); }
+  }
+  function ramSteam(u, fr) { // para z komína parného baranidla trpaslíkov
+    if (typeof NORDIC_RAM_ART === 'undefined') return;
+    const q = NRAM_CHIM[u.face8]; if (u._stm == null) u._stm = Math.random() * 9;
+    puffs(u.x - fr.ax + q[0], u.y - fr.ay + q[1], performance.now() / 1000 * 1.4 + u._stm, 9, '#f0f4f8', '#b4bcc8', 0.6);
+  }
   function drawSiege8(u, set) {
     const mvx = u.x - (u._lx == null ? u.x : u._lx), mvy = u.y - (u._ly == null ? u.y : u._ly);
     u._lx = u.x; u._ly = u.y;
@@ -7139,6 +7162,8 @@
     const fr = act ? (k === 'ram' ? siegeAtkFrame(v, u.swing, RAM_SWING) : k === 'cat' && set.art ? siegeFireFrame(v, u.fired) : v.act) : moving ? v.walk[Math.floor(u._wd / set.stride) % v.walk.length] : v.idle;
     shadow(u.x, u.y, 9);
     g.drawImage(u.flash > 0 ? fr.f : fr.c, Math.round((u.x - fr.ax) * BR) / BR, Math.round((u.y - fr.ay) * BR) / BR, fr.w, fr.h); // jemná kresba má plátno 2× väčšie – posun po polbodoch (pomalý stroj sa inak posúva trhane)
+    if (set === SPR.nSiegeRam8) ramSteam(u, fr);
+    if (set === SPR.nSiegeCat8 && u.muz && u.fired > 0.2) muzzleFlash(u.muz, 1 - u.fired);
   }
   // krvavá zúrivosť (orkovia z budovy úrovne 5): malá pulzujúca červená aura na zemi pod jednotkou, po polbodoch (jemná kresba)
   function drawRage5(x, y, time, seed, rx) {
@@ -7812,7 +7837,7 @@
 
 
   // farby vlajok hráča: [súkno, svetlý okraj, cíp] – ľudia modré, orkovia oranžové
-  const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'], desert: ['#e0b028', '#fff0a8', '#fff8ec'], elf: ['#3a8a3a', '#90d070', '#f8d048'], nordic: ['#7a48c8', '#a878ee', '#f8d048'] }; // púštni žlté (stavajú ako ľudia, zástavy však majú svoje)
+  const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'], desert: ['#e0b028', '#fff0a8', '#fff8ec'], elf: ['#3a8a3a', '#90d070', '#f8d048'], nordic: ['#ccddee', '#ffffff', '#cc8855'] }; // púštni žlté (stavajú ako ľudia, zástavy však majú svoje)
   const flagCol = () => FLAG_COL[isDesert() ? 'desert' : isElf() ? 'elf' : isNordic() ? 'nordic' : BUILD_RACE];
   const hallDY = () => isNordic() ? (st.hallLvl === 1 ? 3 : 2) : 0; // sieň trpaslíkov nižšie, aby päta jej bočných múrov sedela na pätu hradieb vedľa
   function drawHall(time) {
@@ -8167,7 +8192,7 @@
       return;
     }
     if (p.heavy) { // ťažká strela z kušovej veže (jemná kresba): kovový hrot, drevené telo, fialové krídelká
-      const ol = Math.abs(p.vx) > Math.abs(p.vy) ? [0, 0.5] : [0.5, 0], cols = ['#ffffff', '#f0f4f8', '#9da3af', '#9da3af', '#86603e', '#86603e', '#5a3e2a', '#86603e', '#5a3e2a', '#a878ee', '#a878ee', '#7a48c8'];
+      const ol = Math.abs(p.vx) > Math.abs(p.vy) ? [0, 0.5] : [0.5, 0], cols = ['#ffffff', '#f0f4f8', '#9da3af', '#9da3af', '#86603e', '#86603e', '#5a3e2a', '#86603e', '#5a3e2a', '#ddeeff', '#ddeeff', '#ccddee'];
       for (let k = -1; k < 13; k++) for (const sg of [-1, 0, 1, 2]) fpx(p.x - p.vx * k / 2 + ol[0] * sg, p.y - p.vy * k / 2 + ol[1] * sg, 'rgba(20,16,24,0.9)');
       for (let k = 0; k < 12; k++) for (const sg of k ? [0, 1] : [0]) fpx(p.x - p.vx * k / 2 + ol[0] * sg, p.y - p.vy * k / 2 + ol[1] * sg, cols[k]);
       return;
@@ -8495,7 +8520,7 @@
     undead: ['#0a3a3a', '#1e8a88', '#35ddda', '#7aeee8', '#c8fffa'], // nemŕtvi: tyrkysová zástava
     desert: ['#5a3a08', '#a87a14', '#e0b028', '#f4d060', '#fff0a8'], // púštni: zlatá zástava
     elf: ['#123a18', '#25692a', '#3a8a3a', '#6cb85a', '#b0e090'], // elfovia: zelená zástava
-    nordic: ['#24143e', '#4a2a80', '#7a48c8', '#a878ee', '#dcc4ff'], // trpaslíci: fialová zástava
+    nordic: ['#223344', '#8899bb', '#ccddee', '#eef6ff', '#ffffff'], // trpaslíci: ľadovo biela zástava
     swarm: ['#360e10', '#621c1e', '#8e2c2c', '#b84a46', '#de8a84'] }; // červená zástava osád v moci roja
   function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
@@ -8574,7 +8599,7 @@
   const provState = i => { const num = missionAt(i); return num < st.unlocked || (num === 1 && curLand() === LANDS[0]) ? 'ours' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
-  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46], undead: [53, 221, 218], desert: [255, 214, 80], elf: [70, 190, 80], nordic: [150, 88, 232] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46], undead: [53, 221, 218], desert: [255, 214, 80], elf: [70, 190, 80], nordic: [226, 240, 252] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
   const SWARM_BAND = 0.45; // pás roja na hraniciach je tlmený (menej výrazný ako farba hráča)
   const PROV_KEYS = ['blue', 'red', 'purple', 'undead', 'desert', 'elf', 'nordic'], ownKey = () => ({ orc: 'red', undead: 'undead', desert: 'desert', elf: 'elf', nordic: 'nordic' })[landRace()] || 'blue'; // pás pri hraniciach vo farbe rasy hráča (vlajky): ľudia modrá, orkovia oranžová, nemŕtvi tyrkysová, púštni zlatá
   // jemná mapa (island.provR): pásy po polovičných bodoch, plynulejší nábeh farby, každý pás orezaný na svoju provinciu
@@ -10124,6 +10149,7 @@
     ballista: { name: 'Veža jari', short: 'Jar', desc: 'Zem okolo nej zozelenie a rozkvitne – vojaci a hrdina sa na nej sami liečia. Keď ju nepriateľ zbúra, tlaková vlna zraní všetkých v okolí. Najviac jedna, nevylepšuje sa' },
   };
   const NORDIC_NAMES = { // trpaslíci: vlastné mená len pre vlastné stavby
+    paving: { name: 'Kovaná dlažba', short: 'Dlažba', desc: 'Presne tesané žulové platne s medenými ozdobami, sem-tam s runou – dajú sa položiť aj pod budovy. Ďalší ťuk ich zoberie späť' },
     barracks: { name: 'Sieň štítonošov', short: 'Kasárne', desc: 'Posiela štítonošov proti horde – šípy im uberú len polovicu. Od 7. misie môžu namiesto nich vychádzať berserkeri: čím sú zranenejší, tým rýchlejšie sekajú (prepína sa v ponuke)' },
     stables: { name: 'Stajne baranov', short: 'Stajne', desc: 'Vysiela jazdcov na baranoch – pomalší než kone, no odolní. Obídu líniu, idú po strelcoch a šamanoch a náraz po rozbehu nepriateľov omráči' },
     falconry: { name: 'Dielňa vrtuľníkov', short: 'Vrtuľníky', desc: 'Vypúšťa vrtuľníky – pomaly preletia ponad hradby a zhadzujú bomby, ktoré zrania celú skupinu na zemi; strelci ich zostrelia' },
@@ -10189,7 +10215,7 @@
     document.body.classList.toggle('desert', isDesert()); // púštni: žlté okná a neón
     document.body.classList.toggle('desert', isDesert());
     document.body.classList.toggle('elf', isElf()); // elfovia: zelené okná a neón
-    document.body.classList.toggle('nordic', isNordic()); // trpaslíci: fialové okná a neón
+    document.body.classList.toggle('nordic', isNordic()); // trpaslíci: ľadovo biele okná a neón
     const U = isOrc() ? ORC_UNITS : isUndead() ? UNDEAD_UNITS : isDesert() ? DESERT_UNITS : isElf() ? ELF_UNITS : isNordic() ? NORDIC_UNITS : HUMAN_UNITS;
     Object.assign(HEROES.king, U.king);
     for (const k in KTYPES) KTYPES[k].name = U.kt[k];
@@ -11114,8 +11140,8 @@
   // obliehacie stroje: kupujú sa počas stavby v záložke Stroje, čakajú pri radnici
   // a vyrazia so začiatkom vlny; naraz najviac 2 z každého druhu (aj s tými, čo už sú na bojisku)
   const BUY = {
-    ram:   { cost: 90,  siege: 'siegeRam',   get name() { return isUndead() ? 'Kostený baran' : isDesert() ? 'Amonov baran' : isElf() ? 'Jelení baran' : 'Baranidlo'; }, get plural() { return isUndead() ? 'kostené barany' : isDesert() ? 'Amonove barany' : isElf() ? 'jelenie barany' : 'baranidlá'; } }, // nemŕtvi: kostený baran ide sám (undead-ram-art.js)
-    cat:   { cost: 120, siege: 'siegeCat',   get name() { return isUndead() ? 'Lebkomet' : isDesert() ? 'Slnečný vrhač' : isOrc() ? 'Orkský vrhač' : isElf() ? 'Semenomet' : 'Voz. katapult'; }, get plural() { return isUndead() ? 'lebkomety' : isOrc() ? 'orkské vrhače' : isDesert() ? 'slnečné vrhače' : isElf() ? 'semenomety' : 'katapulty'; } }, // nemŕtvi: lebkomet hádže horiace lebky (undead-catapult-art.js)
+    ram:   { cost: 90,  siege: 'siegeRam',   get name() { return isUndead() ? 'Kostený baran' : isDesert() ? 'Amonov baran' : isElf() ? 'Jelení baran' : isNordic() ? 'Parné baranidlo' : 'Baranidlo'; }, get plural() { return isUndead() ? 'kostené barany' : isDesert() ? 'Amonove barany' : isElf() ? 'jelenie barany' : isNordic() ? 'parné baranidlá' : 'baranidlá'; } }, // nemŕtvi: kostený baran ide sám (undead-ram-art.js)
+    cat:   { cost: 120, siege: 'siegeCat',   get name() { return isUndead() ? 'Lebkomet' : isDesert() ? 'Slnečný vrhač' : isOrc() ? 'Orkský vrhač' : isElf() ? 'Semenomet' : isNordic() ? 'Poľné delo' : 'Voz. katapult'; }, get plural() { return isUndead() ? 'lebkomety' : isOrc() ? 'orkské vrhače' : isDesert() ? 'slnečné vrhače' : isElf() ? 'semenomety' : isNordic() ? 'poľné delá' : 'katapulty'; } }, // nemŕtvi: lebkomet hádže horiace lebky (undead-catapult-art.js)
   };
   const SIEGE_MAX = 2;
   // ---- útok na hrad: posledná misia ostrova (za ľudí aj za orkov) ----
@@ -11860,12 +11886,12 @@
     if (r.kind === 'gobknife') return 'Orkský barak prepneš na goblinov s nožíkom – sú slabší ako orkovia, no z baraku ich vyjde trikrát viac (úroveň 1 = 3 goblini).';
     if (r.kind === 'ice') return 'Ohnivú vežu prepneš na ľad – ľadové strely spomalia zasiahnutého aj nepriateľov okolo neho.';
     if (r.kind === 'siegeRam') return 'Obliehací stroj zo záložky Stroje – ide na tábor hordy a rozbíja jeho stavby.';
-    if (r.kind === 'siegeCat') return 'Obliehací stroj zo záložky Stroje – z diaľky ostreľuje ' + (isOrc() ? 'sudmi horiacej smoly' : isElf() ? 'obrími semenami, z ktorých vyrazia tŕnisté korene,' : 'balvanmi') + ' stavby tábora.';
+    if (r.kind === 'siegeCat') return 'Obliehací stroj zo záložky Stroje – z diaľky ostreľuje ' + (isOrc() ? 'sudmi horiacej smoly' : isElf() ? 'obrími semenami, z ktorých vyrazia tŕnisté korene,' : isNordic() ? 'výbušnými guľami' : 'balvanmi') + ' stavby tábora.';
     if (r.kind === 'wall') return lv + 'Brána ide spolu s hradbami. ' + BUILD.wall.desc + '.';
     return lv + (BUILD[k] ? BUILD[k].desc + '.' : '');
   }
   const RES_NAME = { hall: () => isOrc() ? 'Pevnosť' : isDesert() ? 'Chrám' : isElf() ? 'Kráľovský strom' : isNordic() ? 'Kráľovská sieň' : 'Hrad', wallArcher: () => isOrc() ? 'Strelec na palisáde' : PLAY_RACE === 'undead' ? 'Kostlivci na hradbách' : isDesert() ? 'Puškári na hradbách' : isNordic() ? 'Kušostrelci na hradbách' : 'Lukostrelci na hradbách', spear: () => isOrc() ? 'Zbrojnica' : isElf() ? 'Glejvári' : isDesert() ? 'Dvojčepeľníci' : isNordic() ? 'Berserkeri' : 'Kopijníci', gobknife: () => 'Goblini s nožíkom',
-    ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => isUndead() || isDesert() || isOrc() || isElf() ? BUY.cat.name : 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
+    ice: () => 'Ľadový plameň', siegeRam: () => BUY.ram.name, siegeCat: () => isUndead() || isDesert() || isOrc() || isElf() || isNordic() ? BUY.cat.name : 'Katapult', hedge: () => BUILD[isOrc() ? 'mud' : 'hedge'].name };
   const resBuild = r => r.kind === 'pitch' && isOrc() ? 'icetower' : r.kind; // za orkov je na mieste smolnej veže jedový kotol
   const resName = r => (RES_NAME[r.kind] ? RES_NAME[r.kind]() : BUILD[resBuild(r)].short) + (r.lvl ? ' ' + dispLvl(r.kind, r.lvl) : '');
   function resIcon(r) {

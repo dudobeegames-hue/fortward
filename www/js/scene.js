@@ -203,8 +203,29 @@ function cryptPaveRGB(X, Y) {
   return pickRamp(CRYPT, Math.max(0, Math.min(1, v)), X, Y);
 }
 
+// dlažba trpaslíkov v jemnej kresbe: presne tesané žulové osemhrany (rozstup 12 pixelov), v každom štvrtom rohu tlmený medený kosoštvorec,
+// zriedka je v platni vytesaná medená runa; počíta sa z polohy, takže políčka na seba plynulo nadväzujú
+const GRANITE = ['#444455', '#555566', '#666677', '#777788', '#888899', '#9999aa', '#bbbbcc'].map(hexRGB), GRAN_JOINT = hexRGB('#2a2a33');
+const COPPER = ['#553322', '#884433', '#aa6644', '#cc8855'].map(hexRGB), NPP = 12;
+const NORD_RUNES = [['x.x', 'xx.', 'x.x', 'x..'], ['xx.', 'x.x', 'xx.', 'x.x'], ['x..', 'xx.', 'x.x', 'x..'], ['x.x', 'xxx', 'x.x', 'x.x']]; // 3 × 4 pixely
+function nordPaveRGB(X, Y) {
+  const c = Math.floor(X / NPP), r = Math.floor(Y / NPP), x = X - c * NPP, y = Y - r * NPP;
+  const right = x > NPP / 2, low = y > NPP / 2, ex = right ? x - NPP : x, ey = low ? y - NPP : y; // vzdialenosť od najbližšieho rohu
+  const d = (c + (right ? 1 : 0)) & 1 || (r + (low ? 1 : 0)) & 1 ? 9 : Math.abs(ex) + Math.abs(ey); // meď len v každom druhom rohu oboma smermi
+  if (d <= 2) return COPPER[d === 2 ? (ex + ey < 0 ? 2 : 0) : ex + ey < 0 ? 3 : ex + ey > 0 ? 1 : 2]; // medený kosoštvorec: svetlý zhora zľava
+  if (d === 3 || x === 0 || y === 0) return GRAN_JOINT;
+  if (hash2(c, r, 81) > 0.955) { // runa
+    const q = NORD_RUNES[Math.floor(hash2(c, r, 82) * 4)], i = x - 5, j = y - 4;
+    if (q[j] && q[j][i] === 'x') return COPPER[1];
+    if (q[j - 1] && q[j - 1][i] === 'x') return COPPER[0];
+  }
+  let v = 0.5 + (hash2(c, r, 83) - 0.5) * 0.26 + (hash2(X, Y, 84) - 0.5) * 0.16; // zrnitá žula, každá platňa trochu iná
+  if (y === 1 || x === 1 || (d === 4 && ex + ey < 0)) v += 0.24; else if (y === NPP - 1 || x === NPP - 1 || d === 4) v -= 0.24;
+  return pickRamp(GRANITE, Math.max(0, Math.min(1, v)), X, Y);
+}
+
 // políčko dlažby rasy na bode (px, py) bojiska: plátno 32 × 32 (2 pixely na bod), kreslí sa na 16 × 16 bodov (hráč, hrady, editor)
-const PAVE_RGB = { human: paveRGB, orc: plankRGB2, desert: sandPaveRGB, elf: elfPaveRGB, undead: cryptPaveRGB };
+const PAVE_RGB = { human: paveRGB, orc: plankRGB2, desert: sandPaveRGB, elf: elfPaveRGB, undead: cryptPaveRGB, nordic: nordPaveRGB };
 const PAVE_CACHE = {};
 function paveTile(race, px, py) {
   const key = race + ':' + px + ',' + py;

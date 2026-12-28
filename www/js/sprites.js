@@ -1383,8 +1383,9 @@ const INF_FACTION = {
   orc: (h, s, v) => h >= 15 && h <= 42 && v >= 0.45 && (s >= 0.8 || (v >= 0.9 && s >= 0.6)),
   desert: (h, s, v) => h >= 36 && h <= 56 && s >= 0.58 && v >= 0.45, // zlatý turban, šerpa a výšivky (koža a koža remeňov ostanú)
   elfUnit: (h, s, v) => h >= 80 && h <= 165 && s >= 0.25 && v >= 0.2, // zelené plášte a lístie elfských jednotiek (stavby elfov ostanú zelené, červené majú len vlajky)
-  nordic: (h, s, v) => h >= 250 && h <= 295 && s >= 0.35 && v >= 0.25, // fialové zástavy trpaslíkov
-  nordicUnit: (h, s, v) => (h >= 250 && h <= 295 && s >= 0.35 && v >= 0.25) || (h >= 205 && h <= 240 && s >= 0.1 && s < 0.35 && v > 0.32 && v < 0.72), // jednotky trpaslíkov: fialová látka aj oceľ (svetlé lesky a biela brada ostanú)
+  // ľadovo biela látka, zástavy a runy trpaslíkov: presne odtiene #556688, #8899bb, #ccddee, #ddeeff (tools/nordic_white.py) – sneh, oceľ a brady ich nemajú
+  nordic: (h, s, v) => h >= 205 && h <= 225 && ((s >= 0.26 && s <= 0.4 && v >= 0.5 && v <= 0.8) || (s >= 0.13 && s < 0.16 && v >= 0.92)),
+  nordicUnit: (h, s, v) => INF_FACTION.nordic(h, s, v) || (h >= 205 && h <= 240 && s >= 0.1 && s < 0.35 && v > 0.32 && v < 0.72), // jednotky trpaslíkov: biela látka aj oceľ (svetlé lesky a biela brada ostanú)
   nordicRam: (h, s, v) => INF_FACTION.nordicUnit(h, s, v) || (h >= 12 && h <= 34 && s > 0.4 && v >= 0.18 && v < 0.6), // jazdec na baranovi: aj hnedé rúno
   undead: (h, s, v) => h >= 168 && h <= 192 && s >= 0.5 && v >= 0.4, // tyrkysová žiara #35ddda (okná, runy, kryštál, pás zástavy)
 };
@@ -1408,7 +1409,7 @@ function infectFrame(fr, d, race) {
     const [h, s, v] = hsv(i);
     if (!isFac(h, s, v)) continue;
     fac[i] = 1;
-    const c = race === 'nordicRam' && h < 40 ? INF_WOOL[v >= 0.45 ? 2 : v >= 0.3 ? 1 : 0] : INF_RAMP[v >= 0.9 ? 4 : v >= 0.8 ? 3 : v >= 0.62 ? 2 : v >= 0.42 ? 1 : 0];
+    const c = race === 'nordicRam' && h < 40 ? INF_WOOL[v >= 0.45 ? 2 : v >= 0.3 ? 1 : 0] : INF_RAMP[race.startsWith('nordic') && v >= 0.9 ? 3 : v >= 0.9 ? 4 : v >= 0.8 ? 3 : v >= 0.62 ? 2 : v >= 0.42 ? 1 : 0];
     a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2];
   }
   const put = (x, y, c, gl) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2]; a[i * 4 + 3] = 255; glow[i] = gl || 0; };
@@ -1519,14 +1520,15 @@ function infectCanvas(src, race) { // vráti prefarbené plátno (raz na plátno
 
 // ---- elfovia (2026-12-21): stavajú a bojujú ako ľudia, len ich modrá je zelená ----
 // modré pixely (odtieň 195–265°) sa otočia na lesnú zelenú; jas aj sýtosť ostanú, takže tieňovanie kresby sedí
-// trpaslíci (2026-12-25) rovnako vo fialovej: TINT = o koľko stupňov sa odtieň otočí
-const TINT = { elf: 108, nordic: -45 };
+// TINT = o koľko stupňov sa odtieň otočí; trpaslíci (2026-12-28) majú modrú vyblednutú na ľadovo bielu
+const TINT = { elf: 108, nordic: 0 };
 function tintRecolor(id, race) {
   const a = id.data;
   for (let i = 0; i < a.length; i += 4) {
     if (!a[i + 3]) continue;
-    const [h, s, v] = rgbHSV(a[i], a[i + 1], a[i + 2]);
+    let [h, s, v] = rgbHSV(a[i], a[i + 1], a[i + 2]);
     if (h < 195 || h > 265 || s < 0.18) continue;
+    if (race === 'nordic') { h = 212; s = Math.max(0.12, 0.34 - 0.28 * v); v = v < 0.3 ? v * 1.5 : Math.min(1, 0.45 + (v - 0.3) * 1.02); }
     const H = (h - TINT[race]) / 60, C = v * s, X = C * (1 - Math.abs((H % 2) - 1)), m = v - C;
     const [r, g, b] = H < 1 ? [C, X, 0] : H < 2 ? [X, C, 0] : H < 3 ? [0, C, X] : H < 4 ? [0, X, C] : H < 5 ? [X, 0, C] : [C, 0, X];
     a[i] = Math.round((r + m) * 255); a[i + 1] = Math.round((g + m) * 255); a[i + 2] = Math.round((b + m) * 255);
@@ -1579,7 +1581,7 @@ function elfSprKey(k) {
   return tintSprKey(k, 'elf', 'e_');
 }
 // trpaslíci (2026-12-25): kým nemajú vlastné jednotky, bojujú za nich ľudské vo fialovom (SPR['n_' + meno])
-const NORDIC_UNIT = { soldier: 'nshield', knight: 'nshield', spear: 'nberserk', footArcher: 'nxbow', archer: 'nxbow', rider: 'nram', monk: 'ncook', craft: 'nsmith', falcon: 'nheli' }; // jednotky s vlastnou kresbou
+const NORDIC_UNIT = { soldier: 'nshield', knight: 'nshield', spear: 'nberserk', footArcher: 'nxbow', archer: 'nxbow', rider: 'nram', monk: 'ncook', craft: 'nsmith', falcon: 'nheli', siegeRam: 'nSiegeRam', siegeCat: 'nSiegeCat' }; // jednotky s vlastnou kresbou
 const nordicSprKey = k => NORDIC_UNIT[k] && SPR[NORDIC_UNIT[k] + '8'] ? NORDIC_UNIT[k] : tintSprKey(k, 'nordic', 'n_');
 function tintSprKey(k, race, pre) {
   const e = pre + k;

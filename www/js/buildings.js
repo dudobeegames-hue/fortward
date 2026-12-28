@@ -43,7 +43,7 @@ function artBuilding(art, i, anim, inf) {
 // seed = [x, y] bod žiariaceho zeleného semena (koreňová veža elfov): svieti celé semeno a svetlozelené okná, lístky nie
 const LIT_CYAN = [[0xee, 0xff, 0xff], [0x77, 0xff, 0xff], [0x33, 0xdd, 0xdd]], LIT_GREEN = [[0xd8, 0xff, 0xa8], [0xa8, 0xff, 0x78], [0x58, 0xd0, 0x40]];
 // test(h, s, v, y) = vlastné pravidlo, ktoré body svietia; cols = vlastné farby žiary (jadro, vnútorná, vonkajšia)
-const LIT_MOLTEN = [[0xff, 0xf8, 0xc8], [0xff, 0xb8, 0x40], [0xe8, 0x70, 0x18]], LIT_VIOLET = [[0xf4, 0xea, 0xff], [0xb8, 0x88, 0xff], [0x7a, 0x48, 0xc8]]; // roztavený kov a runy trpaslíkov
+const LIT_MOLTEN = [[0xff, 0xf8, 0xc8], [0xff, 0xb8, 0x40], [0xe8, 0x70, 0x18]], LIT_ICE = [[0xff, 0xff, 0xff], [0xc8, 0xe8, 0xff], [0x70, 0xb0, 0xe8]]; // roztavený kov a runy trpaslíkov
 const LIT_GOLD = [[0xff, 0xfb, 0xd8], [0xff, 0xe0, 0x78], [0xe0, 0xa0, 0x30]];
 function litOverlay(spr, seed, test, cols) {
   const id = spr.px, W = id.width, H = id.height, a = id.data, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -146,7 +146,7 @@ function flagFrames(id, recolor = true) { // recolor = true: modrá FLAG_BLUE, a
 // spots: [x, y, smer] v pixeloch kresby (vrch žrde, smer 1 = doprava, -1 = doľava); col = farba nakazenej stavby (inak zlatá)
 const PENNANT_GOLD = ['#2a1a0e', '#8a6a1a', '#d8a830', '#f0c848', '#fff2b0'].map(hexRGB);
 const PENNANT_ELF = ['#1e3a22', '#2e5a30', '#58a848', '#90d468', '#d8f0b8'].map(hexRGB); // elfovia: svetlá zelená, aby nesplývala s trávou a strechou
-const PENNANT_NORDIC = ['#24143e', '#4a2a80', '#7a48c8', '#a878ee', '#dcc4ff'].map(hexRGB); // trpaslíci: fialová
+const PENNANT_NORDIC = ['#223344', '#8899bb', '#ccddee', '#ddeeff', '#ddeeff'].map(hexRGB); // trpaslíci: ľadová biela
 function pennantFrames(id, spots, col, size, erase = true, own = PENNANT_GOLD) { // own = vlastná farba rasy (tmavý obrys → svetlý okraj) // erase = false: žrde sú holé (nie je čo zmazať) // size = [dĺžka, výška] zástavky (predvolene 11 × 6, veže menšie)
   const w = id.width, h = id.height, d = id.data, [L, H] = size || [11, 6];
   const ramp = col ? [PENNANT_GOLD[0], col.map(v => v * 0.6 | 0), col, col.map(v => Math.min(255, v * 1.25 | 0)), col.map(v => Math.min(255, v * 1.5 | 0))] : own;
@@ -1801,7 +1801,7 @@ function initBuildingSprites() {
     x.drawImage(s.c, 0, up); x.drawImage(d.c, c.width / 2 + CANNON_DX * 2 - d.c.width / 2, 0);
     NSPR.ballistaIcon = { c, w: c.width / 2, h: c.height / 2, hd: true };
   }
-  if (typeof NORDIC_RUNE_ART !== 'undefined') { const R = NORDIC_RUNE_ART.lv.map((_, i) => artBuilding(NORDIC_RUNE_ART, i, false)), L = R.map(s => litOverlay(s, null, (h, q, v) => h >= 250 && h <= 285 && q >= 0.15 && v >= 0.75, LIT_VIOLET)); NSPR.mage = [R[0], R[0], R[0], R[1], R[2]]; NSPR.mageLit = [L[0], L[0], L[0], L[1], L[2]]; }
+  if (typeof NORDIC_RUNE_ART !== 'undefined') { const R = NORDIC_RUNE_ART.lv.map((_, i) => artBuilding(NORDIC_RUNE_ART, i, false)), L = R.map(s => litOverlay(s, null, (h, q, v) => INF_FACTION.nordic(h, q, v) && v >= 0.7, LIT_ICE)); NSPR.mage = [R[0], R[0], R[0], R[1], R[2]]; NSPR.mageLit = [L[0], L[0], L[0], L[1], L[2]]; }
   // elfská strážna (lukostrelecká) veža z PixelLabu (elf-archer-art.js, 5 úrovní: kmeň s listovou strechou → biely kameň so zlatom a striebornými koreňmi), zelená zástavka veje na holej žrdi
   if (typeof ELF_ARCHER_ART !== 'undefined') { Object.assign(ELF_ARCHER_ART, { pennants: [[[19, 3, 1]], [[19, 3, 1]], [[18, 1, 1]], [[18, 1, 1]], [[18, 1, 1]]], pennantSize: [9, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }); ESPR.tower = ELF_ARCHER_ART.lv.map((_, i) => artBuilding(ELF_ARCHER_ART, i, 'ownFlag')); }
   // koreňová veža elfov z PixelLabu (elf-root-art.js, TT2–TT5: stavia sa od 2. úrovne hradu na mieste smolnej veže), bez zástavy; semeno sa rozžiari, keď veža vyvolá konáre

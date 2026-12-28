@@ -180,7 +180,7 @@ function campWallMask(list, q) {
   return (j(q.c, q.r - 1, true) ? 1 : 0) | (j(q.c + 1, q.r) ? 2 : 0) | (j(q.c, q.r + 1, true) ? 4 : 0) | (j(q.c - 1, q.r) ? 8 : 0);
 }
 // dlažba hradu ({k: 'paving', c, r} v zozname stavieb): leží na zemi aj pod stavbami, vzhľad podľa rasy; parts = stojace stavby
-const CAMP_PAVE = { human: 'Kamenná dlažba', orc: 'Drevené dosky', undead: 'Popraskané platne', desert: 'Pieskovcová dlažba', elf: 'Machová dlažba', nordic: 'Kamenná dlažba' };
+const CAMP_PAVE = { human: 'Kamenná dlažba', orc: 'Drevené dosky', undead: 'Popraskané platne', desert: 'Pieskovcová dlažba', elf: 'Machová dlažba', nordic: 'Kovaná dlažba' };
 const campPaving = list => (list || []).filter(q => q.k === 'paving');
 function drawCampPaving(ctx, race, paves, parts, gx0, gy0) {
   if (!paves.length) return;

@@ -11,7 +11,7 @@ const PAPER = (() => {
     seaT:   R(['#2e3e3a', '#3e5450', '#526c66', '#68847a', '#7e988c', '#94aa9c', '#a8baa8', '#bac8b2', '#cad4bc']),
     human:  R(['#1c2850', '#26366c', '#30448a', '#3c56a6', '#4c6abc', '#6282cc', '#7e9cda', '#9ab4e4', '#b4c8ec']),
     orc:    R(['#5e3618', '#7e4a22', '#9c622e', '#b87a3c', '#cc9250', '#daa868', '#e6be86', '#eecea2', '#f4dcb8']),
-    nordic: R(['#2e4a48', '#3e605c', '#527872', '#689088', '#80a89e', '#9abcb2', '#b2cec4', '#c8dcd2', '#dae8e0']),
+    nordic: R(['#4a5a6a', '#627488', '#7c90a4', '#98acbe', '#b4c6d4', '#cad8e2', '#dce6ee', '#e8f0f4', '#f2f6f8']),
     polar:  R(['#4a5a6a', '#627488', '#7c90a4', '#98acbe', '#b4c6d4', '#cad8e2', '#dce6ee', '#e8f0f4', '#f2f6f8']),
     elf:    R(['#2e4a22', '#3e6030', '#527a3e', '#6a9450', '#84ac64', '#9ec07c', '#b4d096', '#c8deae', '#dae8c4']),
     desert: R(['#6a4a1e', '#86602a', '#a27a38', '#bc944a', '#d0aa60', '#dcbe7a', '#e6ce96', '#eedcb0', '#f4e6c6']),
@@ -341,7 +341,7 @@ const PAPER = (() => {
   // stromčekov s obrysom, štíty hôr, krajina podľa územia (hlina, ľad, púšť, prales, popol, úľ); hranice provincií ako pás
   // vo farbe toho, kto provinciu drží. Vracia aj miesta príboja a hrebeňov vĺn (hra ich kreslí pohyblivo) ----
   const SWARM_BAND = 0.45; // pás roja pri hraniciach tlmený (menej výrazný ako farby národov)
-  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [150, 88, 232], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [214, 52, 46] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
+  const LIVE_COL = { human: [48, 104, 228], orc: [255, 140, 42], nordic: [226, 240, 252], polar: [236, 246, 255], elf: [120, 232, 90], desert: [255, 214, 80], undead: [53, 221, 218], swarm: [214, 52, 46] }; // nemŕtvi tyrkysoví (#35ddda) ako ich vlajky a rozhranie
   const LR = {
     ice:    R(['#5a7a9a', '#7a9ab8', '#9ab8d0', '#c0d8e8', '#e0eef6', '#f8fcff']),
     hive:   R(['#260c0c', '#3e1414', '#5a1e1c', '#782a26', '#983c34', '#b85a4e']),

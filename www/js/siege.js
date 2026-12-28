@@ -258,6 +258,16 @@ function buildSiegeArt8(art, ay) {
   set.vox = true; set.art = true; // kreslí sa ako ostatné stroje (kotva ax, ay)
   return set;
 }
+// komín parného baranidla v 8 smeroch (body hry od ľavého horného rohu kresby)
+const NRAM_CHIM = [[4.5, 8], [8.3, 4], [16.8, 2.5], [24.8, 4], [28.5, 8], [23.8, 12.5], [16.8, 15], [9.3, 12.5]];
+// nakazené baranidlo trpaslíkov: ľadovo biela látka je červená
+let NRAM_INF = null;
+function infectNordicRam(set) {
+  if (NRAM_INF) return NRAM_INF;
+  const conv = fr => Object.assign({}, fr, { c: infectCanvas(fr.c, 'nordic'), f: fr.f });
+  NRAM_INF = set.map(v => { const atk = v.atk.map(conv), walk = v.walk.map(conv); return Object.assign({}, v, { walk, atk, idle: walk[0], act: atk[atk.length - 1] }); });
+  return Object.assign(NRAM_INF, { stride: set.stride, vox: true, art: true });
+}
 // snímka úderu baranidla podľa času, ktorý z úderu ostáva (t z dur): napriahnutie, výpad, náraz
 function siegeAtkFrame(v, t, dur) {
   if (!v.atk) return v.act;
@@ -360,6 +370,8 @@ function initSiegeSprites() {
   lazySpr('dSiegeCat8', () => typeof DESERT_CAT_ART !== 'undefined' ? buildSiegeArt8(turnArt(DESERT_CAT_ART), turnAy([26.5, 28, 29, 28, 26.5, 28, 27.5, 28])) : SPR.siegeCat8); // slnečný vrhač púštnych z PixelLabu (desert-catapult-art.js; plátno o 8 bodov vyššie – rameno s balvanom pri výstrele)
   lazySpr('eSiegeRam8', () => typeof ELF_RAM_ART !== 'undefined' ? buildSiegeArt8(ELF_RAM_ART, Array(8).fill(23.5)) : SPR.siegeRam8); // Jelení baran elfov z PixelLabu (elf-ram-art.js; jazda a úder dorobené tools/esiege-anim.py), ide sám
   lazySpr('eSiegeCat8', () => typeof ELF_CAT_ART !== 'undefined' ? buildSiegeArt8(turnArt(ELF_CAT_ART), turnAy([24.5, 26, 27, 26, 24.5, 26, 25.5, 26])) : SPR.siegeCat8); // Semenomet elfov z PixelLabu (elf-catapult-art.js), hádže obrie zlaté semená
+  lazySpr('nSiegeRam8', () => typeof NORDIC_RAM_ART !== 'undefined' ? buildSiegeArt8(NORDIC_RAM_ART, Array(8).fill(24)) : SPR.siegeRam8); // parné baranidlo trpaslíkov z PixelLabu (nordic-ram-art.js; jazda a úder dorobené tools/nsiege_anim.py), z komína ide para
+  lazySpr('nSiegeCat8', () => typeof NORDIC_CAT_ART !== 'undefined' ? buildSiegeArt8(NORDIC_CAT_ART, [28.5, 28, 26, 28, 28.5, 28.5, 23, 28.5]) : SPR.siegeCat8); // poľné delo trpaslíkov z PixelLabu (nordic-field-cannon-art.js), po výstrele ho odhodí dozadu
   lazySpr('oSiegeRam8', () => typeof ORC_RAM_ART !== 'undefined' ? buildSiegeArt8(ORC_RAM_ART, Array(8).fill(23.5)) : SPR.ram8); // orkský baran z PixelLabu (orc-ram-art.js; o 2 body vyššie plátno ako ľudské – kotva nižšie), inak voxelový
   // orkský vrhač z PixelLabu (orc-catapult-art.js): hádže sud horiacej smoly; plátno 80×76 (rameno pri výstrele siaha vysoko) – kotva o 9 bodov nižšie ako pri ľudskom katapulte
   lazySpr('oSiegeCat8', () => typeof ORC_CAT_ART !== 'undefined' ? buildSiegeArt8(ORC_CAT_ART, [30.5, 29, 26.5, 29, 30.5, 29, 26.5, 29]) : buildSiege8((f, act) => orcify(voxCat(f, act))));
