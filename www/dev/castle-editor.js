@@ -27,7 +27,7 @@
   // budovy, ktoré rasa v hre nestavia, sa prevedú ako v js/castles.js (aj v starej zálohe z prehliadača)
   const MIGRATE = { human: { armory: ['barracks', 'orc'], beartrap: ['pit'], icetower: ['mage'] }, orc: { workshop: ['barracks', 'goblin'], beartrap: ['pit'] }, undead: { beartrap: ['pit'] } };
   function migrate(d) {
-    for (const r of Object.keys(CAMP_PIECES)) d[r] = d[r] || {};
+    for (const r of Object.keys(CAMP_PIECES)) d[r] = d[r] || JSON.parse(JSON.stringify((typeof CASTLES !== 'undefined' && CASTLES[r]) || {})); // rasa, ktorú stará záloha ešte nepozná, ostane z js/castles.js
     for (const [r, map] of Object.entries(MIGRATE)) for (const L of Object.values(d[r] || {})) for (const q of L) {
       const to = map[q.k]; if (!to || CAMP_PIECES[r][q.k]) continue; // len stavby, ktoré rasa už nemá (Opravárska chatrč orkov ostane)
       q.k = to[0]; if (to[1]) q.u = to[1];
@@ -63,7 +63,7 @@
   }
 
   // mission = poradie misie v krajine rasy (1 – posledná); každá má vlastnú mapu, názov a krajinu ako v hre
-  const RACE_NAME = { human: 'ľudia', orc: 'orkovia', undead: 'nemŕtvi', desert: 'púštni', elf: 'elfovia' };
+  const RACE_NAME = { human: 'ľudia', orc: 'orkovia', undead: 'nemŕtvi', desert: 'púštni', elf: 'elfovia', nordic: 'trpaslíci' };
   const landOf = (r = race) => LANDS_BASE.find(l => l.race === r);
   const mDef = m => { const l = landOf(); return (l.home ? MISSIONS : WORLD_MISSIONS[l.id])[m - 1]; };
   // najnižšie číslo misie v celej hre: 1–5 má hrad, len keď krajinu napadne iná rasa (tá má najprv aspoň 8 misií doma)
@@ -282,7 +282,7 @@
   for (const bt of document.querySelectorAll('[data-race]')) bt.onclick = () => { race = bt.dataset.race; mission = Math.min(mission, landOf().count); tool = null; sel = null; buildField(); renderAll(); };
   $('clearBtn').onclick = () => { if (!lay().length || !confirm('Vymazať celý hrad misie ' + mission + '?')) return; data[race][mission] = []; sel = null; setDirty(true); renderAll(); };
   $('copyBtn').onclick = () => {
-    const a = prompt('Z ktorého hradu skopírovať (číslo misie 1–' + landOf().count + '; inej rasy napr. orc 7, human 10, undead 8, desert 9, elf 6)?') || '', mm = a.match(/^\s*(orc|human|undead|desert|elf)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
+    const a = prompt('Z ktorého hradu skopírovať (číslo misie 1–' + landOf().count + '; inej rasy napr. orc 7, human 10, undead 8, desert 9, elf 6, nordic 8)?') || '', mm = a.match(/^\s*(orc|human|undead|desert|elf|nordic)?\s*(\d+)/), fr = (mm && mm[1]) || race, m = mm ? parseInt(mm[2], 10) : NaN;
     if (!(data[fr] && data[fr][m] && data[fr][m].length) || (m === mission && fr === race)) { status('Hrad ' + (a || '?') + ' je prázdny'); return; }
     data[race][mission] = data[fr][m].filter(q => CAMP_PIECES[race][q.k] || q.k === 'paving').map(q => Object.assign({}, q)); sel = null; setDirty(true); renderAll(); // stavby, ktoré rasa nemá, sa vynechajú
   };

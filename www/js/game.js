@@ -1648,7 +1648,7 @@
   // rasa protivníka v misii m: ľudia či orkovia podľa územia (na vlastnom ostrove nakazená vlastná rasa); ostatné územia zatiaľ opačná rasa hráča
   campLand = () => st.mission ? landOfMission(st.mission).race : null; // rasa územia pre stavby tábora (camp.js)
   // rasa tábora: na území nemŕtvych ich vlastné stavby (hrady z editora, CASTLES.undead), kým ich editor nemá, orkský tábor
-  const OWN_CAMP = { undead: 1, desert: 1, elf: 1 }; // územia, na ktorých stoja hrady vlastnej rasy (keď sú v js/castles.js)
+  const OWN_CAMP = { undead: 1, desert: 1, elf: 1, nordic: 1 }; // územia, na ktorých stoja hrady vlastnej rasy (keď sú v js/castles.js)
   function campRace(m = st.mission) { const r = m ? landOfMission(m).race : null; return OWN_CAMP[r] && typeof CASTLES !== 'undefined' && CASTLES[r] && Object.values(CASTLES[r]).some(L => L.length) ? r : foeRace(m); }
   function foeRace(m = st.mission) { const r = m ? landOfMission(m).race : null; return r === 'human' || r === 'orc' ? r : isOrc() ? 'human' : 'orc'; }
   const CAMP_DRUM = 1.2, CAMP_TOTEM = 0.015; // bubon: horda o 20 % rýchlejšia; totem: lieči 1,5 % zdravia za sekundu
@@ -1809,9 +1809,10 @@
         let u = null; // pri útoku na hrad mieri na najbližší oddiel vojska
         if (isAssault()) for (const q of st.soldiers) if (!q.dead && !q.fly && (!u || Math.hypot(q.x - o.x, q.y - o.y) < Math.hypot(u.x - o.x, u.y - o.y))) u = q;
         if (u) b = null;
-        const tx = u ? u.x : b ? bCenter(b).x : G.hallCx + (Math.random() - 0.5) * 20, ty = u ? u.y : b ? tileY(b.r) + 8 : G.hallTop + 6, sx = o.x, sy = o.y - (o.kind === 'ballista' && OBSPR.trebFrames && campRace() === 'orc' ? 34 : 14); // trebuchet z PixelLabu je vysoký – balvan vyletí z vrchu ramena
-        C.rocks.push({ sx, sy, x: sx, y: sy, gy: sy, tx, ty, t: 0, dur: 1.4 + Math.hypot(tx - sx, ty - sy) / 240, h: 50, tgt: u ? null : b || HALL, dmg: 26 * pw * campPowMul(o.lvl) });
+        const tx = u ? u.x : b ? bCenter(b).x : G.hallCx + (Math.random() - 0.5) * 20, ty = u ? u.y : b ? tileY(b.r) + 8 : G.hallTop + 6, sx = o.x, sy = o.y - (o.kind === 'ballista' && OBSPR.trebFrames && campRace() === 'orc' ? 34 : o.kind === 'ballista' && campRace() === 'nordic' ? o.skin.spr(o, 0).h - 8 : 14); // trebuchet z PixelLabu je vysoký – balvan vyletí z vrchu ramena
+        C.rocks.push({ sx, sy, x: sx, y: sy, gy: sy, tx, ty, t: 0, dur: 1.4 + Math.hypot(tx - sx, ty - sy) / 240, h: 50, tgt: u ? null : b || HALL, dmg: 26 * pw * campPowMul(o.lvl), ball: campRace() === 'nordic' });
         o.fired = 0.8; AUDIO.play('clang');
+        if (campRace() === 'nordic') for (let k = 0; k < 9; k++) part(sx + (Math.random() - 0.5) * 4, sy, (tx - sx) * 0.08 + (Math.random() - 0.5) * 14, 4 + Math.random() * 10, 0.4 + Math.random() * 0.3, ['#f8d048', '#f89838', '#787d8a'][k % 3], -6); // výstrel z dela
       } else if (o.role === 'tower' && o.cd <= 0) { // šíp na najbližšiu jednotku hráča v dosahu
         let tg = null, td = 84;
         for (const u of st.soldiers) { if (u.dead) continue; const d = Math.hypot(u.x - o.x, u.y - (o.y - 24)); if (d < td) { td = d; tg = u; } }
@@ -6252,6 +6253,11 @@
     }
   }
   // mláka smoly: tmavohnedá až čierna lesklá kaluž v jemnej mriežke (pol bodu), pomaly bublá a stmavne, kým zaschne
+  // dym z komína vyhne a para nad kotlom kuchyne trpaslíkov (hráč aj hrad nepriateľa); x = stred stavby, top = vrch kresby
+  function bldPuffs(kind, x, top, t) {
+    if (kind === 'workshop') puffs(x + 3, top, t, 11, '#9da3af', '#575b67', 0.6);
+    else if (kind === 'chapel') { puffs(x - 2, top + 3, t, 7, '#f0f4f8', '#c4cad4', 0.5); puffs(x + 2, top + 3, t * 0.9 + 1.7, 7, '#f0f4f8', '#c4cad4', 0.45); }
+  }
   // obláčiky dymu či pary stúpajúce z bodu (x, y): 3 za sebou, cestou rastú, vietor ich nesie doprava a miznú
   function puffs(x, y, t, h, lite, dark, alpha) {
     for (let k = 0; k < 3; k++) {
@@ -7300,6 +7306,7 @@
   // balvan z katapultu (oblúk + tieň na zemi)
   function drawRock(r) {
     const gx = Math.round(r.x), gy = Math.round(r.gy);
+    if (r.ball) { fDisc(r.x, r.gy, 2, 1, 'rgba(10,8,6,0.35)'); drawTiny(HBOMB_PX, r.x, r.y); return; } // guľa z veľkého dela trpaslíkov
     g.fillStyle = 'rgba(10,8,6,0.35)'; g.fillRect(gx - 2, gy, 5, 1); g.fillRect(gx - 1, gy - 1, 3, 3); // tieň na zemi
     const x = gx - 1, y = Math.round(r.y) - 1;
     g.fillStyle = PAL.K; g.fillRect(x - 1, y, 5, 3); g.fillRect(x, y - 1, 3, 5);
@@ -7759,8 +7766,7 @@
         if (venom) { if (Math.random() < 0.08) part(kx + (Math.random() - 0.5) * 5, ky, (Math.random() - 0.5) * 3, -8 - Math.random() * 6, 0.7, Math.random() < 0.5 ? '#9cf060' : '#d8ffa0', 0); }
         else if (Math.random() < 0.03) part(x0 + 9 + (Math.random() - 0.5) * 6, y0 + T + 1 - spr.h + 4, 0, 6, 0.6, '#e8f8ff', 10); // padajú ľadové iskričky
       }
-      if (isNordic() && b.kind === 'workshop' && NSPR.workshop) puffs(bx + spr.w / 2 + 3, y0 + T + 1 - spr.h, time + b.c, 11, '#9da3af', '#575b67', 0.6); // vyhňa: dym z komína
-      if (isNordic() && b.kind === 'chapel' && NSPR.chapel) { puffs(bx + spr.w / 2 - 2, y0 + T + 4 - spr.h, time + b.c, 7, '#f0f4f8', '#c4cad4', 0.5); puffs(bx + spr.w / 2 + 2, y0 + T + 4 - spr.h, time * 0.9 + b.c + 1.7, 7, '#f0f4f8', '#c4cad4', 0.45); } // kuchyňa: para nad kotlom
+      if (isNordic()) bldPuffs(b.kind, bx + spr.w / 2, y0 + T + 1 - spr.h, time + b.c);
       if (iceMage(b) && Math.random() < 0.04) part(bx + spr.w / 2 + (Math.random() - 0.5) * 6, y0 + T + 1 - spr.h + 6, 0, 6, 0.6, '#e8f8ff', 10); // z ľadového plameňa padajú iskričky
     }
   }
@@ -9846,6 +9852,7 @@
           const isp = infectBldSpr(sp, ir), cv = bldCanvas(isp, time, o.x * 0.07 + o.y * 0.03);
           g.drawImage(isp === sp ? infectCanvas(cv, ir) : cv, Math.round(o.x - sp.w / 2) + hitJit(o.flash), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h);
         }
+        if (campRace() === 'nordic') bldPuffs(o.kind, o.x, o.y - sp.h, time + o.x); // dym vyhne, para kuchyne
         if (o.burnT > 0) drawBurning(o, sp, time); else { // horiaca stavba (sud smoly z orkského vrhača)
           o.fireSpots = null;
           const LH = o.role === 'keep' && campLandHall(), ir = LH ? LH.race : campRace();
