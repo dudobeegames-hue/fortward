@@ -1244,6 +1244,9 @@
   const occAt = (c, r) => (c < 0 || r < 0 || c >= G.cols || r >= G.rows) ? null : st.occ[r * G.cols + c];
   const blocks = o => o && o !== HALL && BUILD[o.kind].block;
   const hallRect = () => ({ x0: tileX(G.hc0), x1: tileX(G.hc0 + 3), y0: G.hallTop, y1: G.hallBot });
+  // telo hradu, cez ktoré horda neprejde: kresba z PixelLabu siaha predným múrom kúsok pod svoje políčka
+  const hallBody = () => ({ ...hallRect(), y1: G.hallBot + (bsprOf('hall', st.hallLvl).hd ? 5 : 0) + hallDY() });
+  const inHallBody = (x, y) => { if (isAssault() || x <= tileX(G.hc0) || x >= tileX(G.hc0 + 3) || y <= G.hallTop) return false; return y < hallBody().y1; };
 
   function rebuildOcc() {
     st.occ = new Array(G.cols * G.rows).fill(null);
@@ -1330,6 +1333,14 @@
             const s = Math.hypot(dc, dr) * 10 - Math.min(9, (st.dist[r * G.cols + c] || 0) * 0.1); if (s < bs) { bs = s; best = { c, r }; }
           }
           if (best) { e.x = tileX(best.c) + T / 2; e.y = tileY(best.r) + T / 2; }
+        }
+      }
+      if (inHallBody(e.x, e.y)) { // ani hradom: tlačenica by predných pretlačila na nádvorie
+        const free = (x, y) => { const q = tileAt(x, y); return !inHallBody(x, y) && !bl(q.c, q.r); };
+        if (e.wX != null && free(e.wX, e.wY)) { if (free(e.x, e.wY)) e.y = e.wY; else if (free(e.wX, e.y)) e.x = e.wX; else { e.x = e.wX; e.y = e.wY; } }
+        else { // objavil sa priamo v hrade: vyjde najbližšou voľnou stranou
+          const h = hallBody(), out = [[e.x, h.y0 - 1], [h.x0 - 1, e.y], [h.x1 + 1, e.y], [e.x, h.y1 + 1]].filter(q => free(q[0], q[1])).sort((a, b) => Math.hypot(a[0] - e.x, a[1] - e.y) - Math.hypot(b[0] - e.x, b[1] - e.y))[0];
+          if (out) { e.x = out[0]; e.y = out[1]; }
         }
       }
       e.wX = e.x; e.wY = e.y;
@@ -2900,6 +2911,7 @@
     if (nearHall) {
       let tx = qx, ty = qy;
       if (e.y < hr.y0) ty = hr.y0 - 1; // zhora
+      else if (e.y >= hallBody().y1 - 0.5) ty = hallBody().y1 + 1; // zdola: pred predným múrom
       else if (e.x < hr.x0) tx = hr.x0 - 3; else if (e.x > hr.x1) tx = hr.x1 + 3;
       if (Math.hypot(tx - e.x, ty - e.y) <= 2.5) { e.aimP = { x: qx, y: hr.y0 + 8 }; attack(() => hitHall(e.d.atk, e.x)); return; }
       moveTo(e, tx + e.jx * 0.5, ty, spd, dt);
@@ -7148,7 +7160,7 @@
   function drawHallBar() {
     // v štýle načítavacieho pásika z úvodu (jemná kresba, pol bodu = 1 px): tenký tmavomodrý rám so zaoblenými rohmi,
     // tmavý priesvitný žľab, výplň s prechodom svetlá → farba → tmavá; čerstvo stratené zdravie chvíľu svieti
-    const hp = Math.max(0, Math.ceil(st.hallHp)), max = hallMax(), r = Math.min(1, hp / max), w = 3 * T - 4, x = Math.round(G.hallCx - w / 2), y = G.hallBot + 9; // pod hradom (ten siaha 4 body pod svoje políčka)
+    const hp = Math.max(0, Math.ceil(st.hallHp)), max = hallMax(), r = Math.min(1, hp / max), w = 3 * T - 4, x = Math.round(G.hallCx - w / 2), y = G.hallBot + 9 + hallDY(); // pod hradom (ten siaha 4 body pod svoje políčka)
     const q = 0.5, h = 2.5, fill = Math.round(w * r * 2) / 2;
     if (hallLag == null || hallLag < r) hallLag = r; else hallLag = Math.max(r, hallLag - 0.004);
     const col = r < 0.3 ? '#e84838' : r < 0.6 ? '#f8a838' : '#7cd04a', sh = barShades(col);
@@ -7464,7 +7476,7 @@
       if (shLayer.width !== buf.width || shLayer.height !== buf.height) { shLayer.width = buf.width; shLayer.height = buf.height; }
       shCtx.setTransform(1, 0, 0, 1, 0, 0); shCtx.clearRect(0, 0, shLayer.width, shLayer.height);
       shCtx.setTransform(BR, 0, 0, BR, 0, 0); shCtx.imageSmoothingEnabled = false; shCtx.fillStyle = '#0a1206';
-      if (!isAssault()) { const spr = bsprOf('hall', st.hallLvl); drawShadow(shCtx, spr, spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0)); }
+      if (!isAssault()) { const spr = bsprOf('hall', st.hallLvl); drawShadow(shCtx, spr, spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0) + hallDY()); }
       for (const b of st.blds) {
         if (TRAPS[b.kind] || b.kind === 'mud' || b.kind === 'hedge') continue;
         if (b.kind === 'wall') { // hradba: ten istý kúsok ako v drawBuilding (napojenie podľa susedov), brána navyše
@@ -7641,10 +7653,11 @@
   // farby vlajok hráča: [súkno, svetlý okraj, cíp] – ľudia modré, orkovia oranžové
   const FLAG_COL = { human: ['#3c64c8', '#88b4ff', '#f8d048'], orc: ['#e87818', '#f8b048', '#fff070'], desert: ['#e0b028', '#fff0a8', '#fff8ec'], elf: ['#3a8a3a', '#90d070', '#f8d048'], nordic: ['#7a48c8', '#a878ee', '#f8d048'] }; // púštni žlté (stavajú ako ľudia, zástavy však majú svoje)
   const flagCol = () => FLAG_COL[isDesert() ? 'desert' : isElf() ? 'elf' : isNordic() ? 'nordic' : BUILD_RACE];
+  const hallDY = () => isNordic() ? (st.hallLvl === 1 ? 3 : 2) : 0; // sieň trpaslíkov nižšie, aby päta jej bočných múrov sedela na pätu hradieb vedľa
   function drawHall(time) {
     const spr = bsprOf('hall', st.hallLvl);
     // hrad z PixelLabu: presne na stred (buffer má polovičné body) a o 4 body nižšie, aby bočné múry sedeli na hradby v prednom rade
-    const x = spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), y = G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0);
+    const x = spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), y = G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0) + hallDY();
     g.drawImage(bldCanvas(spr, time), x, y, spr.w, spr.h); // radnica sa pri zásahu netrasie; zástavy vejú
     if (st.hallHolyT > 0) holyGlow(spr, x, y, st.hallHolyT, time);
     drawDmgFire(st.hallHp / hallMax(), x + spr.w / 2, y + spr.h - 6, spr, time, 5, true); // poškodený hrad horí

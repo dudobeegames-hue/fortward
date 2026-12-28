@@ -1818,14 +1818,14 @@ function initBuildingSprites() {
     const [A, pole] = E_ART[kind]; if (!A) continue;
     ESPR[kind] = pole ? artBuilding(Object.assign({}, A, { pennants: [[pole]], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_ELF }), 0, 'ownFlag') : artBuilding(A, 0, false);
   }
-  // hradby trpaslíkov (nordic-wall-art.js: NW1 = balvany a brvnový plot, používateľ ju nakreslil podľa hradu; rohové plošiny skladá nástroj); brány NG1 a NG1B (zboku) majú na holých žrdiach fialové zástavky; ďalšie úrovne sú zatiaľ ľudské vo fialovom
+  // hradby trpaslíkov (nordic-wall-art.js: NW1 = balvany a brvnový plot, používateľ ju nakreslil podľa hradu; rohové plošiny skladá nástroj); NW2 = palisáda na kameňoch, NW3–5 = žula, meď a zlato s rohovými stĺpmi NWT3–5; brány NG1–5 a NG1B–5B (zboku) majú na holých žrdiach fialové zástavky
   if (typeof NORDIC_WALL_ART !== 'undefined') {
-    const A = NORDIC_WALL_ART, made = {}, madeG = {}, base = BSPR.wall, bare = { '#ffffff': '#9999aa', '#ccccdd': '#9999aa' }, sand = { '#ffffff': SNOW_SAND[0], '#ccccdd': SNOW_SAND[1] }; // sneh na balvanoch podľa krajiny
+    const A = NORDIC_WALL_ART, made = {}, madeG = {}, base = BSPR.wall, wood = [[30, 25, 1], [30, 55, 1]], stone = [[31, 18, 1], [31, 38, 1]], vPoles = [wood, wood, stone, stone, [[31, 32, 1]]], bare = { '#ffeeee': '#eebb88', '#ffffee': '#eecc44', '#ffffff': '#9999aa', '#eeeeee': '#9999aa', '#ccccdd': '#9999aa' }, sand = { '#ffeeee': SNOW_SAND[0], '#ffffee': SNOW_SAND[0], '#ffffff': SNOW_SAND[0], '#eeeeee': SNOW_SAND[0], '#ccccdd': SNOW_SAND[1] }; // sneh na balvanoch podľa krajiny
     const palOf = () => { const sw = SNOW_MODE === 'snow' ? {} : SNOW_MODE === 'sand' ? sand : bare; return A.pal.map(c => sw[c] || c); };
     Object.defineProperty(NSPR, 'gateArt', { configurable: true, enumerable: true, get: () => {
       if (madeG[SNOW_MODE]) return madeG[SNOW_MODE];
       const pal = palOf(), sp = (rows0, poles) => { const rows = rows0.map(r => '......' + r + '......'); return artBuilding({ chars: A.chars, pal, lv: [rows], pennants: [poles || poleTops(rows, 4)], pennantSize: [8, 5], pennantKeep: true, pennantRamp: PENNANT_NORDIC }, 0, 'ownFlag'); }; // okraj navyše, aby sa zástavka pravej žrde zmestila; žrde bočnej brány sú krátke, preto miesta ručne
-      return madeG[SNOW_MODE] = tintMix(nordicOf)((A.gate || []).map(gt => gt && Object.assign(sp(gt.rows), { flags: gt.flags, v: gt.v ? Object.assign(sp(gt.v, [[30, 25, 1], [30, 55, 1]]), { over: true }) : null })), BSPR.gateArt || []);
+      return madeG[SNOW_MODE] = tintMix(nordicOf)((A.gate || []).map((gt, l) => gt && Object.assign(sp(gt.rows), { flags: gt.flags, v: gt.v ? Object.assign(sp(gt.v, vPoles[l]), { over: true }) : null })), BSPR.gateArt || []);
     } });
     Object.defineProperty(NSPR, 'wall', { configurable: true, enumerable: true, get: () => {
       if (made[SNOW_MODE]) return made[SNOW_MODE];

@@ -17,13 +17,13 @@ CHARS = [chr(c) for c in range(33, 127) if chr(c) not in '."\'\\`']
 W, H = 32, 64
 TILE_TOP, FOOT = 28, 56   # horný okraj políčka v sprite, päta hradby (vodorovná aj zvislá)
 GW, GH = 48, 100          # rám vysokej brány Bn.png / Tn.png (v hre 24×50 bodov, stred na stred políčka); spodok rámu = spodok rámu hradby
-ROWS = {'EW1.png': (7, 8, 14), 'EW2.png': (7, 8, 13), 'EW3.png': (6, 7, 10), 'EW4.png': (6, 7, 10), 'EW5.png': (4, 5, 8), 'NW1.png': (10, 11, 18)}   # elfské prútie je členité, riadky sa z neho nedajú rozpoznať: (zábradlie, prvý riadok chodníka, prvý riadok čela)
+ROWS = {'EW1.png': (7, 8, 14), 'EW2.png': (7, 8, 13), 'EW3.png': (6, 7, 10), 'EW4.png': (6, 7, 10), 'EW5.png': (4, 5, 8), 'NW1.png': (10, 11, 18), 'NW2.png': (7, 8, 15), 'NW3.png': (8, 9, 16), 'NW4.png': (8, 9, 16), 'NW5.png': (8, 9, 16)}   # elfské prútie je členité, riadky sa z neho nedajú rozpoznať: (zábradlie, prvý riadok chodníka, prvý riadok čela)
 ROWS_NOW = None
-PALE_WALK = {'EW2.png', 'EW3.png', 'EW4.png', 'EW5.png', 'NW1.png'}   # svetlý kamenný chodník medzi hnedým prútím: zvislý úsek má hladký chodník so zriedkavými škvrnami a koly bez krémovej
+PALE_WALK = {'EW2.png', 'EW3.png', 'EW4.png', 'EW5.png', 'NW1.png', 'NW2.png', 'NW3.png', 'NW4.png', 'NW5.png'}   # svetlý kamenný chodník medzi hnedým prútím: zvislý úsek má hladký chodník so zriedkavými škvrnami a koly bez krémovej
 PALE_NOW = False
 # elfské kamenné hradby: vežička musí hradbu prevyšovať – z hladkej časti steny sa vynechajú riadky, v tele vežičky sa dvojice riadkov zopakujú (šírka ostáva)
 CUT_ROWS = {'EW3.png': range(21, 29), 'EW4.png': (18, 29, 30, 31, 32, 33, 34), 'EW5.png': range(29, 37)}
-TALL_ROWS = {'EWT3.png': (20, 27), 'EWT4.png': (20, 27), 'EWT5.png': (20, 28)}
+TALL_ROWS = {'EWT3.png': (20, 27), 'EWT4.png': (20, 27), 'EWT5.png': (20, 28), 'NWT5.png': (19, 23, 27)}   # NWT5: o 6 px vyššia, aby pri vysokej zlatej bráne nezaostávala
 
 
 def pick_rows(im, rows):
@@ -35,10 +35,20 @@ def pick_rows(im, rows):
 # elfské kamenné hradby: zábradlie zvislého úseku pri pohľade zhora (L svetlo, M kameň, D tieň, X medzera medzi zubmi, G lem) – farby zo vzorky
 PARAPET = {'EW3.png': ('f0f0e8', 'd0d0cc', 'a8a8ac', '7a7a80', 'a8a8ac'), 'EW4.png': ('fafaf4', 'e8e8e0', 'c8c8c4', 'a0a0a4', 'f0c848'), 'EW5.png': ('ecece4', 'ecece4', 'a0a0a4', '8a8a90', 'f0c848')}
 PARAPET_NOW = None
+RIM = ['oooooo', 'oHHTTo', 'oHTTTo', 'oTTTTo', 'oTTTLo', 'oLLLLo', 'oMMMMo', 'oMMMFo', 'oooooo'] + ['o1223o'] * 7 + ['o4553o'] + ['o1223o'] * 7 + ['o4553o'] + ['o1223o'] * 7
 # trpaslíci, 1. úroveň: brvnový plot zvislého úseku pri pohľade zhora – kôl každých 16 px (ako vo vzorke), medzi nimi brvno; T svetlý vrch, farby zo vzorky
 RAILS = {'NW1.png': ({'T': 'b89a78', 'L': '94693f', 'M': '6e4a30', 'D': '4a3020'},
-                     ['.oToo.', 'oTTLoo', 'oTTLMo', 'oTLLMo', 'oLLMDo', 'oLMMDo', 'oMMDDo', 'oMDDDo', 'oooooo', 'oLMDo.', 'oLMDo.', 'oTMDo.', 'oTMDo.', 'oLMDo.', 'oLMMo.', 'oLMDo.'])}
+                     ['.oToo.', 'oTTLoo', 'oTTLMo', 'oTLLMo', 'oLLMDo', 'oLMMDo', 'oMMDDo', 'oMDDDo', 'oooooo', 'oLMDo.', 'oLMDo.', 'oTMDo.', 'oTMDo.', 'oLMDo.', 'oLMMo.', 'oLMDo.']),
+         # 2. úroveň: palisáda – kôl tesne za kolom, svetlý rez navrchu
+         'NW2.png': ({'T': 'ab8656', 'L': '85603a', 'M': '604028', 'D': '40281a'}, ['oTTTLo', 'oTTLLo', 'oMMDDo', 'oooooo']),
+         # 3. úroveň: hladká žulová rímsa, raz za políčko hranatý kameň (ako vo vzorke)
+         # 3.–5. úroveň: hladká rímsa (žula, meď, zlato), raz za políčko hranatý kameň (ako vo vzorke); H lesk, T L vrch kameňa, M F čelo kameňa, 1 2 3 rímsa, 4 škára
+         'NW3.png': ({'H': '9da3af', 'T': '9da3af', 'L': '787d8a', 'M': '575b67', 'F': '3c3f49', '1': '9da3af', '2': '575b67', '3': '2a2a32', '4': '787d8a', '5': '3c3f49'}, RIM),
+         'NW4.png': ({'H': 'ecb48a', 'T': 'cf8454', 'L': 'a85c38', 'M': '7a3e26', 'F': '7a3e26', '1': 'cf8454', '2': 'a85c38', '3': '4a2418', '4': 'a85c38', '5': '7a3e26'}, RIM),
+         'NW5.png': ({'H': 'f8d048', 'T': 'e0ac30', 'L': 'b88420', 'M': '7a5210', 'F': '7a5210', '1': 'e0ac30', '2': 'b88420', '3': '7a5210', '4': 'b88420', '5': '7a5210'}, RIM)}
+ROCKY = {'NW1.png', 'NW2.png'}   # balvany po stranách zvislého úseku
 RAILS_NOW = None
+ROCKS_NOW = False
 # balvany pri päte zvislého úseku (vľavo; vpravo zrkadlovo a tmavšie), opakujú sa po 16 px
 ROCKS = ['...oo', '.ooWW', 'oWWWA', 'oWASS', 'oASSS', 'oSSDS', 'oSSSD', '.oDDD', '..ooo', '.oWWA', '.oWAS', '.oSSS', '.oSDS', '.oSSD', '..oDD', '...oo']
 ROCK_COL = {'W': 'c8d4e0', 'A': '9296a0', 'S': '686b75', 'D': '44464f'}
@@ -54,7 +64,9 @@ def rock_side(h, flip, y0):
     return col
 
 
-CUT_COLS = {'NG1.png': (3, 46, 48)}   # brána širšia ako rám 48 px: stĺpce vynechané z krajných balvanov (obrys ostane celý)
+CUT_COLS = {'NG1.png': (3, 46, 48), 'NG2.png': (3, 46, 48)}   # brána širšia ako rám 48 px: stĺpce vynechané z krajných balvanov (obrys ostane celý)
+# sneh na medenej a zlatej rímse má vlastný odtieň, aby ho hra mimo severu vymenila za kov (nie za sivý kameň); sivé zvyšky na zlate = zlato
+RIM_SNOW = {'NW4.png': {'f0f4f8': 'ffeeee', 'c0c7d2': 'ffeeee'}, 'NW5.png': {'ffffff': 'ffffee', '9298a6': 'ffffee', '6a6f7e': 'e0ac30', '4a4e5b': 'b88420'}}
 GATE_DX = {}              # posun brány doprava v px podľa súboru (brána natočená do 3/4 má vráta mimo stredu kresby)
 GF = GH - (H - FOOT)      # päta vysokej brány v jej ráme (rovnako vysoko ako päta hradby)
 GOLD_TO_STONE = {(248, 220, 104): (238, 238, 242), (224, 176, 48): (220, 220, 226), (176, 126, 28): (164, 164, 176), (122, 82, 16): (128, 128, 142), (74, 46, 8): (92, 92, 108)}  # zlato lvl5 -> biely kameň
@@ -67,6 +79,10 @@ def sample(path):
     assert im.width == 32, 'vzorka hradby má mať šírku jedného políčka (32 px), má %d' % im.width
     a = im.split()[3]
     bot = im.height
+    for y in (17, 18) if os.path.basename(path) in RIM_SNOW else ():
+        for x in range(32):
+            c = RIM_SNOW[os.path.basename(path)].get('%02x%02x%02x' % im.getpixel((x, y))[:3])
+            if c: im.putpixel((x, y), tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,))
     while os.path.basename(path).upper().startswith("UW") and bot > 1 and sum(1 for x in range(32) if a.getpixel((x, bot - 1))) < 16: bot -= 1   # (len nemŕtvi) päta = spodok múru; úzky výbežok piliera pod ním (UW3) sa odreže, inak by bola celá hradba vyššie
     im = im.crop((0, 0, 32, bot))
     cut = CUT_ROWS.get(os.path.basename(path), ())
@@ -257,6 +273,7 @@ def vparapet(h, flip, y0):
     if RAILS_NOW:
         pc = {k: tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,) for k, c in RAILS_NOW[0].items()}; pc['o'] = OUT; pc['.'] = (0, 0, 0, 0)
         rows = RAILS_NOW[1]
+        if flip and rows is RIM: y0 += 16          # kamene pravej rímsy o pol políčka nižšie: striedajú sa ako vpredu a vzadu na vodorovnej hradbe
         col = Image.new('RGBA', (6, h))
         for y in range(h):
             for x, ch in enumerate(rows[(y0 + y) % len(rows)]): col.putpixel((5 - x if flip else x, y), pc[ch])
@@ -269,6 +286,17 @@ def vparapet(h, flip, y0):
     for y in range(h):
         for x, ch in enumerate(rows[(y0 + y) % 8]): col.putpixel((5 - x if flip else x, y), pc[ch])
     return col
+
+
+def palisade_post(s):
+    """trpaslíci, 2. úroveň: roh palisády zo vzorky – čelo o 7 riadkov vyššie a cez koly sivá železná obruč (ako na bránach)"""
+    w, x0 = 21, 1
+    rows = list(range(0, 24)) + list(range(17, 24)) + list(range(24, s.height))
+    t = pick_rows(s.crop((x0, 0, x0 + w, s.height)), rows)
+    for y, c in ((21, OUT), (22, (0x92, 0x96, 0xa0, 255)), (23, (0x68, 0x6b, 0x75, 255)), (24, (0x44, 0x46, 0x4f, 255)), (25, OUT)):
+        for x in range(w): t.putpixel((x, y), (0xc8, 0xd4, 0xe0, 255) if y == 22 and x in (3, 4, 5, 12, 13) else c)
+    q = Image.new('RGBA', (w + 2, t.height + 1)); q.alpha_composite(t, (1, 0))
+    return outline(q)
 
 
 def corner_post(s):
@@ -303,10 +331,10 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
                 if c[1] > max(c[0], c[2]) + 20: vwalk.putpixel((x, y), vwalk.getpixel((x - 1, y)))
     if PALE_NOW:                                   # hladký chodník vysoký ako políčko (opakuje sa až po 32 px), škvrny farbami vzorky
         from collections import Counter
-        cc = [c for c, _ in Counter(walk.getpixel((x, y)) for x in range(32) for y in range(walk.height) if walk.getpixel((x, y)) != OUT).most_common(3)]
+        cc = [c for c, _ in Counter(walk.getpixel((x, y)) for x in range(32) for y in range(walk.height) if walk.getpixel((x, y)) != OUT and not (RAILS_NOW and RAILS_NOW[1] is RIM and max(walk.getpixel((x, y))[:3]) - min(walk.getpixel((x, y))[:3]) > 40)).most_common(3)]   # (bez medi a zlata z predných stĺpikov)
         vwalk = Image.new('RGBA', (32, 32), cc[0])
         for k, (x, y) in enumerate(((9, 2), (17, 5), (12, 9), (20, 12), (10, 16), (15, 19), (21, 23), (11, 26), (17, 29))):
-            c = [c for c in cc[1:] if c != OUT][k % 2]
+            sp = [c for c in cc[1:] if c != OUT]; c = sp[k % 2 % len(sp)]
             for d in range(2 + k % 2): vwalk.putpixel((x + d, y), c)
             if k % 3 == 0: vwalk.putpixel((x + 1, y + 1), c)
     vh = vwalk.height
@@ -316,6 +344,13 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
     TW = tower.width if tower is not None else VW
     tc = max(TW // 2, min(W - TW // 2, cx))           # stred vežičky – zvislý úsek ide presne pod ňou
     out = []
+    join = None                                   # riadok (v políčku pod vežičkou), od ktorého sa spod nej vynára zvislý úsek; trpaslíci (RAILS) nižšie, vidno čelo rohu – inak zvislá hradba pôsobí vyššia ako vodorovná
+    if tower is not None:                         # vysoká vežička (UWT4, UWT5): úsek siaha len po jej telo, okná ostanú vidno
+        vx = max(0, min(W - VW, tc - VW // 2))
+        ta = tower.split()[3]
+        tbot = [max([y for y in range(tower.height) if ta.getpixel((x, y))] or [tower.height - 1]) for x in range(tower.width)]
+        tx = tc - tower.width // 2
+        join = [FOOT + 2 - tower.height + tbot[min(tower.width - 1, max(0, vx + bx - tx))] - (16 if RAILS_NOW else min(tower.height // 2, 24)) + 6 - 32 for bx in range(VW)]
     for m in range(16):
         N, E, S, Wn = m & 1, m & 2, m & 4, m & 8
         im = Image.new('RGBA', (W, H))
@@ -325,14 +360,11 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
             bot = H if S else wy1
             if tower is not None and m not in STR:        # pod vežičkou: zvislý úsek len od jej stredu (nevytŕča spod šikmých rohov)
                 tmid = FOOT + 2 - tower.height // 2
-                if not N: top = tmid
+                if not N: top = min(join) + 32 if RAILS_NOW else tmid
                 if not S: bot = tmid
             cut = None
             if N and tower is not None:                               # horný okraj do V podľa spodných hrán vežičky vyššieho políčka (kopíruje steny veže)
-                ta = tower.split()[3]
-                tbot = [max([y for y in range(tower.height) if ta.getpixel((x, y))] or [tower.height - 1]) for x in range(tower.width)]
-                tx = tc - tower.width // 2
-                cut = [FOOT + 2 - tower.height + tbot[min(tower.width - 1, max(0, vx + bx - tx))] - min(tower.height // 2, 24) + 6 - 32 - (5 if RAILS_NOW else 0) for bx in range(VW)]   # vysoká vežička (UWT4, UWT5): úsek siaha len po jej telo, okná ostanú vidno
+                cut = join
                 top = max(0, min(cut))
             body = Image.new('RGBA', (VW, H))
             for y in range(top - ((top - FOOT + 56) % vh) - vh, bot, vh):   # chodník (dosky naprieč)
@@ -357,8 +389,8 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
             elif N and top > 0:                                         # bez obrysu na hornej hrane (tam nadväzuje úsek z vyššieho políčka – inak tmavý šev)
                 for x in range(VW):
                     if body.getpixel((x, top - 1))[3] == 0: ob.putpixel((x, top - 1), (0, 0, 0, 0))
-            if RAILS_NOW:                                             # balvany po oboch stranách, spod plota
-                y0 = max(0, max(cut) if cut else top)
+            if ROCKS_NOW:                                             # balvany po oboch stranách, spod plota
+                y0 = max(0, max(cut) if cut else top if m in STR else FOOT - 8)     # pri rohu až od miesta, kde sa spod neho vynára zvislý úsek
                 for flip, rx in ((False, vx - 4), (True, vx + VW - 1)):    # začína a na konci hradby aj končí celým balvanom
                     whole = lambda y: (y + (8 if flip else 0)) % 16 in (0, 9)
                     ra, rb = next(y for y in range(y0, y0 + 16) if whole(y)), bot if S else next(y for y in range(bot, 0, -1) if whole(y))
@@ -385,6 +417,8 @@ def thick_variants(s, cx=16, tower=None, nt=(7, 11, 13, 14, 15)):   # T-spoje a 
             # rohová vežička: kus vzorky 16 px, o 6 px vyšší, s lanom
             if tower is not None:                             # vežička z PixelLabu (WTn.png): päta na päte hradby, stred nad zvislým úsekom
                 im.alpha_composite(tower, (tc - tower.width // 2, FOOT + 2 - tower.height))
+                if S and RAILS_NOW:                           # tmavá linka na styku rohu so zvislým úsekom z políčka pod ním
+                    for bx in range(VW): im.putpixel((vx + bx, join[bx] + 31), OUT)
                 out.append(im)
                 continue
             px0 = vx
@@ -423,8 +457,8 @@ def main():
             from collections import Counter
             OUT = Counter(c for c in Image.open(os.path.join(ROOT, os.path.dirname(p), 'EWT' + core[1:])).convert('RGBA').getdata() if c[3] and sum(c[:3]) <= 200 and c[1] <= max(c[0], c[2]) + 10).most_common(1)[0][0]
         if pre.upper() == 'N': OUT = (0x16, 0x16, 0x1c, 255)  # trpaslíci: obrys ako na hrade
-        global ROWS_NOW, PALE_NOW, PARAPET_NOW, RAILS_NOW
-        RAILS_NOW = RAILS.get(bn)
+        global ROWS_NOW, PALE_NOW, PARAPET_NOW, RAILS_NOW, ROCKS_NOW
+        RAILS_NOW, ROCKS_NOW = RAILS.get(bn), bn in ROCKY
         PARAPET_NOW = PARAPET.get(bn)
         ROWS_NOW, PALE_NOW = ROWS.get(bn), bn in PALE_WALK
         thick.append(1 if core.upper().startswith('W') else 0)
@@ -435,7 +469,7 @@ def main():
                 tw = Image.open(tp).convert('RGBA'); tw = tw.crop(tw.split()[3].getbbox())
                 dup = TALL_ROWS.get(os.path.basename(tp), ())
                 if dup: tw = pick_rows(tw, [k for y in range(tw.height) for k in ((y, y - 1, y) if y - 1 in dup else (y,))])
-        if thick[-1] and tw is None and pre.upper() == 'N': tw = corner_post(sample(p))
+        if thick[-1] and tw is None and pre.upper() == 'N': tw = (palisade_post if bn == 'NW2.png' else corner_post)(sample(p))
         vf = (lambda sm, cx: thick_variants(sm, cx, tw)) if thick[-1] else variants
         smp = sample(p)
         front.append(FOOT - smp.height + thick_rows(smp)[2] if thick[-1] else 0)   # riadok predného radu kolov / zubov v sprite (game.js: strelec stojí za ním)
@@ -468,7 +502,7 @@ def main():
         def tall(path, side=False):  # brána do rámu GW×GH: na stred, päta na úrovni päty hradby (side = brána zboku: spodok kresby na pätu)
             braw = Image.open(path).convert('RGBA')
             braw = braw.crop(braw.split()[3].getbbox())
-            if os.path.basename(path) == 'NG1.png': braw.putpixel((44, 17), (0, 0, 0, 0))   # zatúlaný bod vedľa pravého kola
+            if os.path.basename(path) in ('NG1.png', 'NG2.png') and braw.width > 44: braw.putpixel((44, 17), (0, 0, 0, 0))   # zatúlaný bod vedľa pravého kola
             drop = CUT_COLS.get(os.path.basename(path), ())
             if drop:
                 keep = [x for x in range(braw.width) if x not in drop]; q = Image.new('RGBA', (len(keep), braw.height))
@@ -492,7 +526,7 @@ def main():
             body = [x for x in range(braw.width) if any(ba.getpixel((x, y)) for y in range(braw.height // 2, braw.height))]
             bx = round(GW / 2 - (min(body) + max(body) + 1) / 2)
             gi = Image.new('RGBA', (GW, GH))
-            if os.path.basename(path) == 'NG1B.png':              # brvnová brána zboku by sa na hnedej ochodzi stratila: medzi kolmi je hradba prerušená tmavým priechodom
+            if os.path.basename(path) in ('NG1B.png', 'NG2B.png'):              # brvnová brána zboku by sa na hnedej ochodzi stratila: medzi kolmi je hradba prerušená tmavým priechodom
                 for y in range(58, 86):
                     for x in range(13, 35):
                         c = OUT if y in (58, 85) or x in (13, 34) else (0x2a, 0x1a, 0x12, 255) if y < 62 or (x * 7 + y * 13) % 29 == 0 else (0x4a, 0x30, 0x20, 255)
