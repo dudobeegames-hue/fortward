@@ -181,9 +181,9 @@ const UI_ICONS = (() => {
     for (let k = 0; k < q + 1; k++) put(Math.floor(cx - R * 0.5) - (k > 1 ? 1 : 0), Math.floor(cy - R * 0.05) + k, '#ffffff');
     if (R > 6) for (const [x, y] of [[0.3, 0.1], [0.05, 0.45], [0.4, 0.5]]) put(Math.floor(cx + x * R), Math.floor(cy + y * R), LQ[4]);
   });
-  // gem: vybrúsený modrý kameň – vrchná plocha, bočné plôšky koruny a tri plôšky zbiehajúce sa do hrotu
+  // gem: vybrúsený fialový kameň – vrchná plocha, bočné plôšky koruny a tri plôšky zbiehajúce sa do hrotu
   const gemPut = (put, w, h, ox = 0, oy = 0) => {
-    const G = ['#1a3a9c', '#2a62d8', '#4a94f8', '#8cc8ff', '#e4f6ff'], cr = Math.round(h * 0.36), cx = w / 2, R = w / 2 - 1;
+    const G = ['#4c1a94', '#7a2ad0', '#a650f2', '#d29cff', '#f6e8ff'], cr = Math.round(h * 0.36), cx = w / 2, R = w / 2 - 1;
     for (let y = 1; y < h - 1; y++) {
       const up = y < cr, k = up ? (y - 0.5) / (cr - 1) : (y - cr + 0.5) / (h - 1 - cr), half = R * (up ? 0.62 + 0.38 * k : 1 - k);
       for (let x = 1; x < w - 1; x++) {

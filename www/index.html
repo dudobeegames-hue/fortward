@@ -637,7 +637,7 @@
     display: flex; align-items: center; justify-content: center; gap: 6px; }
   #racePick:active { transform: translateY(2px); }
   #racePick img { width: 20px; height: 20px; }
-  #racePick.gem { background: linear-gradient(#5c8ce0, #3c64c8 55%, #22408c); box-shadow: inset 0 -4px 0 #16285a, inset 0 2px 0 rgba(255,255,255,.3); text-shadow: 1px 1px 0 #16285a; }
+  #racePick.gem { background: linear-gradient(#b070f0, #8038cc 55%, #521f92); box-shadow: inset 0 -4px 0 #3a1468, inset 0 2px 0 rgba(255,255,255,.3); text-shadow: 1px 1px 0 #3a1468; }
   #racePick.soon { background: linear-gradient(#465364, #313b47); box-shadow: inset 0 -4px 0 #222830; color: #9daabb; text-shadow: none; }
   #raceBack { margin-top: 10px; flex-shrink: 0; }
   .race {
@@ -698,6 +698,8 @@
   #gemCap { flex-grow: 66; max-width: 100px; padding-right: 21px; }
   #gemCap i { position: absolute; right: -4px; top: -1px; width: 23px; height: 23px; box-sizing: border-box; border-radius: 6px; border: 2px solid var(--ink); /* plusko: do Nákupov */
     background: linear-gradient(#fff, #fff) center / 9px 3px no-repeat, linear-gradient(#fff, #fff) center / 3px 9px no-repeat, linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); box-shadow: inset 0 -2px 0 #1f6420, inset 0 1px 0 rgba(255,255,255,.4); }
+  #gemCap.full i { display: none; } /* všetko odomknuté: gemy sa už nekupujú */
+  #gemCap.full { padding-right: 3px; }
   #gemCap:active i { filter: brightness(.8); }
   @media (max-width: 389px) { .capsule { font-size: 17px; } .mapHead { gap: 12px; padding-right: 9px; } }
   /* hrdina vľavo hore: veľké okienko, ktoré presahuje pod riadok; otvorí Hrdinov (zvolené = zlatý rám); vpravo dole modrá bublinka s úrovňou */
@@ -1059,7 +1061,11 @@
     font-weight: 700; font-size: 15px; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,.5); box-shadow: inset 0 -3px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35); }
   .sPrice img { width: 16px; height: 16px; }
   .sPrice.eur { background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); }
-  .sPrice.gem { background: linear-gradient(#5c8ce0, #3c64c8 55%, #22408c); }
+  .sPrice.gem { background: linear-gradient(#b070f0, #8038cc 55%, #521f92); }
+  .sGem .sPrice img { width: 22px; height: 20px; margin-top: -3px; }
+  .sPrice.gold { background: linear-gradient(#f0b840, #c07c18 55%, #8a5410); }
+  .sbPlus { grid-column: 1 / 3; display: flex; align-items: center; gap: 5px; margin-top: 8px; font-weight: 700; font-size: 14px; color: #ffe07a; }
+  .sbPlus img { width: 24px; height: 22px; } .sbPlus img + img, .sbPlus img:last-of-type { margin-left: 6px; }
   .sPrice s { opacity: .65; font-size: .75em; margin-right: 5px; }
   .sbCrests img.has { opacity: .35; }
   .sPrice.own { background: none; border-color: transparent; box-shadow: none; color: #8fe070; min-width: 0; padding: 0 4px; }

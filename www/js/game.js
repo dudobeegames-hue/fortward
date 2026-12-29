@@ -502,7 +502,8 @@
   const ownedHeroes = () => ['king'].concat(boughtHeroes().filter(id => HEROES[id] && heroIds().includes(id)));
   const ownsHero = id => ownedHeroes().includes(id);
   // ---- ceny a vlastníctvo: rasy a hrdinovia sa kupujú za gemy, gemy a kompletný balík za eurá (payEur) ----
-  const RACES_KEY = 'fortward.races', BUNDLE_EUR = 14.99;
+  const RACES_KEY = 'fortward.races', BUNDLE_EUR = 14.99, BUNDLE_GOLD = 10000, BUNDLE_GEMS = 200; // balík pridá aj zlatky (do práve hranej pozície) a gemy
+  const GEM_GOLD = 10; // kto má odomknuté všetko, vymení si gemy za zlatky: 1 gem = 10 zlatiek
   const GEM_PACKS = [{ gems: 300, eur: 1.99, name: 'Hŕstka' }, { gems: 900, eur: 4.99, name: 'Kôpka', plus: 20 }, { gems: 2000, eur: 9.99, name: 'Poklad', plus: 33 }]; // plus = o koľko % viac gemov za euro než v najmenšom balíku
   const eur = v => v.toFixed(2).replace('.', ',') + ' €', gemTxt = n => ('' + n).replace(/\B(?=(\d{3})+$)/g, ' ');
   // platba v obchode aplikácií (Google Play, App Store) – kým nie je napojená, nákup prejde hneď a nič sa neplatí
@@ -526,7 +527,7 @@
   const bundleEur = () => Math.max(1, Math.round(BUNDLE_EUR * gemWorth(missing()) / FULL_WORTH() + 0.01)) - 0.01;
   const fullOwned = () => RACES.every(r => ownsRace(r.name)) && HERO_IDS.every(id => !HEROES[id].price || ownsHeroAny(id));
   const giveGems = n => { saveJSON(GEMS_KEY, gems() + n); AUDIO.play('unlock'); updateGems(); };
-  function shopChanged() { updateGems(); if (mapTab === 'heroes') renderHeroes(); if (mapTab === 'shop') renderShop(); if (!$('title').hidden) raceGo(raceCur); }
+  function shopChanged() { updateGems(); if (!$('map').hidden) renderMapHead(); if (mapTab === 'heroes') renderHeroes(); if (mapTab === 'shop') renderShop(); if (!$('title').hidden) raceGo(raceCur); }
   function grantRace(list) { // rasa aj s jej hrdinami
     heroesSeen();
     saveJSON(RACES_KEY, [...new Set(ownedRaces().concat(list.map(r => r.name)))]);
@@ -779,7 +780,7 @@
   function chestReward(m, t) {
     const l = landOfMission(m), i = LANDS.indexOf(l) + 1, key = landRace() + ':' + l.id + ':' + t;
     if (!chestBig(m)) return { gold: Math.round([40, 60, 90][t] * (1 + 0.2 * (i - 1)) / 5) * 5 };
-    return BIG_GEMS[t] && !loadJSON(LAND_GEMS_KEY, []).includes(key) ? { gems: BIG_GEMS[t], key, flag: t === 2 } : { gold: 100 + 100 * i, flag: t === 2 };
+    return BIG_GEMS[t] && !fullOwned() && !loadJSON(LAND_GEMS_KEY, []).includes(key) ? { gems: BIG_GEMS[t], key, flag: t === 2 } : { gold: 100 + 100 * i, flag: t === 2 };
   }
   // otvorí pripravené truhlice zo zoznamu [[misia, kov]] a pripíše odmeny; vráti súčet
   function takeChests(list) {
@@ -10575,7 +10576,7 @@
   // horný riadok mapy: všetko, čo sa zbiera – zlatky, banky, erby a gemy; percentá dobytého sveta sú pod ním (len na mape sveta)
   function renderMapHead() {
     updateChest();
-    updateGems(); $('flaskCap').querySelector('span').textContent = st.flasks;
+    updateGems(); $('gemCap').classList.toggle('full', fullOwned()); $('flaskCap').querySelector('span').textContent = st.flasks;
     $('crestCap').innerHTML = crestTag(Math.max(0, crestsFree()), 22);
     $('pctBox').hidden = mapTab !== 'world';
     $('heroLvl').textContent = kingMeta.lvl; // úroveň nasadeného hrdinu
@@ -12799,7 +12800,7 @@
           const n = starsOf(m, t), op = chestOpened(m, t, all), ok = n >= 3 && !op, b = document.createElement('button');
           b.className = 'cBox' + (op ? ' got' : ok ? ' ready' : ''); b.style.setProperty('--tc', TIERS[t].col);
           b.setAttribute('aria-label', ['Medená', 'Strieborná', 'Zlatá'][t] + ' truhlica' + (op ? ', otvorená' : ok ? ', pripravená' : ', hviezdy ' + n + ' z 3'));
-          b.innerHTML = '<img class="cI" loading="lazy" src="' + chestImg(t, op) + '" alt="">' + (big && BIG_GEMS[t] && !op ? '<img class="cG" src="' + ICONS.gem + '" alt="">' : '') +
+          b.innerHTML = '<img class="cI" loading="lazy" src="' + chestImg(t, op) + '" alt="">' + (big && chestReward(m, t).gems && !op ? '<img class="cG" src="' + ICONS.gem + '" alt="">' : '') +
             '<span>' + (op ? '✓' : [0, 1, 2].map(k => '<img src="' + winStar(12, k < n ? WIN_METAL[t] : WIN_GREY) + '" alt="">').join('')) + '</span>';
           b.addEventListener('click', () => {
             if (op) { toast('Túto truhlicu už máš otvorenú'); return; }
@@ -13262,7 +13263,7 @@
     const full = fullOwned(), cheap = !full && bundleEur() < BUNDLE_EUR - 0.5;
     add('sBundle' + (full ? ' own' : ' shine'), '<img class="sbImg" src="' + chestImg(2, true) + '" alt=""><b>Kompletný balík</b><small>' + (cheap ? 'Doplň si celú hru. Platíš len za to, čo ti ešte chýba.' : 'Celá hra naraz: všetky rasy aj všetci hrdinovia') + '</small>' +
       '<span class="sbCrests">' + RACES.map(r => '<img' + (cheap && ownsRace(r.name) ? ' class="has"' : '') + ' src="' + crestURL(r) + '" alt="' + r.name + '">').join('') + '</span>' +
-      (full ? done('Odomknuté') : '<span class="sPrice eur">' + (cheap ? '<s>' + eur(BUNDLE_EUR) + '</s>' : '') + eur(bundleEur()) + '</span>'), full ? null : wantBundle);
+      (full ? done('Odomknuté') : '<span class="sbPlus"><img src="' + UI_ICONS.coinsFine + '" alt="">+' + gemTxt(BUNDLE_GOLD) + ' zlatiek <img src="' + UI_ICONS.gem + '" alt="">+' + BUNDLE_GEMS + ' gemov</span>' + '<span class="sPrice eur">' + (cheap ? '<s>' + eur(BUNDLE_EUR) + '</s>' : '') + eur(bundleEur()) + '</span>'), full ? null : wantBundle);
     // rasy: v cene sú aj obaja hrdinovia rasy
     sec('Rasy', 'Nová kampaň, vojsko, stavby aj hrdinovia rasy');
     for (const r of RACES.filter(x => x.price)) {
@@ -13279,9 +13280,13 @@
       add('sHero' + (own ? ' own' : ''), '<img class="shCrest" src="' + crestURL(raceOfHero(id)) + '" alt=""><img class="shPic" src="' + heroIcon(id) + '" alt=""><b>' + h.name + '</b>' + (own ? done(h.fem ? 'Tvoja' : 'Tvoj') : gemP(h.price)), own ? null : () => wantHero(id), hg);
     }
     // gemy
-    sec('Gemy', 'Za gemy odomkneš rasy a hrdinov').id = 'shopGems';
+    // komu už nič nechýba, tomu sa gemy nepredávajú – zvyšné si vymení za zlatky
+    const have = gems();
+    sec('Gemy', full ? (have ? 'Všetko už máš odomknuté. Gemy si vymeň za zlatky.' : 'Všetko už máš odomknuté, gemy nepotrebuješ.') : 'Za gemy odomkneš rasy a hrdinov').id = 'shopGems';
     const gg = grid('sGrid three');
-    GEM_PACKS.forEach((p, i) => add('sGem' + (p.plus ? ' best' : ''), (p.plus ? '<i class="sgPlus">+' + p.plus + ' %</i>' : '') + '<img src="' + UI_ICONS.gemPacks[i] + '" alt=""><b>' + gemTxt(p.gems) + '</b><small>' + p.name + '</small><span class="sPrice eur">' + eur(p.eur) + '</span>', () => wantGems(i), gg));
+    if (full) for (const n of [...new Set([50, 100, have])].filter(n => n && n <= have).sort((a, b) => a - b))
+      add('sGem', '<img src="' + UI_ICONS.gemPacks[n === have ? 2 : n === 50 ? 0 : 1] + '" alt=""><b>' + gemTxt(n) + '</b><small>' + (n === have ? 'všetky gemy' : 'gemov') + '</small><span class="sPrice gold"><img src="' + UI_ICONS.coinsFine + '" alt="">' + gemTxt(n * GEM_GOLD) + '</span>', () => swapGems(n), gg);
+    else GEM_PACKS.forEach((p, i) => add('sGem' + (p.plus ? ' best' : ''), (p.plus ? '<i class="sgPlus">+' + p.plus + ' %</i>' : '') + '<img src="' + UI_ICONS.gemPacks[i] + '" alt=""><b>' + gemTxt(p.gems) + '</b><small>' + p.name + '</small><span class="sPrice eur">' + eur(p.eur) + '</span>', () => wantGems(i), gg));
     scr.scrollTop = keep;
   }
   // okno nákupu: obrázok, čo hráč dostane, a tlačidlo s cenou; keď gemy nestačia, ponúkne rovno balíky gemov
@@ -13316,10 +13321,12 @@
     const m = missing(), p = bundleEur(), cheap = p < BUNDLE_EUR - 0.5, n = m.races.length, h = m.heroes.length, list = [];
     if (n) list.push([crestURL(m.races[0]), '<b>' + n + (n === 1 ? ' rasa' : n < 5 ? ' rasy' : ' rás') + '</b>: ' + m.races.map(r => r.name).join(', ')]);
     if (h) list.push([heroIcon(m.heroes[0]), '<b>' + h + (h === 1 ? ' hrdina' : h < 5 ? ' hrdinovia' : ' hrdinov') + '</b>: ' + m.heroes.map(id => HEROES[id].name).join(', ')]);
-    list.push([UI_ICONS.gemS, 'Jednotlivo by to stálo <b>' + gemTxt(gemWorth(m)) + ' gemov</b>']);
-    buyBox({ id: 'full' + Math.ceil(p), img: chestImg(2, true), cls: 'big', title: 'Kompletný balík', text: cheap ? 'Časť hry už máš, preto platíš len za zvyšok. Pribudne ti:' : 'Celá hra naraz a natrvalo, na všetkých pozíciách.', list,
-      eur: p, ok: () => { grantRace(RACES); toast('Celá hra je odomknutá. Ďakujeme!'); } });
+    list.push([UI_ICONS.coinsFine, '<b>+' + gemTxt(BUNDLE_GOLD) + ' zlatiek</b> do tejto hry']);
+    list.push([UI_ICONS.gem, '<b>+' + BUNDLE_GEMS + ' gemov</b>']);
+    buyBox({ id: 'full' + Math.ceil(p), img: chestImg(2, true), cls: 'big', title: 'Kompletný balík', text: (cheap ? 'Časť hry už máš, preto platíš len za zvyšok.' : 'Všetky rasy a hrdinovia natrvalo.') + ' Jednotlivo by to stálo ' + gemTxt(gemWorth(m)) + ' gemov.', list,
+      eur: p, ok: () => { addChest(BUNDLE_GOLD); giveGems(BUNDLE_GEMS); grantRace(RACES); toast('Celá hra je odomknutá. Ďakujeme!'); } });
   };
+  const swapGems = n => buyBox({ img: UI_ICONS.coinsFine, title: 'Výmena gemov', text: 'Za <b>' + gemTxt(n) + '</b> gemov dostaneš <b>' + gemTxt(n * GEM_GOLD) + '</b> zlatiek do tejto hry.', gems: n, ok: () => { addChest(n * GEM_GOLD); AUDIO.play('coin'); toast('+' + gemTxt(n * GEM_GOLD) + ' zlatiek'); shopChanged(); } });
   const wantGems = i => { const p = GEM_PACKS[i]; buyBox({ id: 'gems' + p.gems, img: UI_ICONS.gemPacks[i], cls: 'pack', title: gemTxt(p.gems) + ' gemov', text: p.name + (p.plus ? ', o ' + p.plus + ' % viac gemov za rovnaké peniaze' : ''), eur: p.eur, ok: () => { giveGems(p.gems); toast('+' + gemTxt(p.gems) + ' gemov'); } }); };
   document.querySelectorAll('.tabCard').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== mapTab) setTab(b.dataset.tab); }));
   $('heroBtn').addEventListener('click', () => setTab(mapTab === 'heroes' ? (st.world ? 'world' : 'map') : 'heroes')); // druhé ťuknutie Hrdinov zavrie
