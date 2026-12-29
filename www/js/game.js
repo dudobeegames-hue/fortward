@@ -2270,7 +2270,7 @@
     if (isAssault()) st.gold = st.chest || 0; // útok na hrad: vojsko sa platí zlatkami z truhlice
     st.hallHp = hallMax();
     st.king = makeHero();
-    $('title').hidden = true; $('over').hidden = true;
+    $('title').hidden = true; $('over').hidden = true; st.fall = null; $('game').classList.remove('lost');
     $('hud').hidden = false;
     enterBuild();
   }
@@ -2495,6 +2495,35 @@
   const WIN_METAL = [['#7a3a1c', '#a85a30', '#e0905a', '#f8c08a', '#ffe6c8'], ['#5a6078', '#8a90a8', '#c8ccd8', '#e8ecf4', '#ffffff'], ['#9a5c10', '#d09020', '#f8d048', '#ffee80', '#fffbd8']];
   const WIN_GREY = ['#262e3a', '#343e4d', '#465263', '#586577', '#6c7a8c'];
   const winArt = {};
+  function inkEdge(g, fill, N) { // tmavý obrys okolo vyplnených bodov
+    g.fillStyle = '#10141c';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (fill[y * N + x]) continue;
+      let near = false;
+      for (let j = -2; j <= 2 && !near; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5 && x + i >= 0 && x + i < N && fill[(y + j) * N + x + i]) { near = true; break; }
+      if (near) g.fillRect(x, y, 1, 1);
+    }
+  }
+  // lebka na ukazovateli prehry (34×34 bodov, svetlo zľava zhora)
+  function lossSkull() {
+    if (winArt.skull) return winArt.skull;
+    const N = 34, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), fill = [], C = ['#7a7468', '#a8a292', '#d0cbb8', '#ece8d8', '#ffffff'];
+    const el = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = i + 0.5, y = j + 0.5, h = el(x, y, 17, 14, 13, 11.5), jaw = Math.abs(x - 17) < 7.5 && y > 20 && y < 31;
+      if (h > 1 && !jaw) continue;
+      fill[j * N + i] = 1;
+      let v = Math.round(2.4 - (x - 17) * 0.09 - (y - 14) * 0.11 - (h > 0.82 && x > 17 ? 0.8 : 0)), col = C[Math.max(0, Math.min(4, v))];
+      if (el(x, y, 11.5, 15.5, 3.9, 4.1) < 1 || el(x, y, 22.5, 15.5, 3.9, 4.1) < 1) col = el(x, y, x < 17 ? 12.2 : 23.2, 16.6, 3, 3) < 1 ? '#1a1518' : '#3a3034';
+      else if (y > 19 && y < 23 && Math.abs(x - 17) < (y - 18.5) * 0.6) col = '#2a2226';
+      else if (y > 25 && (Math.floor(x - 0.5) - 10) % 4 === 3) col = '#4a4244';
+      else if (y > 24.5 && y < 26) col = C[1];
+      g.fillStyle = col; g.fillRect(i, j, 1, 1);
+    }
+    inkEdge(g, fill, N);
+    return winArt.skull = c.toDataURL();
+  }
   // hviezda N×N bodov: skosený okraj, hrebene od stredu k cípom, svetlo zľava zhora, tmavý obrys
   function winStar(N, cols) {
     const key = N + cols[2];
@@ -2514,26 +2543,19 @@
         break;
       }
     }
-    g.fillStyle = '#10141c';
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      if (fill[y * N + x]) continue;
-      let near = false;
-      for (let j = -2; j <= 2 && !near; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5 && x + i >= 0 && x + i < N && fill[(y + j) * N + x + i]) { near = true; break; }
-      if (near) g.fillRect(x, y, 1, 1);
-    }
+    inkEdge(g, fill, N);
     return winArt[key] = c.toDataURL();
   }
-  // lúče za hviezdami: bodkovaný rozptyl, k okraju redne
+  // lúče za hviezdami: plynulý prechod do stratena – bodkovaný vzor by pri otáčaní preblikával (bodky sa v niektorých uhloch prekryjú s bodmi obrazovky)
   function winRays(col) {
     const key = 'r' + col;
     if (winArt[key]) return winArt[key];
-    const N = 340, c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d'), M = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-    g.fillStyle = col;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const dx = x - N / 2, dy = y - N / 2, r = Math.hypot(dx, dy) / (N / 2), a = (Math.atan2(dy, dx) / (Math.PI * 2) * 14 + 14) % 1;
-      if (r < 1 && a < 0.5 && (1 - r) * 0.75 > (M[(y & 3) * 4 + (x & 3)] + 0.5) / 16) g.fillRect(x, y, 1, 1);
-    }
+    const N = 340, R = N / 2, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, col + 'c0'); gr.addColorStop(1, col + '00');
+    g.fillStyle = gr; g.beginPath();
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; g.moveTo(R, R); g.arc(R, R, R, a, a + Math.PI / 14); g.closePath(); }
+    g.fill();
     return winArt[key] = c.toDataURL();
   }
   let winSteps = null; // ešte neprehrané kroky vyhodnotenia [čas v ms, čo sa stane(hneď)]
@@ -2566,14 +2588,142 @@
     steps.push([t0, () => over.querySelector('.wGold').classList.add('in')]);
     for (let i = 1; i <= T; i++) steps.push([t0 + 100 + i * 50, now => { num.textContent = Math.round(gold * i / T); if (!now && gold && i % 2) AUDIO.play('coin'); }]);
     steps.push([t0 + 900, () => { over.classList.remove('rev'); winSteps = null; }]);
-    winSteps = steps;
     AUDIO.play('win');
+    runSteps(steps);
+  }
+  function runSteps(steps) {
+    winSteps = steps;
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { winSkip(); return; }
     for (const s of steps) later(() => { if (winSteps !== steps) return; steps.splice(steps.indexOf(s), 1); s[1](false); }, s[0]);
   }
 
+  // vyhodnotenie prehry: nadpis dopadne, ukazovateľ prejde z o.from na o.to (z o.max) a zastaví sa pri lebke, napočítajú sa zlatky do truhlice
+  function showLoss(o) {
+    const pct = v => Math.max(0, Math.min(100, v / Math.max(1, o.max) * 100)) + '%';
+    let ticks = '';
+    if (o.ticks && o.max <= 20) for (let k = 1; k < o.max; k++) ticks += '<u style="left:' + pct(k) + '"></u>';
+    showOver(o.title, (o.sub ? '<span class="lSub">' + o.sub + '</span>' : '') +
+      '<span class="lBar' + (o.rec ? ' rec' : '') + '"><span class="lFill" style="width:' + pct(o.from) + '"></span>' + ticks + '<img src="' + (o.rec ? winStar(34, WIN_METAL[2]) : lossSkull()) + '" alt="" style="left:' + pct(o.from) + '"></span>' +
+      '<span class="lTxt">' + o.label(o.from) + '</span>' + (o.note ? '<small class="dim">' + o.note + '</small>' : '') +
+      (o.gold ? '<span class="wGold"><span class="chestGain">+' + chestTxt('<b>0</b>') + '</span><br><small class="dim">' + o.goldTxt + '</small></span>' : ''), false);
+    const over = $('over'), q = s => over.querySelector(s), steps = [], n = Math.min(12, Math.max(1, Math.round(Math.abs(o.to - o.from)))), step = Math.max(70, Math.min(140, 900 / n));
+    over.classList.add('rev', 'loss');
+    $('overTitle').className = o.rec ? 'win' : 'lose';
+    if (!o.rec) steps.push([260, now => { if (!now) AUDIO.play('thud'); }]);
+    for (let k = 1; k <= n; k++) steps.push([750 + k * step, now => {
+      const v = o.from + (o.to - o.from) * k / n;
+      q('.lFill').style.width = q('.lBar img').style.left = pct(v); q('.lTxt').innerHTML = o.label(Math.round(v));
+      if (!now && o.to !== o.from) AUDIO.play('starIn');
+    }]);
+    let t = 750 + n * step + 150;
+    steps.push([t, now => { q('.lBar').classList.add('end'); if (!now) AUDIO.play(o.rec ? 'win' : 'kingHit'); }]);
+    t += 450;
+    if (o.gold) {
+      const T = 12, num = q('.wGold b');
+      steps.push([t, () => q('.wGold').classList.add('in')]);
+      for (let i = 1; i <= T; i++) steps.push([t + 100 + i * 50, now => { num.textContent = Math.round(o.gold * i / T); if (!now && i % 2) AUDIO.play('coin'); }]);
+      t += 850;
+    }
+    steps.push([t, () => { over.classList.remove('rev'); winSteps = null; }]);
+    runSteps(steps);
+  }
+
+  // ---- pád hradu: spomalené výbuchy, hrad sa zrúti v prachu, ostanú dymiace ruiny a horda sa raduje (st.fall.t = sekundy od prehry) ----
+  const FALL = { booms: [0.1, 0.4, 0.7, 0.95, 1.2], down: 0.95, end: 1.65, cheer: 1.7, dark: 1.5, show: 2.6 };
+  const fallT = () => st.phase === 'over' && st.fall ? st.fall.t : 0;
+  function ruinOf(spr) { // ruina z kresby hradu: ostanú dolné múry so zubatým okrajom, očadené, s dierami a sutinou z vlastných kameňov
+    if (spr._ruin) return spr._ruin;
+    const w = spr.c.width, h = spr.c.height, k = w / spr.w, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(spr.c, 0, 0);
+    const im = x.getImageData(0, 0, w, h), d = im.data, src = d.slice(), rnd = (a, b) => hash2(a, b, 17);
+    const wav = (i, s, n) => { const a = Math.floor(i / s), f = i / s - a; return rnd(a, n) * (1 - f) + rnd(a + 1, n) * f; };
+    const on = (px, py) => px >= 0 && py >= 0 && px < w && py < h && src[(py * w + px) * 4 + 3] > 127;
+    let bot = h - 1; while (bot > 0 && ![...Array(w).keys()].some(i => on(i, bot))) bot--;
+    const top = [];
+    for (let i = 0; i < w; i++) { const e = Math.abs(i / w - 0.5) * 2; top[i] = Math.round(bot - h * (0.2 + 0.24 * wav(i, 9 * k, 1) + 0.09 * wav(i, 2.5 * k, 2) + 0.1 * e * e)); }
+    const cols = [];
+    for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+      const o = (py * w + px) * 4;
+      if (!on(px, py)) { d[o + 3] = 0; continue; }
+      if (py > bot - h * 0.4 && src[o] + src[o + 1] + src[o + 2] > 150 && rnd(px, py) < 0.02) cols.push([src[o], src[o + 1], src[o + 2]]);
+      if (py < top[px]) { d[o + 3] = 0; continue; }
+      const rim = py - top[px] < 1 || (px && py < top[px - 1]) || (px < w - 1 && py < top[px + 1]);
+      const soot = Math.max(0.5, Math.min(0.92, 0.52 + (py - top[px]) / (h * 0.3) * 0.4 + (rnd(px >> 1, py >> 1) - 0.5) * 0.1));
+      for (let q = 0; q < 3; q++) d[o + q] = rim ? [20, 16, 18][q] : src[o + q] * soot;
+    }
+    x.putImageData(im, 0, 0);
+    if (!cols.length) cols.push([120, 116, 110]);
+    const stone = (cx, cy, r, n) => { // kameň: tmavý obrys, svetlá vrchná hrana
+      const q = cols[Math.floor(rnd(n, 5) * cols.length)], rgb = m => 'rgb(' + q.map(v => Math.round(v * m)).join(',') + ')';
+      const ry = Math.max(1, Math.round(r * 0.7));
+      for (let j = -ry - 1; j <= ry + 1; j++) for (let i = -r - 1; i <= r + 1; i++) {
+        const e = (i / (r + 0.4)) ** 2 + (j / (ry + 0.4)) ** 2 + (rnd(i + n * 7, j) - 0.5) * 0.3, X = cx + i, Y = cy + j;
+        if (X < 0 || Y < 0 || X >= w || Y > bot) continue;
+        if (e <= 1) { x.fillStyle = rgb(j < 0 && i <= 0 ? 0.92 : j < 0 ? 0.72 : 0.5); x.fillRect(X, Y, 1, 1); } else if (e < 1.9) { x.fillStyle = '#141214'; x.fillRect(X, Y, 1, 1); }
+      }
+    };
+    let x0 = w, x1 = 0; for (let i = 0; i < w; i++) if (on(i, bot - Math.round(3 * k))) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); }
+    for (let n = 0; n < 46; n++) { // kopa sutiny: v strede vyššia, vzadu drobné kamene, vpredu väčšie
+      const u = n / 46, a = rnd(n, 3), px = Math.round(x0 + (x1 - x0) * a), hill = Math.sin(a * Math.PI) * 9 * k * (1 - u);
+      stone(px, Math.round(bot - 2 - hill * (0.5 + rnd(n, 9) * 0.5) - rnd(n, 4) * 2), Math.round(1 + u * 2 + rnd(n, 6) * 1.6), n);
+    }
+    return spr._ruin = { c, w: spr.w, h: spr.h, hd: spr.hd, ruinH: (h * 0.3) / k };
+  }
+  function drawFallenHall(spr, x, y, time) {
+    const t = st.fall.t, R = ruinOf(spr), base = y + spr.h;
+    if (t < FALL.end) { // vrchná časť klesá za múry, prach ju zakryje
+      const p = (t - FALL.down) / (FALL.end - FALL.down);
+      g.save(); g.beginPath(); g.rect(x - 4, y - 40, spr.w + 8, 40 + spr.h * 0.86); g.clip();
+      g.drawImage(spr.c, x, y + h2(p * p * spr.h * 0.8), spr.w, spr.h); g.restore();
+    }
+    g.drawImage(R.c, x, y, R.w, R.h);
+    drawDmgFire(0.1, x + spr.w / 2, base - 5, { w: spr.w * 0.8, h: R.ruinH * 1.1 }, time, 5, false);
+    for (const [dx, k] of [[0.22, 0], [0.52, 1], [0.78, 2]]) puffs(x + spr.w * dx, base - R.ruinH, time * 0.8 + k * 1.7, 24 + k * 4, '#8a8684', '#4e4a4a', 0.55);
+  }
+  function drawFallDust() {
+    for (const q of st.fall.dust) {
+      const u = q.t / q.max; if (u < 0 || u >= 1) continue;
+      const r = q.r * (0.5 + 0.7 * Math.sqrt(u));
+      g.globalAlpha = 0.5 * Math.min(1, u * 8, (1 - u) * 1.5);
+      fDisc(q.x, q.y, r, r * 0.8, '#857b70'); fDisc(q.x - r * 0.1, q.y - r * 0.16, r * 0.72, r * 0.54, '#968c80');
+    }
+    g.globalAlpha = 1;
+  }
+  function fallTick(dt) { // volá sa po prehre každú snímku; vráti dt efektov (na začiatku spomalené)
+    const F = st.fall, t0 = F.t, t = (F.t += dt), at = s => t0 < s && t >= s;
+    if (F.hall) {
+      vscroll = null; st.viewUp = 0; // pohľad prejde na hrad
+      const spr = bsprOf('hall', st.hallLvl), cx = G.hallCx, bot = G.hallBot;
+      FALL.booms.forEach((s, k) => {
+        if (!at(s)) return;
+        const x = cx + [-14, 12, -2, 17, -10][k], y = bot - spr.h * [0.45, 0.62, 0.3, 0.35, 0.25][k];
+        (st.blasts || (st.blasts = [])).push({ x, y, R: 13 + k * 2, t: 0, max: 0.7 });
+        AUDIO.play('boom');
+        for (let n = 0; n < 26; n++) part(x + (Math.random() - 0.5) * 10, y + (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 90, -20 - Math.random() * 70, 1.1, ['#6a6a78', '#3e3e4c', '#f89838', '#d83818', '#fff070'][n % 5], 130);
+      });
+      if (at(FALL.down)) {
+        AUDIO.play('crumble');
+        for (let n = 0; n < 90; n++) { const a = Math.random() * 2 - 1; F.dust.push({ x: cx + a * 28, y: bot - 2 - Math.random() * 16, vx: a * (10 + Math.random() * 16), vy: -3 - Math.random() * 11, r: 2.5 + Math.random() * 5.5, t: -Math.random() * 0.6, max: 1.1 + Math.random() * 0.9 }); }
+      }
+      for (const q of F.dust) { q.t += dt; if (q.t > 0) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.97; q.vy *= 0.98; } }
+      F.dust = F.dust.filter(q => q.t < q.max);
+    }
+    if (st.blasts) { for (const b of st.blasts) b.t += dt; st.blasts = st.blasts.filter(b => b.t < b.max); }
+    if (at(F.hall ? FALL.dark : 0.2)) { if (!F.rec) document.getElementById('game').classList.add('lost'); AUDIO.play('lose'); }
+    if (at(FALL.cheer)) for (const e of st.enemies) { e.attacking = false; e.lunge = 0; e.foe = e.tgt = e.healTgt = null; e.aimP = null; e.castT = 0; e.face8 = 2; } // horda sa otočí k hráčovi a raduje sa
+    if (F.show && t >= (F.hall ? FALL.show : 1.2)) { const f = F.show; F.show = null; f(); }
+    return F.hall && t < 1 ? dt * 0.4 : dt;
+  }
+  const cheerHop = (e, time) => fallT() > FALL.cheer && !e.d.ram && !e.dead && !(e.stunT > 0) ? h2(Math.abs(Math.sin(time * 5.5 + (e.ph || 0))) * 3.5) : 0;
+  function fallSkip() { // ťuk počas pádu hradu: rovno vyhodnotenie
+    if (st.phase !== 'over' || st.paused || !st.fall || !st.fall.show || st.fall.t < 0.3) return;
+    const F = st.fall, f = F.show; F.show = null; F.t = Math.max(F.t, FALL.cheer - 0.01); F.dust = []; st.blasts = [];
+    if (!F.rec) document.getElementById('game').classList.add('lost');
+    f();
+  }
+
   function showOver(title, text, win) {
-    winSteps = null; $('over').classList.remove('rev', 'now');
+    winSteps = null; $('over').classList.remove('rev', 'now', 'loss');
     $('overTitle').textContent = title;
     $('overTitle').className = win ? 'win' : '';
     $('overText').innerHTML = text;
@@ -2621,22 +2771,17 @@
     if (fell) st.hallHp = 0;
     const survived = st.wave - 1;
     $('hud-boss').hidden = true; $('bottom').hidden = true;
-    const hr = hallRect();
-    if (fell) for (let k = 0; k < 60; k++) {
-      part(hr.x0 + Math.random() * (hr.x1 - hr.x0), hr.y0 - 10 + Math.random() * 40, (Math.random() - 0.5) * 50, -Math.random() * 50, 1.3, ['#6a6a78', '#3e3e4c', '#f89838', '#d83818'][k % 4], 60);
-    }
-    st.shake = 0.6;
-    AUDIO.music(null); AUDIO.play('crumble'); setTimeout(() => AUDIO.play('lose'), 500);
-    const chestLine = chestGain ? '<span class="chestGain">+' + chestTxt(chestGain) + '</span><br><small class="dim">späť do truhlice</small>' : '';
+    AUDIO.music(null);
+    const gold = chestGain, rec = st.endless && survived > endlessBest(), F = st.fall = { t: 0, hall: fell, rec, dust: [], show: null }; st.shake = 0; // obraz sa pri prehre netrasie
     if (st.endless) { // nekonečná obrana: prežité vlny a rekord pozície
-      const best = endlessBest(), rec = survived > best;
+      const best = endlessBest();
       if (rec) saveJSON(sk('endlessBest'), survived);
-      later(() => showOver(hallFell(), 'Prežité vlny: <b>' + survived + '</b><br>' +
-        (rec ? '<span class="newTech">Nový rekord!</span>' : '<small class="dim">Rekord: ' + best + '</small>') +
-        (chestGain ? '<br><span class="chestGain">+' + chestTxt(chestGain) + '</span><br><small class="dim">do truhlice</small>' : ''), false), 1200);
-    } else if (isAssault()) later(() => showOver(fell ? hallFell() : 'Útok zlyhal!', chestLine, false), 1200);
-    else later(() => showOver(hallFell(), 'Misia ' + dispNum(st.mission) + ' · ' + missionDef(st.mission).name + (st.tier ? ' · ' + TIERS[st.tier].name.toLowerCase() + ' úroveň' : '') + '<br>Prežité vlny: <b>' + survived + ' / ' + missionWaves(st.mission) + '</b>' +
-      (chestGain ? '<br><span class="chestGain">+' + chestTxt(chestGain) + '</span><br><small class="dim">do truhlice</small>' : ''), false), 1200);
+      F.show = () => showLoss({ title: rec ? 'Nový rekord!' : hallFell(), rec, from: 0, to: survived, max: Math.max(1, best, survived), label: v => 'Prežité vlny: <b>' + v + '</b>', note: rec ? 'Doterajší rekord: ' + best : 'Rekord: ' + best, gold, goldTxt: 'do truhlice' });
+    } else if (isAssault()) { // útok na hrad: koľko zdravia ostalo srdcu hradu
+      const keep = st.camp && st.camp.parts.find(o => o.role === 'keep'), left = keep ? Math.max(1, Math.ceil(keep.hp / keep.max * 100)) : 100;
+      F.show = () => showLoss({ title: 'Útok zlyhal!', from: 100, to: left, max: 100, label: v => 'Srdcu hradu ostalo <b>' + v + ' %</b>', gold, goldTxt: 'späť do truhlice' });
+    } else F.show = () => showLoss({ title: hallFell(), sub: 'Misia ' + dispNum(st.mission) + ' · ' + missionDef(st.mission).name + (st.tier ? ' · ' + TIERS[st.tier].name.toLowerCase() + ' úroveň' : ''),
+      from: 0, to: survived, max: missionWaves(st.mission), ticks: true, label: v => 'Prežité vlny: <b>' + v + ' / ' + missionWaves(st.mission) + '</b>', gold, goldTxt: 'do truhlice' });
     updateHud();
   }
 
@@ -7486,6 +7631,7 @@
         e._bob = 0; fr = enemy8Frame(e, set8); x = Math.round(e.x - fr.w / 2); y = Math.round(e.y - fr.h) + U8_PB - e._bob;
       }
       shadow(e.x, e.y, Math.ceil(e.w * 0.35));
+      y -= cheerHop(e, time);
       if (e.d.boss) drawBossAura(e, time, e.w, e.h, false);
       g.drawImage(e.flash > 0 ? hitSpr(fr) : fr.c, x, y, fr.w, fr.h);
       if (e.d.boss) drawBossAura(e, time, e.w, e.h, true);
@@ -8283,7 +8429,7 @@
     for (let t = 0; t <= h; t += 0.5) ctx.fillRect(Math.round((xr - 1 + t * SH_X) * 2) / 2, Math.round((yTop + t * SH_Y) * 2) / 2, 1, yBot - yTop);
   }
   function drawShadows() {
-    let key = buf.width + 'x' + buf.height + '|' + st.hallLvl + '|' + PLAY_RACE + '|' + isAssault();
+    let key = buf.width + 'x' + buf.height + '|' + st.hallLvl + '|' + PLAY_RACE + '|' + isAssault() + (fallT() >= FALL.down ? '|ruina' : '');
     for (const b of st.blds) if (!TRAPS[b.kind] && b.kind !== 'mud' && b.kind !== 'hedge') key += '|' + b.kind + b.c + ',' + b.r + ',' + b.lvl + (b.gate ? 'g' : '') + (iceMage(b) ? 'i' : '');
     if (st.camp) for (const o of st.camp.parts) if (o.hp > 0 && o.role !== 'trap') key += '|c' + o.kind + o.x + ',' + o.y + ',' + o.lvl + ',' + o.mask;
     if (key !== shKey) {
@@ -8291,7 +8437,7 @@
       if (shLayer.width !== buf.width || shLayer.height !== buf.height) { shLayer.width = buf.width; shLayer.height = buf.height; }
       shCtx.setTransform(1, 0, 0, 1, 0, 0); shCtx.clearRect(0, 0, shLayer.width, shLayer.height);
       shCtx.setTransform(BR, 0, 0, BR, 0, 0); shCtx.imageSmoothingEnabled = false; shCtx.fillStyle = '#0a1206';
-      if (!isAssault()) { const spr = bsprOf('hall', st.hallLvl); drawShadow(shCtx, spr, spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0) + hallDY()); }
+      if (!isAssault()) { const sp0 = bsprOf('hall', st.hallLvl), spr = fallT() >= FALL.down ? ruinOf(sp0) : sp0; drawShadow(shCtx, spr, spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0) + hallDY()); }
       for (const b of st.blds) {
         if (TRAPS[b.kind] || b.kind === 'mud' || b.kind === 'hedge') continue;
         if (b.kind === 'wall') { // hradba: ten istý kúsok ako v drawBuilding (napojenie podľa susedov), brána navyše
@@ -8498,6 +8644,7 @@
     const spr = bsprOf('hall', st.hallLvl);
     // hrad z PixelLabu: presne na stred (buffer má polovičné body) a o 4 body nižšie, aby bočné múry sedeli na hradby v prednom rade
     const x = spr.hd ? G.hallCx - spr.w / 2 : Math.round(G.hallCx - spr.w / 2), y = G.hallBot + 1 - spr.h + (spr.hd ? 4 : 0) + hallDY();
+    if (fallT() >= FALL.down) return drawFallenHall(spr, x, y, time);
     g.drawImage(bldCanvas(spr, time), x, y, spr.w, spr.h); // radnica sa pri zásahu netrasie; zástavy vejú
     if (st.hallHolyT > 0) holyGlow(spr, x, y, st.hallHolyT, time);
     drawDmgFire(st.hallHp / hallMax(), x + spr.w / 2, y + spr.h - 6, spr, time, 5, true); // poškodený hrad horí
@@ -10621,6 +10768,7 @@
     for (const s of st.soups || []) drawSoup(s);
     for (const b of st.hbombs || []) drawHBomb(b);
     for (const bl of st.blasts || []) drawBlast(bl);
+    if (fallT()) drawFallDust();
     for (const cf of st.castFx || []) drawCastSwirl(cf);
     for (const h of st.healFx || []) if (h.t >= 0) drawHealFx(h);
     drawLvlFx(time); // žiara novej úrovne hrdinu
@@ -12159,6 +12307,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && canPause()) setPaused(true); });
   function clearBattle() {
     st.enemies = []; st.burrows = []; st.proj = []; st.eproj = []; st.tproj = []; st.drops = []; st.soldiers = []; st.form = null; st.parts = []; st.texts = []; st.marks = []; st.spawnQ = [];
+    st.fall = null; $('game').classList.remove('lost');
     $('over').hidden = true; $('hud').hidden = true; $('bottom').hidden = true; $('build').hidden = true; $('hud-boss').hidden = true;
   }
 
@@ -12804,6 +12953,7 @@
   $('heroUp').addEventListener('click', ev => { if (ev.target === $('heroUp')) closeHeroUp(); });
 
   $('over').addEventListener('pointerdown', winSkip);
+  screen.addEventListener('pointerdown', fallSkip);
   $('overMap').addEventListener('click', showMap);
   $('overRetry').addEventListener('click', () => startMission(st.mission, st.tier, st.endless));
   // ikonka vzhľadu mapy
@@ -13143,7 +13293,7 @@
   ['pointerdown', 'pointermove', 'wheel'].forEach(ev => window.addEventListener(ev, () => { touchT = performance.now(); }, { passive: true }));
   function drawFps(now) {
     if (st.phase === 'title' || COVERS.some(el => !el.hidden)) return 5;
-    if (st.phase === 'battle' && !st.paused) return 60;
+    if ((st.phase === 'battle' || (fallT() && st.fall.t < 3)) && !st.paused) return 60; // aj pád hradu plynulo
     return now - touchT < 600 ? 60 : 30; // ťahanie stavby, posúvanie mapy – plynulo
   }
   function frame(now) {
@@ -13158,7 +13308,7 @@
       slowmoT = Math.max(0, slowmoT - dt);
       acc += dt * st.speed * slow;
       while (acc >= DT && st.phase === 'battle') { update(DT); acc -= DT; }
-    } else { acc = 0; updateFx(dt); mapTick(dt); heroWalkHome(dt); siegeWalkHome(dt); }
+    } else { acc = 0; updateFx(st.phase === 'over' && st.fall ? fallTick(dt) : dt); mapTick(dt); heroWalkHome(dt); siegeWalkHome(dt); }
     camTick(dt);
     syncJoy(); // ovládač hrdinu len v boji, kým hrdina žije
     if (!draw) { requestAnimationFrame(frame); return; }
