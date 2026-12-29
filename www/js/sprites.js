@@ -701,6 +701,9 @@ function initSprites() {
   if (typeof EKING_ART !== 'undefined') { lazySpr('eking8', buildElfKing8); Object.defineProperty(SPR, 'eking', { configurable: true, enumerable: true, get: () => [SPR.eking8[2].idle] }); } // elfský kráľ (hrdina za elfov)
   if (typeof ETREE_ART !== 'undefined') { lazySpr('etree8', buildElfTree8); Object.defineProperty(SPR, 'etree', { configurable: true, enumerable: true, get: () => [SPR.etree8[2].idle] }); } // strážca hája (hrdina za elfov)
   if (typeof EHUNT_ART !== 'undefined') { lazySpr('ehunt8', buildElfHunter8); Object.defineProperty(SPR, 'ehunt', { configurable: true, enumerable: true, get: () => [SPR.ehunt8[2].idle] }); } // lesná lovkyňa (hrdinka za elfov)
+  if (typeof NKING_ART !== 'undefined') { lazySpr('nking8', buildDwarfKing8); Object.defineProperty(SPR, 'nking', { configurable: true, enumerable: true, get: () => [SPR.nking8[2].idle] }); } // trpasličí kráľ (hrdina za trpaslíkov)
+  if (typeof NSTEAM_ART !== 'undefined') { lazySpr('nsteam8', buildDwarfSteam8); Object.defineProperty(SPR, 'nsteam', { configurable: true, enumerable: true, get: () => [SPR.nsteam8[2].idle] }); } // parný strážca (hrdina za trpaslíkov)
+  if (typeof NRUNE_ART !== 'undefined') { lazySpr('nrune8', buildDwarfRune8); Object.defineProperty(SPR, 'nrune', { configurable: true, enumerable: true, get: () => [SPR.nrune8[2].idle] }); } // runová majsterka (hrdinka za trpaslíkov)
   if (typeof DKING_ART !== 'undefined') { lazySpr('dking8', buildDesertKing8); Object.defineProperty(SPR, 'dking', { configurable: true, enumerable: true, get: () => [SPR.dking8[2].idle] }); } // vodca karavány (hrdina za púštnych)
   Object.defineProperty(SPR, 'uking', { configurable: true, enumerable: true, get: () => [SPR.uking8[2].idle] });
   if (typeof UDK_ART !== 'undefined') { lazySpr('udk8', buildDeathKnight8); Object.defineProperty(SPR, 'udk', { configurable: true, enumerable: true, get: () => [SPR.udk8[2].idle] }); } // rytierka smrti (hrdinka za nemŕtvych)
@@ -1386,6 +1389,7 @@ const INF_FACTION = {
   // ľadovo biela látka, zástavy a runy trpaslíkov: presne odtiene #556688, #8899bb, #ccddee, #ddeeff (tools/nordic_white.py) – sneh, oceľ a brady ich nemajú
   nordic: (h, s, v) => h >= 205 && h <= 225 && ((s >= 0.26 && s <= 0.4 && v >= 0.5 && v <= 0.8) || (s >= 0.13 && s < 0.16 && v >= 0.92)),
   nordicUnit: (h, s, v) => INF_FACTION.nordic(h, s, v) || (h >= 205 && h <= 240 && s >= 0.1 && s < 0.35 && v > 0.32 && v < 0.72), // jednotky trpaslíkov: biela látka aj oceľ (svetlé lesky a biela brada ostanú)
+  nordicKing: (h, s, v) => INF_FACTION.nordicUnit(h, s, v) || (h >= 200 && h <= 245 && s > 0.02 && s < 0.09 && v >= 0.93), // kráľ pod horou: aj biely plášť (#f0f4f8, v hre #eeeeff)
   nordicRam: (h, s, v) => INF_FACTION.nordicUnit(h, s, v) || (h >= 12 && h <= 34 && s > 0.4 && v >= 0.18 && v < 0.6), // jazdec na baranovi: aj hnedé rúno
   undead: (h, s, v) => h >= 168 && h <= 192 && s >= 0.5 && v >= 0.4, // tyrkysová žiara #35ddda (okná, runy, kryštál, pás zástavy)
 };
@@ -1582,7 +1586,8 @@ function elfSprKey(k) {
 }
 // trpaslíci (2026-12-25): kým nemajú vlastné jednotky, bojujú za nich ľudské vo fialovom (SPR['n_' + meno])
 const NORDIC_UNIT = { soldier: 'nshield', knight: 'nshield', spear: 'nberserk', footArcher: 'nxbow', archer: 'nxbow', rider: 'nram', monk: 'ncook', craft: 'nsmith', falcon: 'nheli', siegeRam: 'nSiegeRam', siegeCat: 'nSiegeCat' }; // jednotky s vlastnou kresbou
-const nordicSprKey = k => NORDIC_UNIT[k] && SPR[NORDIC_UNIT[k] + '8'] ? NORDIC_UNIT[k] : tintSprKey(k, 'nordic', 'n_');
+const NORDIC_OWN = { nking: 1, nsteam: 1, nrune: 1 }; // hrdinovia s vlastnou kresbou
+const nordicSprKey = k => NORDIC_OWN[k] ? k : NORDIC_UNIT[k] && SPR[NORDIC_UNIT[k] + '8'] ? NORDIC_UNIT[k] : tintSprKey(k, 'nordic', 'n_');
 function tintSprKey(k, race, pre) {
   const e = pre + k;
   for (const suf of ['', '8', 'G8']) if (!(e + suf in SPR) && SPR[k + suf]) {
@@ -2246,6 +2251,15 @@ const buildElfHunter8 = () => {
   const set = buildArt8(EHUNT_ART, null, 3.2);
   set.cast = true; set.wind = [0, 1]; set.seq = [2, 3]; set.seqT = 0.26;
   set.forEach((v, d) => { const a = d * Math.PI / 4; v.slash = v.atk[2]; v.idle = v.walk[0]; v.tip = { x: Math.cos(a) * 9, y: -11 + Math.sin(a) * 4 }; });
+  return set;
+};
+// hrdinovia trpaslíkov z PixelLabu (tools/nheroes_fix.py): kráľ = rozmach a dopad kladiva, strážca = päste hore a úder o zem,
+// majsterka = kladivo dozadu a mávnutie vpred; runa vyletí z hlavy kladiva (tip = stred hlavy v 3. snímke útoku)
+const buildDwarfKing8 = () => elfHero8(NKING_ART, 3.2), buildDwarfSteam8 = () => elfHero8(NSTEAM_ART, 3.6);
+const buildDwarfRune8 = () => {
+  const set = buildArt8(NRUNE_ART, null, 3.2), tip = [[8.2, -7.4], [7.7, -6.1], [6.2, -6], [-8.2, -6.1], [-8.7, -7.4], [-7, -5.5], [-8.2, -8.2], [7, -5.6]];
+  set.cast = true; set.wind = [0, 1]; set.seq = [2, 3]; set.seqT = 0.26;
+  set.forEach((v, d) => { v.slash = v.atk[2]; v.idle = v.walk[0]; v.tip = { x: tip[d][0], y: tip[d][1] }; });
   return set;
 };
 // púštny golem z PixelLabu (dgolem-art.js): útok = päste hore a úder o zem (zdvih, vrchol, dopad, návrat); tlakovú vlnu pri dopade kreslí hra

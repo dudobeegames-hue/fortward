@@ -535,6 +535,65 @@ const UI_ICONS = (() => {
     put(12, 8, '#ffffff'); put(11, 8, '#ffffff');
     arrowAt(put, 3, 21, 0, 19); arrowAt(put, 7, 25, 0, 17);
   });
+  // schopnosti trpaslíkov (jemná mriežka 28 × 28), farby žuly, medi a ľadu
+  const STN = ['#26282f', '#575b67', '#787d8a', '#9da3af', '#c4cad4'];
+  const stone = (put, x0, base, H, w0, lean, blunt) => { for (let y = 0; y < H; y++) { const f = y / H, w = Math.max(1, Math.round(w0 * (blunt ? (f < 0.8 ? 1 : 0.7) : 1 - f * f * 0.9))), x = Math.round(x0 + lean * f - w / 2); for (let j = 0; j < w; j++) put(x + j, base - y, STN[f > 0.8 && j < w / 2 ? 4 : j < w * 0.35 ? 3 : j < w * 0.7 ? 2 : 1]); } };
+  const RUNE = ['..xx..', '.x..x.', 'x....x', '.x..x.', '..xx..', '.x..x.', 'x....x', 'x....x'];
+  const runeAt = (put, x, y, c) => RUNE.forEach((r, j) => { for (let i = 0; i < 6; i++) if (r[i] === 'x') put(x + i, y + j, c); });
+  const spellCrag = fine(28, 28, put => {
+    stone(put, 5, 24, 10, 6, -2); stone(put, 22, 24, 15, 7, 3); stone(put, 13, 24, 22, 9, 1);
+    for (let x = 1; x < 27; x++) { put(x, 25, x % 3 ? '#4a3628' : '#6b5038'); if (x > 3 && x < 24) put(x, 26, '#32221a'); }
+    for (const [x, y] of [[4, 9], [7, 5], [22, 4], [25, 8]]) { put(x, y, STN[4]); put(x + 1, y, STN[2]); put(x, y + 1, STN[1]); }
+  });
+  const spellRampart = fine(28, 28, put => {
+    for (const x of [5, 14, 23]) { stone(put, x, 24, x === 14 ? 21 : 17, 8, 0, true); runeAt(put, x - 3, x === 14 ? 10 : 13, '#a8dcff'); }
+    for (let x = 0; x < 28; x++) put(x, 25, '#4a3628');
+  });
+  const spellSkin = fine(28, 28, put => {
+    for (let y = 2; y < 26; y++) for (let x = 3; x < 25; x++) { // štít zo žulových kvádrov
+      const w = y < 13 ? 10.5 : 10.5 * Math.sqrt(Math.max(0, 1 - ((y - 13) / 13) ** 2)); if (Math.abs(x + 0.5 - 14) > w) continue;
+      const row = Math.floor((y - 2) / 6), seam = (y - 2) % 6 === 5 || (x + (row % 2) * 4) % 8 === 0, rim = Math.abs(x + 0.5 - 14) > w - 1.6 || y < 4;
+      put(x, y, rim ? (x < 14 ? STN[4] : STN[2]) : seam ? STN[0] : (y - 2) % 6 === 0 ? STN[4] : x < 12 ? STN[3] : STN[2]);
+    }
+    for (const [x, y] of [[13, 9], [14, 9], [12, 10], [15, 10], [11, 11], [16, 11], [12, 12], [15, 12], [13, 13], [14, 13]]) put(x, y, '#dcf0ff');
+  });
+  const ball = (put, cx, cy, r, f) => { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d <= r) put(x, y, f(x - cx, y - cy, d)); } };
+  const spellBoiler = fine(28, 28, put => {
+    for (const [x, y, r] of [[19, 5, 2.5], [23, 3, 2], [25, 7, 1.5]]) ball(put, x, y, r, (dx, dy) => dx + dy < 0 ? '#ffffff' : '#b4bcc8'); // para z komína
+    for (let y = 5; y < 11; y++) for (let x = 11; x < 16; x++) put(x, y, y < 7 ? '#c4cad4' : x < 13 ? '#9da3af' : '#575b67'); // komín
+    for (const x of [7, 8, 19, 20]) for (let y = 23; y < 27; y++) put(x, y, '#575b67'); // nohy
+    ball(put, 14, 17, 9, (dx, dy, d) => d > 8.2 ? '#7a3e26' : Math.abs(dy) < 1 ? '#787d8a' : dx + dy < -6 ? '#ecb48a' : dx + dy < 0 ? '#cf8454' : dx + dy < 7 ? '#a85c38' : '#7a3e26'); // guľatý medený kotol s oceľovou obručou
+    ball(put, 14, 17, 4.5, (dx, dy, d) => d > 3.5 ? '#26282f' : dy > 0.5 ? '#fff070' : dx < 0 ? '#f8b048' : '#f07020'); // okienko s ohňom
+    for (const [x, y] of [[1, 12], [2, 11], [1, 19], [2, 20], [26, 13], [25, 21], [26, 20]]) put(x, y, '#f8b048'); // sálajúce teplo
+  });
+  const spellFist = fine(28, 28, put => {
+    for (const [y, L] of [[8, 5], [13, 8], [18, 5]]) for (let x = 0; x < L; x++) { put(x, y, '#ffffff'); put(x, y + 1, '#b4bcc8'); } // para za päsťou
+    for (let y = 8; y < 20; y++) for (let x = 7; x < 13; x++) put(x, y, x > 10 ? '#c05a1c' : y < 11 ? '#c4cad4' : y < 16 ? '#787d8a' : '#575b67'); // objímka
+    for (let y = 5; y < 23; y++) for (let x = 13; x < 26; x++) { if ((x > 23 && (y < 7 || y > 20))) continue; const k = (y - 5) % 5 === 4 && x > 18; put(x, y, k || x === 18 ? '#4a2418' : y < 9 ? '#ecb48a' : y < 14 ? '#cf8454' : y < 19 ? '#a85c38' : '#7a3e26'); } // päsť s hánkami vpravo
+  });
+  const spellMagnet = fine(28, 28, put => {
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const dx = x + 0.5 - 14, dy = y + 0.5 - 17, r = Math.hypot(dx, dy); // podkova pólmi hore
+      const arc = dy >= 0 && r > 4.5 && r < 10, leg = dy < 0 && y >= 8 && Math.abs(dx) > 4.5 && Math.abs(dx) < 10; if (!arc && !leg) continue;
+      put(x, y, y < 12 ? (Math.abs(dx) < 6.5 ? '#ffffff' : '#c4cad4') : dx < 0 ? (r < 7 ? '#ff7a5a' : '#c83828') : (r < 7 ? '#88c8f4' : '#3a6ea8')); }
+    for (const x of [6, 21]) for (const [a, b] of [[0, 5], [1, 4], [0, 3], [1, 2], [0, 1]]) put(x + a, b, '#fff070'); // výboje nad pólmi
+    for (const [x, y] of [[12, 3], [15, 5], [13, 8]]) { put(x, y, '#c4cad4'); put(x + 1, y, '#787d8a'); }
+  });
+  const spellSnow = fine(28, 28, put => {
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6, ux = Math.cos(a), uy = Math.sin(a);
+      for (let r = 0; r < 12; r += 0.5) { put(Math.floor(14 + ux * r), Math.floor(14 + uy * r), '#ffffff'); put(Math.floor(14 + ux * r + 0.8), Math.floor(14 + uy * r), '#a8d4f4'); }
+      for (const [r0, L] of [[5, 3.5], [8.5, 3]]) for (const sg of [-1, 1]) for (let q = 0; q < L; q += 0.5) put(Math.floor(14 + ux * r0 + Math.cos(a + sg * 0.9) * q), Math.floor(14 + uy * r0 + Math.sin(a + sg * 0.9) * q), '#dcf0ff'); } // vločka
+    for (const [x, y] of [[3, 4], [24, 5], [4, 23], [23, 24]]) { put(x, y, '#88c8f4'); put(x + 1, y, '#88c8f4'); }
+  });
+  const spellWard = fine(28, 28, put => {
+    for (let y = 1; y < 27; y++) for (let x = 1; x < 27; x++) { const d = Math.abs(x + 0.5 - 14) + Math.abs(y + 0.5 - 14); if (d > 13) continue; put(x, y, d > 11 ? '#88c8f4' : d > 9.6 ? '#dcf0ff' : x + y < 28 ? '#34486a' : '#223048'); }
+    for (const [o, c] of [[1, '#4c6690'], [0, '#ffffff']]) RUNE.forEach((r, j) => { for (let i = 0; i < 6; i++) if (r[i] === 'x') { put(11 + i + o, 9 + j + o, c); } });
+  });
+  const spellBoulder = fine(28, 28, put => {
+    for (let q = 0; q < 9; q++) { put(19 + Math.floor(q * 0.6), 8 - q, '#ffffff'); put(20 + Math.floor(q * 0.6), 9 - q, '#a8d4f4'); put(14 + Math.floor(q * 0.6), 7 - q, '#a8d4f4'); put(24 + Math.floor(q * 0.3), 12 - q, '#a8d4f4'); }
+    ball(put, 13, 16, 9.5, (dx, dy, d) => d > 9 ? STN[1] : dx + dy < -7 ? STN[4] : dx + dy < -1 ? STN[3] : dx + dy < 6 ? STN[2] : STN[1]);
+    runeAt(put, 11, 13, '#223048'); runeAt(put, 10, 12, '#a8dcff');
+    for (const [x, y] of [[1, 25], [4, 26], [23, 25], [26, 23]]) { put(x, y, STN[3]); put(x + 1, y, STN[1]); }
+  });
   // schopnosti šakalieho mága (jemná mriežka 28 × 28): krvavé oko (otvorené oko s červenou dúhovkou a lúčmi), váženie srdca
   // (zlaté váhy, na jednej misce červené srdce, na druhej pierko), krvavý lúč (lomený červený lúč cez tri body)
   const spellEye = fine(28, 28, put => {
@@ -1048,6 +1107,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, spellCrag, spellRampart, spellSkin, spellBoiler, spellFist, spellMagnet, spellSnow, spellWard, spellBoulder, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
