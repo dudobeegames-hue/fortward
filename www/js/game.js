@@ -518,6 +518,12 @@
   const raceHeroes = hr => HERO_IDS.filter(id => HEROES[id].price && (HEROES[id].race || 'human') === hr);
   const raceOfHero = id => RACES.find(r => r.hr === (HEROES[id].race || 'human'));
   const ownsHeroAny = id => boughtHeroes().includes(id); // aj hrdina rasy, za ktorú sa práve nehrá
+  // kompletný balík stojí len toľko, koľko z hry hráčovi ešte chýba: podiel chýbajúceho obsahu (v cenách v gemoch) z plnej ceny,
+  // zaokrúhlený na x,99 € – obchody s aplikáciami potrebujú pevné ceny, takže balík má 15 stupňov (0,99 až 14,99 €)
+  const missing = () => ({ races: RACES.filter(r => !ownsRace(r.name)), heroes: HERO_IDS.filter(id => HEROES[id].price && !ownsHeroAny(id)) });
+  const gemWorth = m => m.races.reduce((a, r) => a + r.price, 0) + m.heroes.reduce((a, id) => a + (m.races.includes(raceOfHero(id)) ? 0 : HEROES[id].price), 0); // hrdinovia chýbajúcej rasy sú v jej cene
+  const FULL_WORTH = () => gemWorth({ races: RACES.filter(r => r.price), heroes: HERO_IDS.filter(id => HEROES[id].price) });
+  const bundleEur = () => Math.max(1, Math.round(BUNDLE_EUR * gemWorth(missing()) / FULL_WORTH() + 0.01)) - 0.01;
   const fullOwned = () => RACES.every(r => ownsRace(r.name)) && HERO_IDS.every(id => !HEROES[id].price || ownsHeroAny(id));
   const giveGems = n => { saveJSON(GEMS_KEY, gems() + n); AUDIO.play('unlock'); updateGems(); };
   function shopChanged() { updateGems(); if (mapTab === 'heroes') renderHeroes(); if (mapTab === 'shop') renderShop(); if (!$('title').hidden) raceGo(raceCur); }
@@ -13253,10 +13259,10 @@
     const grid = cls => { const g = document.createElement('div'); g.className = cls; list.appendChild(g); return g; };
     const done = t => '<span class="sPrice own">✓ ' + t + '</span>', gemP = n => '<span class="sPrice gem"><img src="' + UI_ICONS.gemS + '" alt="">' + n + '</span>';
     // kompletný balík
-    const full = fullOwned();
-    add('sBundle' + (full ? ' own' : ' shine'), '<img class="sbImg" src="' + chestImg(2, true) + '" alt=""><b>Kompletný balík</b><small>Celá hra naraz: všetky rasy aj všetci hrdinovia</small>' +
-      '<span class="sbCrests">' + RACES.map(r => '<img src="' + crestURL(r) + '" alt="' + r.name + '">').join('') + '</span>' +
-      (full ? done('Odomknuté') : '<span class="sPrice eur">' + eur(BUNDLE_EUR) + '</span>'), full ? null : wantBundle);
+    const full = fullOwned(), cheap = !full && bundleEur() < BUNDLE_EUR - 0.5;
+    add('sBundle' + (full ? ' own' : ' shine'), '<img class="sbImg" src="' + chestImg(2, true) + '" alt=""><b>Kompletný balík</b><small>' + (cheap ? 'Doplň si celú hru. Platíš len za to, čo ti ešte chýba.' : 'Celá hra naraz: všetky rasy aj všetci hrdinovia') + '</small>' +
+      '<span class="sbCrests">' + RACES.map(r => '<img' + (cheap && ownsRace(r.name) ? ' class="has"' : '') + ' src="' + crestURL(r) + '" alt="' + r.name + '">').join('') + '</span>' +
+      (full ? done('Odomknuté') : '<span class="sPrice eur">' + (cheap ? '<s>' + eur(BUNDLE_EUR) + '</s>' : '') + eur(bundleEur()) + '</span>'), full ? null : wantBundle);
     // rasy: v cene sú aj obaja hrdinovia rasy
     sec('Rasy', 'Nová kampaň, vojsko, stavby aj hrdinovia rasy');
     for (const r of RACES.filter(x => x.price)) {
@@ -13306,11 +13312,14 @@
   const heroLi = id => [heroIcon(id), '<b>' + HEROES[id].name + '</b> – ' + HEROES[id].desc.split('. ')[0].replace(/\.$/, '')];
   const wantHero = id => { const h = HEROES[id]; buyBox({ img: heroIcon(id), title: h.name, text: h.desc, list: h.powers.map(p => [ICONS[POWER_INFO[p].icon], '<b>' + POWER_INFO[p].name + '</b>']), gems: h.price, ok: () => buyHero(id) }); };
   const wantRace = r => buyBox({ img: crestURL(r), cls: 'crest', title: r.name, text: r.desc + ' Vlastná kampaň, vojsko a stavby, vládca zadarmo a k nemu:', list: raceHeroes(r.hr).map(heroLi), gems: r.price, ok: () => { grantRace([r]); const one = r.hr === 'desert'; toast(r.name + (one ? ' je tvoj!' : ' sú tvoji!') + ($('title').hidden ? ' Novú hru za ' + (one ? 'neho' : 'nich') + ' začneš na voľnej pozícii v menu.' : '')); } });
-  const wantBundle = () => buyBox({ id: 'full', img: chestImg(2, true), cls: 'big', title: 'Kompletný balík', text: 'Celá hra naraz a natrvalo, na všetkých pozíciách.', list: [
-    [crestURL(RACES[1]), '<b>' + RACES.filter(r => r.price).length + ' rás</b> k ľuďom: ' + RACES.filter(r => r.price).map(r => r.name).join(', ')],
-    [heroIcon('paladin'), '<b>' + HERO_IDS.filter(id => HEROES[id].price).length + ' hrdinov</b>: dvaja ku každej rase'],
-    [UI_ICONS.gemS, 'Jednotlivo by to stálo <b>' + gemTxt(RACES.reduce((a, r) => a + (r.price || 0), 0) + raceHeroes('human').reduce((a, id) => a + HEROES[id].price, 0)) + ' gemov</b>']],
-    eur: BUNDLE_EUR, ok: () => { grantRace(RACES); toast('Celá hra je odomknutá. Ďakujeme!'); } });
+  const wantBundle = () => {
+    const m = missing(), p = bundleEur(), cheap = p < BUNDLE_EUR - 0.5, n = m.races.length, h = m.heroes.length, list = [];
+    if (n) list.push([crestURL(m.races[0]), '<b>' + n + (n === 1 ? ' rasa' : n < 5 ? ' rasy' : ' rás') + '</b>: ' + m.races.map(r => r.name).join(', ')]);
+    if (h) list.push([heroIcon(m.heroes[0]), '<b>' + h + (h === 1 ? ' hrdina' : h < 5 ? ' hrdinovia' : ' hrdinov') + '</b>: ' + m.heroes.map(id => HEROES[id].name).join(', ')]);
+    list.push([UI_ICONS.gemS, 'Jednotlivo by to stálo <b>' + gemTxt(gemWorth(m)) + ' gemov</b>']);
+    buyBox({ id: 'full' + Math.ceil(p), img: chestImg(2, true), cls: 'big', title: 'Kompletný balík', text: cheap ? 'Časť hry už máš, preto platíš len za zvyšok. Pribudne ti:' : 'Celá hra naraz a natrvalo, na všetkých pozíciách.', list,
+      eur: p, ok: () => { grantRace(RACES); toast('Celá hra je odomknutá. Ďakujeme!'); } });
+  };
   const wantGems = i => { const p = GEM_PACKS[i]; buyBox({ id: 'gems' + p.gems, img: UI_ICONS.gemPacks[i], cls: 'pack', title: gemTxt(p.gems) + ' gemov', text: p.name + (p.plus ? ', o ' + p.plus + ' % viac gemov za rovnaké peniaze' : ''), eur: p.eur, ok: () => { giveGems(p.gems); toast('+' + gemTxt(p.gems) + ' gemov'); } }); };
   document.querySelectorAll('.tabCard').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== mapTab) setTab(b.dataset.tab); }));
   $('heroBtn').addEventListener('click', () => setTab(mapTab === 'heroes' ? (st.world ? 'world' : 'map') : 'heroes')); // druhé ťuknutie Hrdinov zavrie
