@@ -9520,8 +9520,9 @@
   const provState = i => { const num = missionAt(i); return num < st.unlocked || (num === 1 && curLand() === LANDS[0]) ? 'ours' : 'horde'; };
   // živá mapa: územie sa neprefarbuje celé – pozdĺž hraníc provincie je pás vo farbe rasy, ktorá ju drží
   // (blue = ľudia, red = orkovia; pri hranici sýty, o 3 body dnu sa stratí), pobrežie bez pásu
-  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [214, 52, 46], undead: [53, 221, 218], desert: [255, 214, 80], elf: [70, 190, 80], nordic: [226, 240, 252] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
-  const SWARM_BAND = 0.45; // pás roja na hraniciach je tlmený (menej výrazný ako farba hráča)
+  const PROV_COL = { blue: [48, 104, 228], red: [255, 140, 42], purple: [218, 38, 40], undead: [53, 221, 218], desert: [255, 214, 80], elf: [70, 190, 80], nordic: [226, 240, 252] } /* purple = provincie v moci roja, od 2026-12-12 červené */, BAND_A = [0.9, 0.5, 0.2]; // ľudia tmavšou modrou
+  // pás roja: sýta červená, ktorá rýchlo končí – dlhý priesvitný prechod by sa so zelenou trávou miešal do hneda
+  const SWARM_F = [0.78, 0.68, 0.52, 0.34, 0.18, 0.07, 0], SWARM_A = [0.78, 0.45, 0.15];
   const PROV_KEYS = ['blue', 'red', 'purple', 'undead', 'desert', 'elf', 'nordic'], ownKey = () => ({ orc: 'red', undead: 'undead', desert: 'desert', elf: 'elf', nordic: 'nordic' })[landRace()] || 'blue'; // pás pri hraniciach vo farbe rasy hráča (vlajky): ľudia modrá, orkovia oranžová, nemŕtvi tyrkysová, púštni zlatá
   // jemná mapa (island.provR): pásy po polovičných bodoch, plynulejší nábeh farby, každý pás orezaný na svoju provinciu
   const BAND_F = [0.92, 0.8, 0.62, 0.46, 0.32, 0.2, 0.1];
@@ -9555,7 +9556,7 @@
         for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
           if (x0 + xx >= FWd || y0 + yy >= FHd) continue;
           const k = (y0 + yy) * FWd + x0 + xx; if (P[k] !== i || dist[k] >= BAND_F.length) continue;
-          const o = (yy * w + xx) * 4; id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = BAND_F[dist[k]] * 255 * (key === 'purple' ? SWARM_BAND : 1);
+          const o = (yy * w + xx) * 4; id.data[o] = r; id.data[o + 1] = gg; id.data[o + 2] = b; id.data[o + 3] = (key === 'purple' ? SWARM_F : BAND_F)[dist[k]] * 255;
         }
         x.putImageData(id, 0, 0);
         L[key][i] = { c, x: x0 / R, y: y0 / R, w: w / R, h: h / R };
@@ -9587,7 +9588,7 @@
     const L = Object.fromEntries(PROV_KEYS.map(k => [k, []]));
     for (let i = 0; i < n; i++) for (const key of PROV_KEYS) {
       const c = mk(), x = c.getContext('2d'), id = x.createImageData(MW, MH), [r, gg, b] = PROV_COL[key];
-      for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_A.length) { id.data[k * 4] = r; id.data[k * 4 + 1] = gg; id.data[k * 4 + 2] = b; id.data[k * 4 + 3] = BAND_A[dist[k]] * 255 * (key === 'purple' ? SWARM_BAND : 1); }
+      for (let k = 0; k < N; k++) if (P[k] === i && dist[k] < BAND_A.length) { id.data[k * 4] = r; id.data[k * 4 + 1] = gg; id.data[k * 4 + 2] = b; id.data[k * 4 + 3] = (key === 'purple' ? SWARM_A : BAND_A)[dist[k]] * 255; }
       x.putImageData(id, 0, 0); L[key][i] = c;
     }
     island.layers = L;
