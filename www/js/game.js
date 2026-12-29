@@ -2491,7 +2491,89 @@
     updateHud();
   }
 
+  // ---- slávnostné vyhodnotenie misie: sivé hviezdy postupne narastú, získané sa jedna po druhej pretočia na kov úrovne, potom pribudnú zlatky ----
+  const WIN_METAL = [['#7a3a1c', '#a85a30', '#e0905a', '#f8c08a', '#ffe6c8'], ['#5a6078', '#8a90a8', '#c8ccd8', '#e8ecf4', '#ffffff'], ['#9a5c10', '#d09020', '#f8d048', '#ffee80', '#fffbd8']];
+  const WIN_GREY = ['#262e3a', '#343e4d', '#465263', '#586577', '#6c7a8c'];
+  const winArt = {};
+  // hviezda N×N bodov: skosený okraj, hrebene od stredu k cípom, svetlo zľava zhora, tmavý obrys
+  function winStar(N, cols) {
+    const key = N + cols[2];
+    if (winArt[key]) return winArt[key];
+    const c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), cx = N / 2, cy = N * 0.53, Ro = N * 0.485 - 2, V = [], fill = [];
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? Ro * 0.5 : Ro; V.push([Math.cos(a) * r, Math.sin(a) * r, a]); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const px = x + 0.5 - cx, py = y + 0.5 - cy;
+      for (let i = 0; i < 10; i++) {
+        const A = V[i], B = V[(i + 1) % 10], ex = B[0] - A[0], ey = B[1] - A[1], d = (ex * (py - A[1]) - ey * (px - A[0])) / Math.hypot(ex, ey);
+        if (A[0] * py - A[1] * px < 0 || d < 0 || B[0] * py - B[1] * px > 0) continue;
+        const tip = i % 2 ? B : A, side = i % 2 ? -1 : 1, rim = d < N * 0.045;
+        const n = rim ? Math.atan2(-ex, ey) : tip[2] + side * Math.PI / 2, lit = Math.cos(n + Math.PI * 0.75);
+        const v = rim ? 2.4 + lit * 2.2 : 2.1 + lit * 1.3 - Math.hypot(px, py) / Ro * 0.5;
+        fill[y * N + x] = 1; g.fillStyle = cols[Math.max(0, Math.min(4, Math.round(v)))]; g.fillRect(x, y, 1, 1);
+        break;
+      }
+    }
+    g.fillStyle = '#10141c';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      if (fill[y * N + x]) continue;
+      let near = false;
+      for (let j = -2; j <= 2 && !near; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5 && x + i >= 0 && x + i < N && fill[(y + j) * N + x + i]) { near = true; break; }
+      if (near) g.fillRect(x, y, 1, 1);
+    }
+    return winArt[key] = c.toDataURL();
+  }
+  // lúče za hviezdami: bodkovaný rozptyl, k okraju redne
+  function winRays(col) {
+    const key = 'r' + col;
+    if (winArt[key]) return winArt[key];
+    const N = 340, c = document.createElement('canvas'); c.width = c.height = N;
+    const g = c.getContext('2d'), M = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    g.fillStyle = col;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = x - N / 2, dy = y - N / 2, r = Math.hypot(dx, dy) / (N / 2), a = (Math.atan2(dy, dx) / (Math.PI * 2) * 14 + 14) % 1;
+      if (r < 1 && a < 0.5 && (1 - r) * 0.75 > (M[(y & 3) * 4 + (x & 3)] + 0.5) / 16) g.fillRect(x, y, 1, 1);
+    }
+    return winArt[key] = c.toDataURL();
+  }
+  let winSteps = null; // ešte neprehrané kroky vyhodnotenia [čas v ms, čo sa stane(hneď)]
+  function winSkip() { // ťuk počas vyhodnotenia: všetko sa ukáže hneď
+    if (!winSteps) return;
+    const left = winSteps; winSteps = null;
+    $('over').classList.add('now');
+    for (const s of left) s[1](true);
+  }
+  function showWin(title, stars, t, gold, extra) {
+    const cols = WIN_METAL[t], img = (n, c, k) => '<img class="' + k + '" src="' + winStar(n, c) + '" alt="">';
+    const star = k => { const n = k === 1 ? 104 : 84; return '<span class="wStar' + (k === 1 ? ' mid' : '') + '" style="width:' + n + 'px;height:' + n + 'px"><span class="wFlip">' + img(n, WIN_GREY, 'f') + (k < stars ? img(n, cols, 'b') : '') + '</span></span>'; };
+    showOver(title, '<span class="wStars" role="img" aria-label="Hviezdy: ' + stars + ' z 3" style="--wc:' + cols[2] + ';--wh:' + cols[4] + '"><img class="wRays" src="' + winRays(cols[2]) + '" alt="">' + [0, 1, 2].map(star).join('') + '</span>' +
+      '<span class="wGold"><span class="chestGain">+' + chestTxt('<b>0</b>') + '</span><br><small class="dim">do truhlice</small>' + extra + '</span>', true);
+    const over = $('over'), el = [...over.querySelectorAll('.wStar')], num = over.querySelector('.wGold b'), rays = over.querySelector('.wRays');
+    over.classList.add('rev');
+    const steps = [];
+    el.forEach((e, k) => steps.push([450 + k * 280, now => { e.classList.add('in'); if (!now) AUDIO.play('starIn'); }]));
+    for (let k = 0; k < stars; k++) steps.push([1850 + k * 600, now => {
+      el[k].classList.add('won'); rays.style.opacity = 0.2 + k * 0.17;
+      if (now) return;
+      AUDIO.play('star' + (k + 1));
+      for (let i = 0; i < 18; i++) { // iskry vyletia, keď je hviezda otočená farbou dopredu
+        const p = document.createElement('i'), a = i / 18 * Math.PI * 2 + Math.random() * 0.3, r = 48 + Math.random() * 34;
+        p.className = 'wSpark'; p.style.cssText = '--dx:' + Math.round(Math.cos(a) * r) + 'px;--dy:' + Math.round(Math.sin(a) * r) + 'px';
+        el[k].appendChild(p);
+      }
+    }]);
+    const t0 = 1850 + stars * 600 + 150, T = 12;
+    steps.push([t0, () => over.querySelector('.wGold').classList.add('in')]);
+    for (let i = 1; i <= T; i++) steps.push([t0 + 100 + i * 50, now => { num.textContent = Math.round(gold * i / T); if (!now && gold && i % 2) AUDIO.play('coin'); }]);
+    steps.push([t0 + 900, () => { over.classList.remove('rev'); winSteps = null; }]);
+    winSteps = steps;
+    AUDIO.play('win');
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { winSkip(); return; }
+    for (const s of steps) later(() => { if (winSteps !== steps) return; steps.splice(steps.indexOf(s), 1); s[1](false); }, s[0]);
+  }
+
   function showOver(title, text, win) {
+    winSteps = null; $('over').classList.remove('rev', 'now');
     $('overTitle').textContent = title;
     $('overTitle').className = win ? 'win' : '';
     $('overText').innerHTML = text;
@@ -2517,17 +2599,14 @@
       if (m < landLast(land)) st.mapAnim = { seg: m - 1, t: 0 };       // chodník k ďalšiemu hradu na tom istom území
       else if (m < MAX_MISSION) st.sailTo = landOfMission(m + 1).id;  // územie dobyté: na mape sveta sa loď preplaví k ďalšiemu
     }
-    banner('Misia splnená!');
-    AUDIO.music(null); AUDIO.play('win');
+    AUDIO.music(null); // fanfára zaznie s oknom vyhodnotenia (showWin)
     for (let k = 0; k < 80; k++) part(Math.random() * W, camY + H * 0.3 + Math.random() * 30, (Math.random() - 0.5) * 60, -30 - Math.random() * 60, 1.4, ['#f8d048', '#fff070', '#88b4ff', '#e84838'][k % 4], 60);
     // výsledok misie: len hviezdy a zlatky, ktoré pribudnú do truhlice (len zlato, ktoré ostalo neminuté – za zabitých nepriateľov nič navyše)
     st.assaultDone = true;
     const chestGain = addChest(isAssault() ? left : st.gold); // pri útoku sa vrátia zlatky za vojsko, ktoré prežilo
-    const starLine = '<span class="bigStars">' + starSpan(stars, t) + '</span>';
-    const chestLine = '<span class="chestGain">+' + chestTxt(chestGain) + '</span><br><small class="dim">do truhlice</small>';
     const wl = landOfMission(m), wonLand = first && m === landLast(wl);
     const rewardLine = wonLand && wl.reward ? '<br><small class="dim">Odmena za ' + wl.name.toLowerCase() + ': ' + wl.reward.txt + '</small>' : '';
-    later(() => showOver(wonLand ? (wl === LANDS[0] ? 'Víťazstvo!' : wl.name + ' dobytý!') : 'Misia splnená!', starLine + '<br>' + chestLine + rewardLine, true), 1200);
+    later(() => showWin(wonLand ? (wl === LANDS[0] ? 'Víťazstvo!' : wl.name + (/^(Oblasť|Severná)/.test(wl.name) ? ' dobytá!' : ' dobytý!')) : 'Misia splnená!', stars, t, chestGain, rewardLine), 700);
     saveStats(); later(checkAch, 2200);
     updateHud();
   }
@@ -5036,6 +5115,24 @@
     }
     return out;
   }
+  // miesta jazdy: krídla vedľa pešiakov (od l po r) po celej hĺbke šíku (rows radov), na obe strany rovnako; kto sa na krídla
+  // nezmestí, stojí v plných vyrovnaných radoch pred pechotou (predtým sa všetci navyše tlačili na krajoch bojiska)
+  const RIDE_GAP = 12, RIDE_ROW = 13;
+  function riderSlots(n, l, r, y, rows) {
+    const out = [], L = formLeft(), R = formRight();
+    const cl = Math.max(0, Math.floor((l - L) / RIDE_GAP)), cr = Math.max(0, Math.floor((R - r) / RIDE_GAP)), deep = rows ? 1 + Math.floor((rows - 1) * FORM_ROW / RIDE_ROW) : 0;
+    for (let q = 0; q < deep; q++) for (let k = 1; k <= Math.max(cl, cr); k++) for (const side of [-1, 1]) {
+      if (out.length < n && k <= (side < 0 ? cl : cr)) out.push({ x: side < 0 ? l - RIDE_GAP * k : r + RIDE_GAP * k, y: y + q * RIDE_ROW });
+    }
+    const left = n - out.length; if (left <= 0) return out;
+    const per = Math.floor((R - L) / RIDE_GAP) + 1, lines = Math.ceil(left / per), y0 = rows ? y - RIDE_ROW : y;
+    const step = lines > 1 ? Math.max(5, Math.min(RIDE_ROW, (y0 - G.gy0 - 20) / (lines - 1))) : 0; // pri hornom okraji bojiska rady zhustí
+    for (let q = 0; q < lines; q++) {
+      const m = Math.floor(left / lines) + (q < left % lines ? 1 : 0);
+      for (let k = 0; k < m; k++) out.push({ x: (L + R) / 2 + (k - (m - 1) / 2) * RIDE_GAP, y: y0 - q * step });
+    }
+    return out;
+  }
   const formRows = n => Math.ceil(n / formPer());
   // jednotky aj miesta zoradí zľava doprava a spáruje – nikto nekríži cestu susedovi
   function assignSlots(us, slots) {
@@ -5111,16 +5208,9 @@
       }
       // jazdci na krídlach predného radu
       const xs = front.length ? front.map(p => p.x) : [F.inf.x];
-      const l = Math.min(...xs), r = Math.max(...xs), rs = riders.slice().sort((p, q) => p.x - q.x), nl = Math.ceil(rs.length / 2);
-      if (!atk) { // obrana: jazdci majú pevné miesta na krídlach (podľa plánu) a držia si ich
-        const rN = Math.max(rs.length, pl.rider || 0), hl = Math.ceil(rN / 2), wing = [];
-        for (let i = 0; i < rN; i++) { const left = i < hl, k = left ? hl - 1 - i : i - hl; wing.push({ x: Math.max(formLeft(), Math.min(formRight(), left ? l - formGap() * (k + 1) : r + formGap() * (k + 1))), y: F.inf.y + (k % 2) * 4 }); }
-        holdGroup('rider', riders, rN, 0, 0, wing);
-      } else rs.forEach((u, i) => {
-        const left = i < nl, k = left ? nl - 1 - i : i - nl;
-        const x = left ? l - formGap() * (k + 1) : r + formGap() * (k + 1);
-        u.fslot = { x: Math.max(formLeft(), Math.min(formRight(), x)), y: F.inf.y + (k % 2) * 4 };
-      });
+      const l = Math.min(...xs), r = Math.max(...xs), rN = atk ? riders.length : Math.max(riders.length, pl.rider || 0); // v obrane podľa plánu: každý si drží svoje miesto
+      const ride = riderSlots(rN, l, r, F.inf.y, front.length ? Math.max(1, kRows + formRows(atk ? spears.length : sN)) : 0);
+      if (atk) assignSlots(riders, ride); else holdGroup('rider', riders, rN, 0, 0, ride);
       infBack = F.inf.y + (kRows + formRows(atk ? spears.length : sN)) * FORM_ROW;
       if (atk) for (const u of knights.concat(spears, riders)) u.fslot = passSlot(u.fslot);
       // zrazil sa šík s hordou? potom sa pešiaci pustia aj do nepriateľov o kus ďalej
@@ -12713,6 +12803,7 @@
   $('huSwap').addEventListener('click', () => { closeHeroUp(); openHeroPick(); });
   $('heroUp').addEventListener('click', ev => { if (ev.target === $('heroUp')) closeHeroUp(); });
 
+  $('over').addEventListener('pointerdown', winSkip);
   $('overMap').addEventListener('click', showMap);
   $('overRetry').addEventListener('click', () => startMission(st.mission, st.tier, st.endless));
   // ikonka vzhľadu mapy

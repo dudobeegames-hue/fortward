@@ -668,7 +668,7 @@ function initSprites() {
   // elfovia z PixelLabu: Listový strážca (eguard-art.js), glejvár (eglaive-art.js), lukostrelec (earcher-art.js); státie = 1. snímka chôdze
   const elfUnit = (k, art, gold, more) => {
     if (!art) return;
-    const make = pal => { const set = Object.assign(buildArt8(art, pal, 4), more); if (!(more && more.stride)) for (const v of set) v.idle = v.walk[0]; return set; }; // jazda má vlastné státie
+    const make = pal => { const set = Object.assign(buildArt8(art, pal, 4), more); if (!(more && more.stride)) for (const v of set) v.idle = v.walk[0]; if (more && more.still) set[2].idle = set[2].walk[more.still]; return set; }; // jazda má vlastné státie; still = snímka státia smerom nadol
     lazySpr(k + '8', () => make(null));
     lazySpr(k + 'G8', () => make(Object.fromEntries(Object.entries(art.pal).filter(([, col]) => gold[col]).map(([ch, col]) => [ch, gold[col]]).concat(['e', 'm', 'w'].filter(ch => gold[ch]).map(ch => [ch, gold[ch]]))))); // zlatá výzbroj z budovy 5. úrovne
     Object.defineProperty(SPR, k, { configurable: true, enumerable: true, get: () => [SPR[k + '8'][2].idle] });
@@ -683,7 +683,7 @@ function initSprites() {
   // trpaslíci z PixelLabu (tools/nunits_fix.py): štítonoš, berserker, kušostrelec
   const DWARF_GOLD = { '#575b67': '#96691e', '#787d8a': '#c8962c', '#9da3af': '#e8b838', m: '#f8d048', w: '#fff6c0' };
   elfUnit('nshield', typeof NSHIELD_ART !== 'undefined' && NSHIELD_ART, DWARF_GOLD);
-  elfUnit('nberserk', typeof NBERSERK_ART !== 'undefined' && NBERSERK_ART, { m: '#f8d048', w: '#fff6c0' }); // zlaté ostria a kožušina
+  elfUnit('nberserk', typeof NBERSERK_ART !== 'undefined' && NBERSERK_ART, { m: '#f8d048', w: '#fff6c0' }, { still: 1 }); // zlaté ostria a kožušina; v 1. snímke chôdze nadol má zdvihnutú nohu, stojí v druhej
   elfUnit('nxbow', typeof NXBOW_ART !== 'undefined' && NXBOW_ART, DWARF_GOLD, { bow: true, bowF: ARCHER_BOW }); // zlatá kuša a nárameníky
   elfUnit('nram', typeof NRAM_ART !== 'undefined' && NRAM_ART, { '#575b67': '#96691e', '#787d8a': '#c8962c', '#9da3af': '#e8b838' }, { stride: 5 }); // jazdec na baranovi (tools/nram_fix.py), brada ostáva biela
   elfUnit('ncook', typeof NCOOK_ART !== 'undefined' && NCOOK_ART, {}); // kuchár-liečiteľ (tools/nhelpers_fix.py), útok = napriahne naberačku, zdvihne ju, podá polievku, stojí

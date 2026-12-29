@@ -114,6 +114,9 @@ const AUDIO = (() => {
   const mf = n => 440 * Math.pow(2, (n - 69) / 12);
   const rnd = (a, b) => a + Math.random() * (b - a);
 
+  // hviezda sa pretočila na farbu: zacinkanie, s každou hviezdou vyššie
+  const starChime = n => { [0, 7, 12].forEach((k, i) => tone({ type: 'triangle', f: mf(n + k), t: 0.5 - i * 0.08, vol: 0.09 - i * 0.02, at: 0.12 + i * 0.05 })); noise({ filter: 'highpass', freq: 6500, t: 0.3, vol: 0.035, at: 0.12 }); };
+
   // ---- zvukové efekty ----
   const SFX = {
     bullet: () => { noise({ filter: 'lowpass', freq: 3200, f2: 300, t: 0.14, vol: 0.15 }); tone({ type: 'square', f: 170, f2: 55, t: 0.07, vol: 0.07, lp: 1200 }); }, // výstrel z pušky (púštni strelci)
@@ -141,7 +144,17 @@ const AUDIO = (() => {
     horn: () => { [[196, 0], [294, 0]].forEach(([f]) => { tone({ type: 'sawtooth', f, t: 0.75, vol: 0.07, attack: 0.08, lp: 1100 }); }); tone({ type: 'sawtooth', f: 220, t: 0.5, vol: 0.06, at: 0.25, attack: 0.05, lp: 1100 }); },
     boss: () => { tone({ type: 'sawtooth', f: 73, t: 1.3, vol: 0.12, attack: 0.2, lp: 500 }); tone({ type: 'sawtooth', f: 110, t: 1.3, vol: 0.08, attack: 0.2, lp: 500 }); for (let k = 0; k < 3; k++) { tone({ type: 'sine', f: 70, f2: 40, t: 0.3, vol: 0.3, at: 0.15 + k * 0.3 }); } },
     cleared: () => { [659, 784, 988].forEach((f, k) => tone({ type: 'square', f, t: 0.14, vol: 0.05, at: k * 0.1, lp: 3000 })); },
-    win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, k) => tone({ type: 'square', f, t: k === 5 ? 0.6 : 0.16, vol: 0.06, at: k * 0.14, lp: 3200 })); [262, 330, 392].forEach(f => tone({ type: 'triangle', f, t: 1.4, vol: 0.06, at: 0.7 })); },
+    // víťazná fanfára: trúbky (melódia a druhý hlas), kotly na dôrazoch, záverečný akord
+    win: () => {
+      const horn = (n, at, t, vol) => [-5, 5].forEach(d => tone({ type: 'sawtooth', f: mf(n), t, vol, at, attack: 0.018, lp: 2400, detune: d }));
+      [[67, 0, 0.13], [67, 0.14, 0.13], [67, 0.28, 0.13], [72, 0.42, 0.42], [67, 0.82, 0.15], [72, 0.98, 0.15], [76, 1.14, 0.95]].forEach(([n, at, t]) => { horn(n, at, t, 0.05); horn(n === 76 ? 72 : n - 5, at, t, 0.028); });
+      [48, 55, 60].forEach(n => tone({ type: 'sawtooth', f: mf(n), t: 1, vol: 0.035, at: 1.14, attack: 0.03, lp: 1100 }));
+      [0, 0.42, 0.98, 1.14].forEach(at => { tone({ type: 'sine', f: 105, f2: 62, t: 0.3, vol: 0.2, at }); noise({ filter: 'lowpass', freq: 500, t: 0.12, vol: 0.06, at }); });
+      noise({ filter: 'highpass', freq: 5000, t: 0.9, vol: 0.05, at: 1.14 });
+    },
+    starIn: () => { tone({ type: 'sine', f: 180, f2: 320, t: 0.14, vol: 0.09 }); noise({ freq: 900, f2: 2200, q: 0.8, t: 0.12, vol: 0.04 }); }, // sivá hviezda narástla
+    star1: () => starChime(76), star2: () => starChime(79),
+    star3: () => { starChime(84); [60, 64, 67, 72].forEach(n => tone({ type: 'sawtooth', f: mf(n), t: 0.9, vol: 0.03, at: 0.12, attack: 0.02, lp: 2200 })); tone({ type: 'sine', f: 100, f2: 55, t: 0.35, vol: 0.2, at: 0.12 }); }, // tretia hviezda: aj trúbky
     lose: () => { [440, 415, 392, 349].forEach((f, k) => tone({ type: 'triangle', f, t: k === 3 ? 0.9 : 0.3, vol: 0.09, at: k * 0.3 })); tone({ type: 'sine', f: 87, t: 1.6, vol: 0.12, at: 0.9 }); },
     // šuchot rozvíjaného zvitku: krátke praskania papiera a tichý šum pod nimi
     paper: () => {
