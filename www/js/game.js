@@ -224,7 +224,7 @@
     mason:   { spr: 'sapper',  hp: 36,  speed: 22, atk: 0,  atkCd: 0.5, gold: 0,  blood: '#62a03a', mends: true }, // opravár z dielne hradu protivníka (updateMason) – opravuje stavby ako remeselník hráča
     sapper:  { spr: 'sapper',  hp: 16,  speed: 22, atk: 90, atkCd: 0.5, gold: 8,  blood: '#62a03a', sapper: true },
     // obrí bossovia: hrubé pancierovanie (veže, jednotky a kúzla ich len škrabnú), slabina sú obliehacie stroje
-    giantRam: { spr: 'giantRam', hp: 1400, speed: 6, atk: 150, atkCd: 2.0, gold: 120, blood: '#6e4422', ram: true, boss: true, giant: true, title: 'Obrí baran' },
+    giantRam: { spr: 'giantRam', hp: 1400, speed: 6, atk: 150, atkCd: 2.0, gold: 120, blood: '#6e4422', ram: true, boss: true, giant: true, title: 'Obrie baranidlo' },
     mammoth:  { spr: 'mammoth',  hp: 1500, speed: 7, atk: 40,  atkCd: 1.4, gold: 150, blood: '#62a03a', boss: true, giant: true, howdah: true, title: 'Vojnový mamut' },
   };
   // odkiaľ letí strela strelca hordy: pľuvač roja z rúrky podľa smeru, kam hľadí (spitter8 .mouth), ostatní spred hrude
@@ -343,13 +343,13 @@
   const zoneCol0 = () => Math.max(0, G.hc0 + 1 - Math.floor((zoneSize()[0] - 1) / 2)); // stred zóny = stredný stĺpec radnice
   const zoneCol1 = () => Math.min(G.cols, zoneCol0() + zoneSize()[0]); // za posledným stĺpcom zóny
   const ZONE_MAX_ROWS = Math.max(...ZONE_SIZE.map(z => z[1]));
-  const kingMax = () => 120 * heroDef().hp * (1 + 0.3 * (st.hallLvl - 1)) * attrMul('hp');
-  const kingDmg = () => 12 * heroDef().dmg * (1 + 0.3 * (st.hallLvl - 1)) * attrMul('str');
+  const kingMax = () => 120 * heroDef().hp * (1 + 0.3 * (st.hallLvl - 1)) * attrMul('hp') * rankMul();
+  const kingDmg = () => 12 * heroDef().dmg * (1 + 0.3 * (st.hallLvl - 1)) * attrMul('str') * rankMul();
   const volleyDmg = () => (6 + 4 * (st.volleyLvl - 1));
   const volleyCd = () => Math.max(2, 5 - 0.25 * (st.volleyLvl - 1)) * abilCd('volley');
 
-  // ---- Kráľovská sieň: trvalé bonusy za hviezdy (netýkajú sa hrdinov) ----
-  // každý bonus má 9 úrovní: 3 za medené hviezdy, potom 3 za strieborné a 3 za zlaté (1 úroveň = 1 hviezda);
+  // ---- Kráľovská sieň: trvalé bonusy za erby z truhlíc (netýkajú sa hrdinov) ----
+  // každý bonus má 9 úrovní: 3 za medené erby, potom 3 za strieborné a 3 za zlaté (1 úroveň = 1 erb daného kovu z truhlice);
   // per = účinok jednej úrovne, sign = '+' / '−'
   const PERKS = [
     { id: 'treasury',    name: 'Pokladnica',        what: 'štartové zlato v misii',                      per: 5, sign: '+', icon: 'coin' },
@@ -401,7 +401,7 @@
     { id: 'builds50', name: 'Staviteľ',          desc: 'Postav 50 stavieb',                  icon: 'tower',      ok: () => stats.builds >= 50 },
     { id: 'rich',     name: 'Boháč',             desc: 'Maj naraz 1000 zlata',               icon: 'coin',       ok: () => stats.maxGold >= 1000 },
     { id: 'perfect',  name: 'Nedobytná radnica', desc: 'Vyhraj misiu s nepoškodenou radnicou', icon: 'wall',     ok: () => stats.perfect >= 1 },
-    { id: 'boss',     name: 'Lovec vojvodcov',   desc: 'Poraz Vojvodcu orkov',               icon: 'e_shaman',   ok: () => stats.bosses >= 1 },
+    { id: 'boss',     name: 'Lovec vojvodcov',   desc: 'Poraz vojvodcu nepriateľa',             icon: 'e_shaman',   ok: () => stats.bosses >= 1 },
     { id: 'king5',    name: 'Skúsený panovník',  desc: 'Kráľ na úrovni 5',                   icon: 'king',       ok: () => metaOf('king').lvl >= 5 },
     { id: 'stars10',  name: 'Zberateľ hviezd',   desc: 'Získaj 10 hviezd',                   icon: 'star',       ok: () => starsTotal() >= 10 },
     { id: 'half',     name: 'Polovica ostrova',  desc: 'Oslobodi 5 provincií',               icon: 'barracks',   ok: () => st.unlocked >= 6 },
@@ -410,7 +410,7 @@
     { id: 'kills1k',  name: 'Postrach hordy',    desc: 'Poraz 1000 nepriateľov',             icon: 'e_bear',     ok: () => stats.kills >= 1000 },
     { id: 'stars30',  name: 'Hviezdny pán',      desc: 'Získaj 30 hviezd',                   icon: 'star',       ok: () => starsTotal() >= 30 },
     { id: 'king10',   name: 'Legendárny kráľ',   desc: 'Kráľ na úrovni 10',                  icon: 'king',       ok: () => metaOf('king').lvl >= 10 },
-    { id: 'orcKing',  name: 'Kráľobijca',        desc: 'Poraz orkského veľkráľa',            icon: 'e_orcKing',  ok: () => stats.orcKings >= 1 },
+    { id: 'orcKing',  name: 'Kráľobijca',        desc: 'Poraz kráľa nepriateľov',            icon: 'e_orcKing',  ok: () => stats.orcKings >= 1 },
     { id: 'island',   name: 'Pán ostrova',       desc: 'Oslobodi celý ostrov',               icon: 'gate',       ok: () => st.unlocked >= 11 },
   ];
   const achIcon = a => a.icon === 'star' ? UI_ICONS.star : ICONS[a.icon];
@@ -475,7 +475,7 @@
   const HERO_IDS = Object.keys(HEROES);
   // hrdinovia rasy hráča: za ľudí kráľ, paladin a čarodejka, za orkov náčelník (na mieste kráľa) a orkskí hrdinovia
   const heroIds = () => HERO_IDS.filter(id => id === 'king' || (HEROES[id].race || 'human') === (isOrc() ? 'orc' : isUndead() ? 'undead' : isDesert() ? 'desert' : isElf() ? 'elf' : isNordic() ? 'nordic' : 'human'));
-  const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {}, abx: {} }); // attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
+  const newHeroMeta = () => ({ lvl: 1, xp: 0, attr: {}, use: {}, slots: [null, null, null], sk: {}, abx: {}, rank: 0 }); // rank = hodnosť 0–3, attr = body v atribútoch, use = koľkokrát hráč schopnosť použil, sk = úrovne schopností
   const kingMeta = newHeroMeta(); // vždy údaje práve nasadeného hrdinu (st.hero); ostatní sú uložení každý zvlášť
   const heroDef = () => HEROES[st.hero] || HEROES.king;
   const heroName = () => heroDef().name;
@@ -510,7 +510,8 @@
     AUDIO.play('unlock'); toast(h.name + (h.fem ? ' sa pridala' : ' sa pridal') + ' k tvojim hrdinom');
     updateGems(); if (mapTab === 'heroes') renderHeroes(); if (mapTab === 'shop') renderShop();
   }
-  const updateGems = () => { const g = document.querySelector('#gemBox span'); if (g) g.textContent = gems(); };
+  const updateGems = () => { const g = document.querySelector('#gemBox span'); if (g) g.textContent = gems(); const h = document.querySelector('#gemCap span'); if (h) h.textContent = shortNum(gems()); };
+  const shortNum = n => n < 1e4 ? '' + n : n < 1e6 ? Math.floor(n / 1000) + 'k' : Math.floor(n / 1e5) / 10 + 'M'; // veľké čísla v hornom paneli skrátene
   // nasadí iného hrdinu (údaje doterajšieho sa uložia)
   function setActiveHero(id) {
     if (!HEROES[id] || !ownsHero(id)) id = 'king';
@@ -717,11 +718,56 @@
   const tierOpen = (m, t) => t === 0 ? m <= st.unlocked : starsOf(m, t - 1) >= 3;
   const starSpan = (n, t) => '<span style="color:' + TIERS[t].col + '">' + '★'.repeat(n) + '</span><i>' + '★'.repeat(3 - n) + '</i>';
   const starsTotal = () => meta.stars.reduce((a, b) => a + (b || []).reduce((x, y) => x + (y || 0), 0), 0);
-  // hviezdy sa míňajú podľa druhu: úrovne 1–3 bonusu stoja medené, 4–6 strieborné, 7–9 zlaté (každá 1 hviezdu)
-  const tierStars = t => meta.stars.reduce((a, b) => a + ((b || [])[t] || 0), 0);
-  const tierSpent = t => Object.values(meta.perks).reduce((a, l) => a + Math.max(0, Math.min(PERK_STEP, l - PERK_STEP * t)), 0);
-  const tierFree = t => tierStars(t) - tierSpent(t);
-  const starsFree = () => [0, 1, 2].reduce((a, t) => a + Math.max(0, tierFree(t)), 0);
+  // ---- truhlice za misie: každá misia má medenú, striebornú a zlatú; otvorí sa len za 3 hviezdy daného kovu v tej misii (58 × 3 = 174).
+  // V každej je 1 erb jej kovu a zlatky, v poslednej misii územia väčšia odmena: strieborná a zlatá gemy, zlatá aj zlatá vlajka na hlavnom meste.
+  // Erby sa míňajú v sieni (úroveň = 1 erb, 48 z každého kovu) a na hodnosti hrdinov (3 erby, 9 z každého kovu) – spolu 57 z 58
+  const METAL_ADJ = ['medenú', 'striebornú', 'zlatú'], CREST_N = [['medený erb', 'medené erby', 'medených erbov'], ['strieborný erb', 'strieborné erby', 'strieborných erbov'], ['zlatý erb', 'zlaté erby', 'zlatých erbov']];
+  const crestTxt = (n, t) => n + ' ' + CREST_N[t][n === 1 ? 0 : n > 1 && n < 5 ? 1 : 2];
+  const RANK_COST = 3, RANK_BONUS = 0.1; // hodnosť hrdinu: +10 % zdravia a sily za každú
+  const rankOf = id => ownsHero(id) ? Math.min(3, metaOf(id).rank || 0) : 0;
+  const rankMul = () => 1 + RANK_BONUS * Math.min(3, kingMeta.rank || 0);
+  const chestMap = () => loadJSON(sk('chests'), {}); // { číslo misie: [medená, strieborná, zlatá] }
+  const chestOpened = (m, t, all) => !!((all || chestMap())[m] || [])[t];
+  const chestReady = (m, t, all) => starsOf(m, t) >= 3 && !chestOpened(m, t, all);
+  const chestsReady = () => { const all = chestMap(), L = []; for (let m = 1; m <= meta.stars.length; m++) for (let t = 0; t < 3; t++) if (chestReady(m, t, all)) L.push([m, t]); return L; };
+  const crestsGot = t => Object.values(chestMap()).reduce((a, c) => a + (c[t] ? 1 : 0), 0);
+  const tierSpent = t => Object.values(meta.perks).reduce((a, l) => a + Math.max(0, Math.min(PERK_STEP, l - PERK_STEP * t)), 0) +
+    heroIds().reduce((a, id) => a + (rankOf(id) > t ? RANK_COST : 0), 0);
+  const tierFree = t => crestsGot(t) - tierSpent(t); // voľné erby kovu t (staré uloženie s bonusmi za hviezdy môže byť dočasne v mínuse)
+  // je v sieni bonus, na ktorý má hráč erb?
+  const perkCan = () => { const f = [0, 1, 2].map(tierFree); return PERKS.some(p => { const l = perk(p.id); return l < PERK_MAX && f[Math.floor(l / PERK_STEP)] >= 1; }); };
+  const rankCan = id => { const r = rankOf(id); return ownsHero(id) && r < 3 && tierFree(r) >= RANK_COST; };
+  const BIG_GEMS = [0, 20, 50], LAND_GEMS_KEY = 'fortward.landGems'; // gemy patria hráčovi, preto ich truhlica dá za každú rasu len raz (v ďalšej pozícii zlatky)
+  const chestBig = m => m === landLast(landOfMission(m));
+  // banky pre výskum: medená truhlica 3–5 (rastie s územím), strieborná o 1 menej, zlatá ako medená, veľká truhlica dvojnásobok.
+  // Len za medené truhlice sa dokončí karta I po 1. misii, II po 4., III okolo 14., IV okolo 28. a V okolo 43.; strieborné a zlaté to zrýchlia
+  const FLASK_LAND = [3, 3, 4, 4, 5, 5, 5], FLASK_START = 3, FLASK_GOLD = 20; // prebytočná banka (výskum je hotový) = 20 zlatiek
+  const flaskTxt = n => n + (n === 1 ? ' banka' : n > 1 && n < 5 ? ' banky' : ' baniek');
+  const chestFlasks = (m, t) => (FLASK_LAND[Math.max(0, LANDS.indexOf(landOfMission(m)))] - (t === 1 ? 1 : 0)) * (chestBig(m) ? 2 : 1);
+  const flaskCost = r => r.cost ? [0, 1, 1, 2, 3, 4][r.c] + (r.kind === 'hall' ? [0, 0, 1, 1, 1, 2][r.c] : 0) : 0;
+  const flaskRoom = () => Math.max(0, RES.reduce((a, r) => a + (resOn(r) && !resHas(r.id) ? flaskCost(r) : 0), 0) - st.flasks); // koľko baniek sa ešte dá využiť
+  const saveFlasks = () => saveJSON(sk('flasks'), st.flasks);
+  function chestReward(m, t) {
+    const l = landOfMission(m), i = LANDS.indexOf(l) + 1, key = landRace() + ':' + l.id + ':' + t;
+    if (!chestBig(m)) return { gold: Math.round([40, 60, 90][t] * (1 + 0.2 * (i - 1)) / 5) * 5 };
+    return BIG_GEMS[t] && !loadJSON(LAND_GEMS_KEY, []).includes(key) ? { gems: BIG_GEMS[t], key, flag: t === 2 } : { gold: 100 + 100 * i, flag: t === 2 };
+  }
+  // otvorí pripravené truhlice zo zoznamu [[misia, kov]] a pripíše odmeny; vráti súčet
+  function takeChests(list) {
+    const all = chestMap(), sum = { crests: [0, 0, 0], gold: 0, gems: 0, fl: 0, flag: false }, keys = [];
+    for (const [m, t] of list) {
+      if (!chestReady(m, t, all)) continue;
+      const rw = chestReward(m, t), a = (all[m] || [0, 0, 0]).slice(); a[t] = 1; all[m] = a;
+      sum.crests[t]++; sum.fl += chestFlasks(m, t); sum.gold += rw.gold || 0; sum.gems += rw.gems || 0; sum.flag = sum.flag || !!rw.flag; if (rw.key) keys.push(rw.key);
+    }
+    saveJSON(sk('chests'), all);
+    if (keys.length) saveJSON(LAND_GEMS_KEY, loadJSON(LAND_GEMS_KEY, []).concat(keys));
+    if (sum.gems) { saveJSON(GEMS_KEY, gems() + sum.gems); updateGems(); }
+    const use = Math.min(sum.fl, flaskRoom()); sum.gold += (sum.fl - use) * FLASK_GOLD; sum.fl = use;
+    if (use) { st.flasks += use; saveFlasks(); }
+    if (sum.gold) addChest(sum.gold);
+    return sum;
+  }
   const starsFor = ratio => ratio >= 0.8 ? 3 : ratio >= 0.4 ? 2 : 1;
   const costOf = kind => kind === 'wall' ? Math.max(4, Math.round(BUILD.wall.cost * (1 - 0.05 * perk('masons')) * (landDone('long') ? 0.9 : 1))) : BUILD[kind].cost; // Dlhý ostrov: hradby −10 %
   const gateCost = () => Math.max(6, Math.round(GATE_COST * (1 - 0.05 * perk('masons'))));
@@ -737,7 +783,7 @@
   };
   // postup na mape: unlocked = najvyššia odomknutá misia (11 = ostrov oslobodený)
   Object.assign(st, { mission: 1, unlocked: 1, mapSel: 1, mapAnim: null, tech: techFor(1) });
-  // ---- Výskum: 5 kariet podľa úrovne hradu (I–V). Hráč kupuje výskumy za zlatky z truhlice; karta N+1 sa otvorí, keď má
+  // ---- Výskum: 5 kariet podľa úrovne hradu (I–V). Hráč kupuje výskumy za zlatky z pokladnice a banky z truhlíc; karta N+1 sa otvorí, keď má
   // vyskúmané všetky povinné výskumy karty N (opt = nepovinný). Prvý výskum karty je hrad danej úrovne, ostatné až po ňom.
   // V misii sa dá stavať / vylepšovať len to, čo je vyskúmané A na čo má hrad (radnica) v misii dosť vysokú úroveň (= číslo karty).
   // Položka: [druh, úroveň (0 = bez úrovne), cena, nepovinné, len pre rasu] – od 2026-11-18 sú všetky výskumy povinné
@@ -759,6 +805,7 @@
   const DESERT_SKIP = new Set(['wall2', 'wall3', 'wall5', 'ice', 'hedge']); // púštni majú len 2 podoby hradieb (DW1, DW2): úroveň 1 a 4, vylepšia sa raz; ľadový plameň ani živý plot nemajú
   const resOn = r => !(isDesert() && DESERT_SKIP.has(r.id)) && !((isElf() || isNordic()) && r.id === 'ice') && /* svetlušková ani runová veža sa na ľad neprepína */ (!r.race || r.race.split('|').includes(isDesert() || isElf() || isNordic() ? 'human' : landRace())); // púštni stavajú ako ľudia, majú teda ľudské výskumy // výskum len pre niektoré rasy ('orc|undead'; goblin s nožíkom len za orkov)
   const RES_BY = Object.fromEntries(RES.map(r => [r.id, r]));
+  st.flasks = 0; // banky pre výskum (z truhlíc za misie)
   st.res = new Set(); // vyskúmané (kúpené) položky; zadarmo (cena 0) platia vždy
   const resHas = id => !!RES_BY[id] && (RES_BY[id].cost === 0 || st.res.has(id));
   // druh stavby → druh vo výskume: za orkov je jedový kotol na mieste smolnej veže a bahno na mieste živého plota; zbrojnica ide s kasárňami
@@ -817,6 +864,14 @@
       let l = 1; while (l < MAX_LVL && st.unlocked >= LVL_FROM_OLD[l + 1]) l++;
       for (const r of RES) if (r.c <= l && r.cost) st.res.add(r.id);
       saveRes();
+    }
+    // banky: nová pozícia začína s pár bankami; staršia dostane aj banky z truhlíc, ktoré otvorila ešte bez nich
+    const f = loadJSON(sk('flasks'), null);
+    st.flasks = Math.max(0, Math.round(+f) || 0);
+    if (f == null) {
+      let n = FLASK_START; const all = chestMap();
+      for (const m in all) all[m].forEach((o, t) => { if (o) n += chestFlasks(+m, t); });
+      st.flasks = Math.min(n, flaskRoom()); saveFlasks();
     }
   }
   const LVL_FROM_OLD = [0, 1, 2, 4, 6, 9]; // pôvodné odomykanie úrovní podľa misie (len na prevod starých pozícií)
@@ -1226,17 +1281,37 @@
   const lookOf = e => foeLook() === 'nordic' ? 'nordic' : (e && e.look) || foeLook(); // na severe aj z požičaného tábora vychádzajú trpaslíci (vlastný hrad ešte nemajú)
   const foeSpr = (k, e) => { const L = lookOf(e);
     return (KIN_SPR[L] && SPR[KIN_SPR[L][k] + '8'] && KIN_SPR[L][k]) || (L === 'undead' && UNDEAD_FOE_SPR[k] && SPR[UNDEAD_FOE_SPR[k] + '8'] && UNDEAD_FOE_SPR[k]) || ((L === 'nordic' ? foeRace() : L) === 'human' ? FOE_SPR[k] : SPR[HORDE_SPR[k] + '8'] && HORDE_SPR[k]) || k; };
+  // mená a popisy nepriateľov podľa rasy, ktorú na území vidno (kľúč = druh nepriateľa): [meno, popis]; warlord a orcKing sú aj na ukazovateli bossa
+  const KING_TXT = (who, call) => [who, 'vyjde z hradu v poslednej vlne – úderom o zem omračuje a privoláva ' + call];
+  const CAV_TXT = 'prebehnú cez pechotu a idú po strelcoch', GIANT_TXT = 'obor v hrubom pancieri ide rovno na hradby a hrad – veže a jednotky ho len škrabnú, obliehacie stroje ho rozbijú';
+  const FOE_TEXT = {
+    all: { ram: ['Baranidlo', 'rozbíja hradby a vojakov si nevšíma'], giantRam: ['Obrie baranidlo', GIANT_TXT] },
+    human: { garcher: ['Lukostrelci', 'strieľajú na budovy z diaľky'], bat: ['Sokoly', 'preletia ponad hradby priamo k hradu'], shaman: ['Mních', 'lieči zranených – zabi ho ako prvého'],
+      bear: ['Ťažká jazda', 'nápor po rozbehu zrazí pechotu aj jazdu'], wolf: ['Jazdci', CAV_TXT], warlord: ['Kapitán'], orcKing: KING_TXT('Veliteľ jazdy', 'rytierov'), giantRam: ['Veľké baranidlo', GIANT_TXT] },
+    orc: { garcher: ['Goblini s lukmi', 'strieľajú na budovy z diaľky'], bat: ['Netopiere', 'preletia ponad hradby priamo k hradu'], shaman: ['Šaman', 'zapichne totem, ktorý lieči a posilňuje orkov okolo – zabi ho ako prvého'],
+      wolf: ['Vlčí jazdci', CAV_TXT], warlord: ['Vojvodca'], orcKing: KING_TXT('Orkský veľkráľ', 'goblinov') },
+    undead: { garcher: ['Kostliví lukostrelci', 'strieľajú na budovy z diaľky'], bat: ['Duchovia', 'preletia ponad hradby priamo k hradu'], shaman: ['Nekromant', 'z padlých dvíha kostlivcov – zabi ho ako prvého'],
+      wolf: ['Kostení jazdci', CAV_TXT + ', po rozbehu zaženú vojakov okolo na útek'], ram: ['Kostené baranidlo', 'rozbíja hradby a vojakov si nevšíma'], warlord: ['Rytierka smrti'], orcKing: KING_TXT('Hrobový kráľ', 'kostlivcov') },
+    desert: { garcher: ['Puškári', 'strieľajú na budovy z diaľky, zásah príde hneď pri výstrele'], shaman: ['Kňaz slnka', 'lieči zranených – zabi ho ako prvého'],
+      wolf: ['Jazdci s puškami', 'rýchlo prebehnú na chlpatých zveroch a strieľajú po strelcoch'], warlord: ['Šakalí mág'], orcKing: KING_TXT('Vodca karavány', 'dvojčepeľníkov') },
+    elf: { garcher: ['Elfskí lukostrelci', 'strieľajú z veľkej diaľky, každý tretí výstrel sú dva šípy'], bat: ['Roj svetlušiek', 'preletí ponad hradby priamo k hradu a vojakov uspáva'], shaman: ['Druidka', 'zasadí kvet, ktorý lieči všetkých okolo – zabi ju ako prvú'],
+      wolf: ['Jazdci na jeleňoch', CAV_TXT + ', po rozbehu vojakov odhodia'], warlord: ['Elfský vojvodca'], orcKing: KING_TXT('Elfský kráľ', 'strážcov') },
+    nordic: { garcher: ['Kušostrelci', 'strieľajú pomaly, no strela preletí aj do ďalšieho vojaka'], bat: ['Vrtuľníky', 'preletia ponad hradby a cestou k hradu zhadzujú bomby'], shaman: ['Kuchár', 'lieči zranených polievkou, najedení útočia rýchlejšie – zabi ho ako prvého'],
+      wolf: ['Jazdci na baranoch', CAV_TXT + ', náraz po rozbehu omráči'], ram: ['Parné baranidlo', 'rozbíja hradby a vojakov si nevšíma'], giantRam: ['Obrie parné baranidlo', GIANT_TXT], warlord: ['Parný strážca'], orcKing: KING_TXT('Kráľ pod horou', 'berserkerov') },
+  };
   // nové druhy nepriateľov podľa čísla misie; veľkráľ (kľúč 10) prichádza v hlavnom meste vlastného územia (jeho posledná misia)
   const enemyIntro = m => {
     const D = foeRace(m) === 'human' ? (isOrc() ? ORC_ENEMY_INTRO : HUMAN_FOE_INTRO) : (isOrc() ? ORC_FOE_INTRO : ENEMY_INTRO), cap = landLast(LANDS[0]);
     let v = m === 10 && cap !== 10 ? null : D[m];
     if (m === cap && cap !== 10) v = [].concat(v || [], D[10]);
-    if (v && foeLook(m) === 'desert') v = [].concat(v).map(q => q.id === 'bat' ? { id: 'spider', name: 'Pavúky', desc: 'malé a rýchle – prelezú hradby priamo k radnici' } : q);
+    if (v && foeLook(m) === 'desert') v = [].concat(v).map(q => q.id === 'bat' ? { id: 'spider', name: 'Pavúky', desc: 'malé a rýchle – prelezú hradby priamo k hradu' } : q);
+    const T1 = FOE_TEXT[foeLook(m)]; // meno a popis podľa toho, ako nepriateľ na území naozaj vyzerá a bojuje
+    if (v) v = [].concat(v).map(q => { const t = T1[q.id] || FOE_TEXT.all[q.id]; return t ? { id: q.id, name: t[0], desc: t[1] } : q; });
     if (INSECT_INTRO[m]) v = [INSECT_INTRO[m]].concat(v || []); // hmyz roja na vlastnom ostrove od začiatku
     return v;
   };
-  const bossName = d => d.guardian || d.colossus ? d.title : foeRace() === 'human' ? (d.king ? 'Veliteľ jazdy' : d.giant ? (d.howdah ? 'Obliehacia veža' : 'Veľké baranidlo') : 'Kapitán')
-    : d.king ? 'Veľkráľ' : d.title || 'Vojvodca';
+  const bossName = e => { const d = e.d, k = d.king ? 'orcKing' : d.giant && !d.howdah ? 'giantRam' : 'warlord', T1 = FOE_TEXT[lookOf(e)] || FOE_TEXT.orc;
+    return d.guardian || d.colossus ? d.title : d.howdah ? (foeRace() === 'human' ? 'Obliehacia veža' : d.title) : (T1[k] || FOE_TEXT.all[k])[0]; };
 
   // ---------------- Mriežka ----------------
   const tileX = c => G.gx0 + c * T;
@@ -2298,7 +2373,7 @@
   // ---- truhlica: zlatky na útok na hrad; plní sa v obranných misiách (podiel zo zabitých + neminuté zlato pri výhre) ----
   function addChest(n) { n = Math.max(0, Math.round(n)); st.chest = (st.chest || 0) + n; saveJSON(sk('chest'), st.chest); updateChest(); return n; }
   const chestTxt = n => '<img class="chest" src="' + ICONS.chest + '">' + n;
-  const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = st.chest || 0; };
+  const updateChest = () => { const c = document.querySelector('#chestBox span'); if (c) c.textContent = shortNum(st.chest || 0); };
 
   // nekonečná obrana: len roj – trubce, od 2. vlny pľuvači (šestina až tretina), od 3. roje múch (do 15 %), od 4. štítonoši (do pätiny), od 5. vrtáre (do 12 %), od 6. matka kukiel (od 12. dve), od 7. kyselinové bomby (do 12 %)
   // podiel hmyzu v misiách: 15 % v 1. misii, každou misiou o 2 % viac (najviac 35 %), na ostrove roja takmer všetko
@@ -2309,7 +2384,7 @@
     2: { id: 'spitter', name: 'Pľuvače', desc: 'z diaľky pľujú kyselinu' },
     3: { id: 'swarm', name: 'Roj múch', desc: 'kŕdeľ letí ponad hradby, jednotlivé strely sa často minú' },
     4: { id: 'shieldb', name: 'Štítonoš roja', desc: 'štít spredu zachytí strely – udri z boku alebo zblízka' },
-    5: { id: 'burrow', name: 'Vrtáre', desc: 'pred hradbami sa zavŕtajú a vyhrabú sa pri veži či radnici' },
+    5: { id: 'burrow', name: 'Vrtáre', desc: 'pred hradbami sa zavŕtajú a vyhrabú sa pri veži či hrade' },
     7: { id: 'acidbomb', name: 'Kyselinové bomby', desc: 'dobehnú k stavbe alebo vojakovi a prasknú' },
   };
   function swarmType(w) {
@@ -2565,11 +2640,13 @@
     $('over').classList.add('now');
     for (const s of left) s[1](true);
   }
-  function showWin(title, stars, t, gold, extra) {
+  function showWin(title, stars, t, gold, extra, m) {
+    const box = chestReady(m, t); // za 3 hviezdy dopadne truhlica misie, ťuk ju otvorí
     const cols = WIN_METAL[t], img = (n, c, k) => '<img class="' + k + '" src="' + winStar(n, c) + '" alt="">';
     const star = k => { const n = k === 1 ? 104 : 84; return '<span class="wStar' + (k === 1 ? ' mid' : '') + '" style="width:' + n + 'px;height:' + n + 'px"><span class="wFlip">' + img(n, WIN_GREY, 'f') + (k < stars ? img(n, cols, 'b') : '') + '</span></span>'; };
     showOver(title, '<span class="wStars" role="img" aria-label="Hviezdy: ' + stars + ' z 3" style="--wc:' + cols[2] + ';--wh:' + cols[4] + '"><img class="wRays" src="' + winRays(cols[2]) + '" alt="">' + [0, 1, 2].map(star).join('') + '</span>' +
-      '<span class="wGold"><span class="chestGain">+' + chestTxt('<b>0</b>') + '</span><br><small class="dim">do truhlice</small>' + extra + '</span>', true);
+      '<span class="wGold"><span class="chestGain">+' + chestTxt('<b>0</b>') + '</span><br><small class="dim">do pokladnice</small>' + extra + '</span>' +
+      (box ? '<span class="wChest"><button aria-label="Otvoriť ' + METAL_ADJ[t] + ' truhlicu"><img src="' + chestImg(t) + '" alt=""></button><small>Ťukni a otvor truhlicu!</small></span>' : ''), true);
     const over = $('over'), el = [...over.querySelectorAll('.wStar')], num = over.querySelector('.wGold b'), rays = over.querySelector('.wRays');
     over.classList.add('rev');
     const steps = [];
@@ -2587,7 +2664,12 @@
     const t0 = 1850 + stars * 600 + 150, T = 12;
     steps.push([t0, () => over.querySelector('.wGold').classList.add('in')]);
     for (let i = 1; i <= T; i++) steps.push([t0 + 100 + i * 50, now => { num.textContent = Math.round(gold * i / T); if (!now && gold && i % 2) AUDIO.play('coin'); }]);
-    steps.push([t0 + 900, () => { over.classList.remove('rev'); winSteps = null; }]);
+    if (box) {
+      const wc = over.querySelector('.wChest');
+      steps.push([t0 + 900, now => { wc.classList.add('in'); if (!now) later(() => AUDIO.play('thud'), 260); }]);
+      wc.querySelector('button').addEventListener('click', ev => { ev.stopPropagation(); if (!wc.classList.contains('in') || !chestReady(m, t)) return; openChests([[m, t]]); wc.classList.add('got'); wc.querySelector('img').src = chestImg(t, true); wc.querySelector('small').textContent = 'Truhlica je otvorená'; });
+    }
+    steps.push([t0 + (box ? 1400 : 900), () => { over.classList.remove('rev'); winSteps = null; }]);
     AUDIO.play('win');
     runSteps(steps);
   }
@@ -2755,8 +2837,8 @@
     st.assaultDone = true;
     const chestGain = addChest(isAssault() ? left : st.gold); // pri útoku sa vrátia zlatky za vojsko, ktoré prežilo
     const wl = landOfMission(m), wonLand = first && m === landLast(wl);
-    const rewardLine = wonLand && wl.reward ? '<br><small class="dim">Odmena za ' + wl.name.toLowerCase() + ': ' + wl.reward.txt + '</small>' : '';
-    later(() => showWin(wonLand ? (wl === LANDS[0] ? 'Víťazstvo!' : wl.name + (/^(Oblasť|Severná)/.test(wl.name) ? ' dobytá!' : ' dobytý!')) : 'Misia splnená!', stars, t, chestGain, rewardLine), 700);
+    const rewardLine = (wonLand && wl.reward ? '<br><small class="dim">Odmena za ' + wl.name.toLowerCase() + ': ' + wl.reward.txt + '</small>' : '');
+    later(() => showWin(wonLand ? (wl === LANDS[0] ? 'Víťazstvo!' : wl.name + (/^(Oblasť|Severná)/.test(wl.name) ? ' dobytá!' : ' dobytý!')) : 'Misia splnená!', stars, t, chestGain, rewardLine, m), 700);
     saveStats(); later(checkAch, 2200);
     updateHud();
   }
@@ -2776,12 +2858,12 @@
     if (st.endless) { // nekonečná obrana: prežité vlny a rekord pozície
       const best = endlessBest();
       if (rec) saveJSON(sk('endlessBest'), survived);
-      F.show = () => showLoss({ title: rec ? 'Nový rekord!' : hallFell(), rec, from: 0, to: survived, max: Math.max(1, best, survived), label: v => 'Prežité vlny: <b>' + v + '</b>', note: rec ? 'Doterajší rekord: ' + best : 'Rekord: ' + best, gold, goldTxt: 'do truhlice' });
+      F.show = () => showLoss({ title: rec ? 'Nový rekord!' : hallFell(), rec, from: 0, to: survived, max: Math.max(1, best, survived), label: v => 'Prežité vlny: <b>' + v + '</b>', note: rec ? 'Doterajší rekord: ' + best : 'Rekord: ' + best, gold, goldTxt: 'do pokladnice' });
     } else if (isAssault()) { // útok na hrad: koľko zdravia ostalo srdcu hradu
       const keep = st.camp && st.camp.parts.find(o => o.role === 'keep'), left = keep ? Math.max(1, Math.ceil(keep.hp / keep.max * 100)) : 100;
-      F.show = () => showLoss({ title: 'Útok zlyhal!', from: 100, to: left, max: 100, label: v => 'Srdcu hradu ostalo <b>' + v + ' %</b>', gold, goldTxt: 'späť do truhlice' });
+      F.show = () => showLoss({ title: 'Útok zlyhal!', from: 100, to: left, max: 100, label: v => 'Srdcu hradu ostalo <b>' + v + ' %</b>', gold, goldTxt: 'späť do pokladnice' });
     } else F.show = () => showLoss({ title: hallFell(), sub: 'Misia ' + dispNum(st.mission) + ' · ' + missionDef(st.mission).name + (st.tier ? ' · ' + TIERS[st.tier].name.toLowerCase() + ' úroveň' : ''),
-      from: 0, to: survived, max: missionWaves(st.mission), ticks: true, label: v => 'Prežité vlny: <b>' + v + ' / ' + missionWaves(st.mission) + '</b>', gold, goldTxt: 'do truhlice' });
+      from: 0, to: survived, max: missionWaves(st.mission), ticks: true, label: v => 'Prežité vlny: <b>' + v + ' / ' + missionWaves(st.mission) + '</b>', gold, goldTxt: 'do pokladnice' });
     updateHud();
   }
 
@@ -9330,6 +9412,7 @@
     elf: ['#123a18', '#25692a', '#3a8a3a', '#6cb85a', '#b0e090'], // elfovia: zelená zástava
     nordic: ['#223344', '#8899bb', '#ccddee', '#eef6ff', '#ffffff'], // trpaslíci: ľadovo biela zástava
     swarm: ['#360e10', '#621c1e', '#8e2c2c', '#b84a46', '#de8a84'] }; // červená zástava osád v moci roja
+  const GOLD_FLAG = ['#6a4404', '#b07810', '#e8b428', '#ffdc58', '#fff6b8']; // územie so zlatou truhlicou (všetky zlaté hviezdy): zlatá vlajka na hlavnom meste
   function drawMapFlag(x, top, time, ph, cols) {
     const u = 0.5, X = x * 2, Y = (top - 7) * 2; // ľavý horný roh stožiara v jemných pixeloch
     const dot = (fx, fy, col) => { g.fillStyle = col; g.fillRect(fx * u, fy * u, u, u); };
@@ -9378,7 +9461,7 @@
       g.drawImage(iv.c, n.x - Math.floor(v.w / 2), top, v.w, v.h);
     }
     const fp = flagSpot(v); // žrď stojí na najvyššej streche pri strede osady (nie nad prázdnym miestom kresby)
-    drawMapFlag(n.x - Math.floor(v.w / 2) + fp.x, top + fp.y, time, i, free ? null : MAP_FLAG_COL.swarm); // zástava hráča = dobyté, fialová zástava = v moci roja
+    drawMapFlag(n.x - Math.floor(v.w / 2) + fp.x, top + fp.y, time, i, !free ? MAP_FLAG_COL.swarm : cap && chestOpened(landLast(curLand()), 2) ? GOLD_FLAG : null); // zástava hráča = dobyté, fialová zástava = v moci roja
     top += fp.y;
     if (status === 'open') { // skákajúca šípka nad zástavou
       const ay = top - 17 + Math.round(Math.abs(Math.sin(time * 4)) * -3);
@@ -10459,11 +10542,16 @@
     }
     renderMapHead();
   }
-  // horný riadok mapy: zlatky v truhlici, získané hviezdy, percentá dobytého sveta
+  // horný riadok mapy: všetko, čo sa zbiera – zlatky, gemy, banky a erby; percentá dobytého sveta sú pod ním (len na mapách)
+  // znak hodnosti nasadeného hrdinu pri portréte: hviezda z medi, striebra či zlata
+  function rankSign(im) { const r = Math.min(3, kingMeta.rank || 0); im.hidden = !r; if (r && im.dataset.r !== String(r)) { im.dataset.r = r; im.src = winStar(22, WIN_METAL[r - 1]); } }
   function renderMapHead() {
     updateChest();
-    $('starBox').querySelector('span').textContent = starsTotal();
+    updateGems(); $('flaskCap').querySelector('span').textContent = st.flasks;
+    $('crestCap').innerHTML = [0, 1, 2].map(t => crestTag(t, Math.max(0, tierFree(t)), 12)).join('');
+    $('pctBox').hidden = mapTab !== 'map' && mapTab !== 'world';
     $('heroLvl').textContent = kingMeta.lvl; // úroveň nasadeného hrdinu
+    rankSign($('heroRank'));
     $('pctBox').querySelector('span').textContent = worldPct();
   }
 
@@ -10819,7 +10907,7 @@
     $('hallFill').style.width = (r * 100) + '%';
     $('hallFill').className = r < 0.3 ? 'low' : '';
     $('hallTxt').textContent = keep ? 'Srdce hradu ' + Math.max(0, Math.ceil(keep.hp)) + '\u00a0/\u00a0' + Math.ceil(keep.max) : hallName() + ' ' + Math.max(0, Math.ceil(st.hallHp)) + '\u00a0/\u00a0' + hallMax();
-    $('kingLvl').textContent = kingMeta.lvl;
+    $('kingLvl').textContent = kingMeta.lvl; rankSign($('kingRank'));
     const hk = $('hud-king'), bld = st.phase === 'build' && !isAssault();
     hk.classList.toggle('tap', bld);
     hk.classList.toggle('neon', false); // v hre sa hrdina len vymieňa – vylepšuje sa na mape (tam svieti ponuka hrdinov)
@@ -10916,7 +11004,7 @@
     if (B && !B.dead && st.phase === 'battle') {
       bb.hidden = false;
       $('bossFill').style.width = (Math.max(0, B.hp / B.max) * 100) + '%';
-      $('bossTxt').textContent = bossName(B.d) + ' ' + Math.max(0, Math.ceil(B.hp)) + '\u00a0/\u00a0' + Math.ceil(B.max);
+      $('bossTxt').textContent = bossName(B) + ' ' + Math.max(0, Math.ceil(B.hp)) + '\u00a0/\u00a0' + Math.ceil(B.max);
     } else bb.hidden = true;
   }
 
@@ -12206,7 +12294,7 @@
   function endlessCashOut() {
     if (!st.endless || !(st.chestRun > 0)) return;
     const n = addChest(st.chestRun * LOSS_SHARE); st.chestRun = 0;
-    if (n) toast('+' + n + ' zlatiek do truhlice');
+    if (n) toast('+' + n + ' zlatiek do pokladnice');
   }
   const siegeCount = kind => st.soldiers.filter(s => s.siege === kind && !s.dead).length + st.siegeOrder.filter(o => o.key === kind).length;
   const canSiege = key => open(BUY[key].siege) && !campGone() && !st.endless; // v každej misii, keď je stroj raz odomknutý, kým stojí tábor hordy
@@ -12361,7 +12449,7 @@
     try { return id === 'spider' ? SPR.dspider8 : id === 'swarm' ? null : foeSet8({ d: ENEMY[id] }); } catch (e) { return null; } finally { st.mission = m0; }
   }
   const heroSet = id => hero8(isElf() ? elfSprKey(HEROES[id].spr) : isNordic() ? nordicSprKey(HEROES[id].spr) : HEROES[id].spr);
-  const orderH = m => (isAssaultM(m) ? 92 : 78) - (innerHeight < 700 ? 24 : 0); // výška obrázka bojiska v bodoch hry (na nízkom displeji menšia)
+  const orderH = m => (isAssaultM(m) ? 84 : 78) - (innerHeight < 700 ? 24 : 0); // výška obrázka bojiska v bodoch hry (na nízkom displeji menšia)
   let order = null; // otvorený rozkaz { m, w, h, bg, foes, t0 }
   function buildOrder(m, w) { // pozadie a postavy obrázka
     const h = orderH(m), bg = document.createElement('canvas'); bg.width = w * 2; bg.height = h * 2;
@@ -12416,13 +12504,15 @@
       const id = b.dataset.id, cv = b.querySelector('canvas'), set = heroSet(id); if (!set) continue;
       const own = ownsHero(id), sel = id === st.hero, x = cv.getContext('2d'), w = cv.width / 2, h = cv.height / 2, cx = w / 2, top = h - 6 + (sel ? 1 : 0);
       const since = (performance.now() - (order.pickT || -1e9)) / 1000;
-      if (b._k === (own ? 1 : 0) + ':' + sel && !sel) continue; // stojaci v tieni sa nemení
-      b._k = (own ? 1 : 0) + ':' + sel;
+      const pk = (own ? 1 + rankOf(id) : 0) + ':' + sel;
+      if (b._k === pk && !sel) continue; // stojaci v tieni sa nemení
+      b._k = pk;
       x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h);
       const el = (y, rx, ry, col) => { x.fillStyle = col; for (let j = -ry; j <= ry; j += 0.5) { const q = Math.round(rx * 2 * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.2)) ** 2))) / 2; x.fillRect(h2(cx) - q, h2(y + j), q * 2, 0.5); } };
       if (sel) for (let k = 0; k < 4; k++) { x.globalAlpha = 0.1 + 0.03 * Math.sin(t * 3); el(top - 9, 14.5 - k * 2.5, 12 - k * 2.2, '#fff0a0'); } // mäkké svetlo za hrdinom
       x.globalAlpha = 1;
-      const S = sel ? ['#1c1814', '#6a6258', '#8e8576', '#b8ad98', '#f8d048'] : ['#1c1a1c', '#4a4644', '#5e5a56', '#77726a', '#77726a'];
+      const S = sel ? ['#1c1814', '#6a6258', '#8e8576', '#b8ad98', '#efe4c8'] : ['#1c1a1c', '#4a4644', '#5e5a56', '#77726a', '#77726a'], rk = rankOf(id);
+      if (rk) { const Q = WIN_METAL[rk - 1]; S[1] = Q[1]; S[2] = Q[2]; S[4] = Q[3]; } // hodnosť: bok a lem podstavca z kovu
       el(top + 2, 12.5, 3, S[0]); el(top + 1.5, 12, 3, S[1]); el(top + 1, 12, 2.6, S[2]); el(top + 0.5, 12, 2.6, S[0]); el(top, 12, 2.6, S[4]); el(top, 11, 2.1, S[3]);
       const v = set[2], n = v.atk ? v.atk.length : 0, fr = sel && n && since < 0.7 ? v.atk[Math.min(n - 1, Math.floor(since / 0.7 * n))] : v.idle, ft = footOf(v.idle);
       const X = h2(cx - fr.w / 2), Y = h2(top + 1 - ft.y - (sel ? (Math.sin(t * 2.6) > 0.3 ? 0.5 : 0) : 0));
@@ -12472,18 +12562,98 @@
     R(19, 16, 22, 19, '#10141c'); R(21, 18, 18, 15, '#d09020'); R(21, 18, 18, 3, '#ffe070'); R(21, 18, 3, 15, '#f8c848'); R(21, 30, 18, 3, '#9a5c10'); R(28, 22, 4, 4, '#3a2408'); R(29, 25, 2, 5, '#3a2408');
     return c.toDataURL();
   })();
+  // ---- vosková pečať s erbom rasy na splnenom rozkaze (64×64 bodov); pri prvom otvorení po víťazstve sa pritlačí ----
+  // erb je obrázok zo súboru – plátno sa preto len kreslí, nikdy nečíta (inak by v niektorých prehliadačoch zlyhalo)
+  function drawSeal(cv) {
+    const key = { human: 'ludia', orc: 'orkovia', undead: 'nemrtvi', desert: 'pustny', elf: 'elfovia', nordic: 'severania' }[landRace()];
+    if (cv.dataset.race === key) return;
+    cv.dataset.race = key;
+    const N = 64, g = cv.getContext('2d'), W5 = ['#4a0810', '#7c1018', '#a81c22', '#cc3432', '#ee6a5a'], c = 31.5;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, N, N);
+    const edge = a => 27.5 + Math.sin(a * 3 + 0.6) * 1.6 + Math.sin(a * 5 + 2) * 1.2 + Math.sin(a * 8) * 0.7; // rozliaty okraj vosku
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = x - c, dy = y - c, r = Math.hypot(dx, dy), R = edge(Math.atan2(dy, dx)); if (r > R + 1.4) continue;
+      const lit = -(dx + dy) / (r || 1) / 1.414; // svetlo zľava hore
+      const v = r > R ? 0 : r > 23.5 ? 2 + lit * 2.2 : r > 21.5 ? 1.4 - lit * 1.4 : 1.7 - (dx + dy) * 0.008; // vyvýšený okraj, vtlačený stred
+      g.fillStyle = r > R ? '#2a0408' : W5[Math.max(0, Math.min(4, Math.round(v)))]; g.fillRect(x, y, 1, 1);
+    }
+    const im = new Image();
+    im.onload = () => {
+      if (cv.dataset.race !== key) return;
+      const h = 42, w = Math.round(im.naturalWidth * h / im.naturalHeight), X = Math.round(c - w / 2) + 1, Y = 11;
+      const tint = (mode, col) => { const t = document.createElement('canvas'); t.width = w; t.height = h; const q = t.getContext('2d'); q.drawImage(im, 0, 0, w, h);
+        if (mode === 'color') { q.globalCompositeOperation = 'color-dodge'; q.fillStyle = key === 'severania' || key === 'pustny' ? '#000000' : '#5a5a5a'; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'overlay'; q.drawImage(im, 0, 0, w, h); } // výraznejší znak erbu
+        q.globalCompositeOperation = mode; q.fillStyle = col; q.fillRect(0, 0, w, h); if (mode === 'color') { q.globalCompositeOperation = 'multiply'; q.fillStyle = '#ff9484'; q.fillRect(0, 0, w, h); q.globalCompositeOperation = 'destination-in'; q.drawImage(im, 0, 0, w, h); } return t; };
+      g.drawImage(tint('source-in', '#5a0a12'), X + 1, Y + 1); g.drawImage(tint('source-in', '#f07a68'), X - 1, Y - 1); // vystúpený obrys erbu
+      g.drawImage(tint('color', '#c42026'), X, Y);
+    };
+    im.src = 'img/erby/' + key + '.png';
+  }
+  let sealT = 0;
+  function showSeal(m, done) {
+    const s = $('mSeal'); clearTimeout(sealT); s.classList.remove('stamp', 'wait'); s.hidden = !done;
+    if (!done) return;
+    drawSeal(s); s.setAttribute('aria-label', isAssaultM(m) ? 'Hrad dobytý' : 'Misia splnená');
+    const seen = loadJSON(sk('sealed'), []);
+    if ($('missionBox').hidden || seen.includes(m)) return;
+    s.classList.add('wait'); // miesto má hneď, pritlačí sa až na rozvinutý zvitok
+    sealT = setTimeout(() => {
+      if ($('missionBox').hidden || st.mapSel !== m) return;
+      saveJSON(sk('sealed'), seen.concat(m)); s.classList.remove('wait'); s.classList.add('stamp');
+      sealT = setTimeout(() => AUDIO.play('thud'), 210);
+    }, 950);
+  }
+  // ---- kartička nepriateľa: ťuk na štítok v rozkaze – veľká živá postava, čo robí a čo naňho zaberá ----
+  function foeTip(id) { // rady vychádzajú z pravidiel boja (RIDER_PRIO, ARCHER_PRIO, SPEAR_VS_CAV, GIANT_SIEGE, SWARM_DODGE, …)
+    const kt = k => [ICONS['u_' + k], UNIT_PLURAL[k]], arch = [ICONS.u_footArcher, 'Strelci'], tow = [ICONS.tower, 'Veže'], siege = [ICONS.u_siegeCat, 'Obliehacie stroje'];
+    const T1 = {
+      garcher: [[kt('rider')], 'Jazda ide po strelcoch ako prvá.'], spitter: [[kt('rider')], 'Jazda ide po strelcoch ako prvá.'],
+      bat: [[arch, tow], 'Pechota na letcov nedosiahne.'], swarm: [[[ICONS.sp_fire, 'Plošné útoky'], arch], 'Plošný útok zasiahne celý kŕdeľ a nikdy neminie.'],
+      ram: [[kt('knight')], 'S vojakmi nebojuje, pokojne ho obkľúč.'], shaman: [[kt('rider'), arch], 'Idú po liečiteľoch ako prví.'],
+      giantRam: [[siege], 'Hrubý pancier rozbijú len stroje.'], mammoth: [[siege], 'Hrubý pancier rozbijú len stroje.'],
+      orcKing: [[[heroIcon(st.hero), heroName()]], 'Nechaj si schopnosti hrdinu na poslednú vlnu.'],
+      drone: [[tow, arch], 'Má málo života, zlož ho skôr, než dobehne.'], shieldb: [[kt('knight')], 'Zblízka mu štít nepomôže.'],
+      burrow: [[kt('knight')], 'Nechaj časť vojakov blízko hradu.'], acidbomb: [[tow, arch], 'Zostreľ ich, kým sú ďaleko – prasknú na mieste.'],
+      spider: [[tow, kt('knight')], 'Hradby ich nezastavia, stráž aj hrad.'],
+    };
+    T1.wolf = T1.bear = isNordic() ? [[kt('knight'), tow], 'Zastav ich štítonošmi pri vežiach.'] : [[kt('spear')], 'Proti jazde bijú trojnásobne.'];
+    return T1[id];
+  }
+  let foeTimer = 0;
+  function openFoe(foe, m) {
+    const set = foe.id === 'swarm' ? SPR.fly8 : foeSetOf(foe.id, m), tip = foeTip(foe.id), cv = $('foePic'), g2 = cv.getContext('2d'), t0 = performance.now();
+    $('foeName').textContent = foe.name; $('foeDesc').textContent = foe.desc.charAt(0).toUpperCase() + foe.desc.slice(1) + '.';
+    $('foeTip').innerHTML = tip ? '<b>Čo zaberá</b><div>' + tip[0].map(q => '<span><img src="' + q[0] + '" alt="">' + q[1] + '</span>').join('') + '</div><small>' + tip[1] + '</small>' : '';
+    const f0 = set && (set[1] || set[2] || set[4]).idle, tall = f0 ? trimmed({ c: f0.c, sil: f0.sil || f0.c, w: f0.c.width, h: f0.c.height }).h * f0.w / f0.c.width : 20, k2 = tall > 46 ? 1 : 2; // kresba 2×, len najväčší obri 1×
+    cv.width = 240 / k2; cv.height = Math.ceil(tall + 9 + (ENEMY[foe.id].fly ? 9 : 0) + (foe.id === 'swarm' ? 8 : 0)) * 2; cv.style.height = cv.height * k2 + 'px'; // výška podľa postavy
+    const draw = () => {
+      if ($('foeBox').hidden) { clearInterval(foeTimer); return; }
+      const w = cv.width, h = cv.height, t = (performance.now() - t0) / 1000; g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, w, h); if (!set) return;
+      const v = set[1] || set[2] || set[4], ft = footOf(v.idle), fly = ENEMY[foe.id].fly, n = foe.id === 'swarm' ? 3 : 1; g2.imageSmoothingEnabled = false; g2.scale(2, 2);
+      for (let k = 0; k < n; k++) {
+        const fr = v.walk[Math.floor(t * 8 + k * 2) % v.walk.length], px = w / 4 + (n > 1 ? [-11, 11, 0][k] : 0), py = h / 2 - 5 + (n > 1 ? [-4, -4, 3][k] : 0);
+        g2.fillStyle = 'rgba(0,0,0,.35)'; g2.beginPath(); g2.ellipse(px, py, Math.max(4, Math.min(14, (ft.x1 - ft.x0) / 2)), 2.5, 0, 0, 6.29); g2.fill();
+        g2.drawImage(fr.c, h2(px - fr.w / 2), h2(py - ft.y - (fly ? 6 + Math.sin(t * 3 + k * 2) * 1.5 : 0)), fr.w, fr.h);
+      }
+    };
+    $('foeBox').hidden = false; clearInterval(foeTimer); foeTimer = setInterval(draw, 66); draw();
+  }
+  $('foeOk').addEventListener('click', () => { AUDIO.play('click'); $('foeBox').hidden = true; });
+  $('foeBox').addEventListener('click', ev => { if (ev.target === $('foeBox')) $('foeBox').hidden = true; });
   function renderMapPanel() {
     const m = st.mapSel, def = missionDef(m), done = m < st.unlocked, atk = isAssaultM(m);
     if ($('missionBox').hidden) prepareScene(m); // na mape: terén najbližšej misie sa pripraví vopred, rozkaz sa potom otvorí hneď
     $('mName').textContent = dispNum(m) + ' · ' + def.name;
     const diff = Math.min(5, Math.ceil(m / 2)), sk0 = lossSkull(20);
     $('mMeta').innerHTML = '<span class="oWaves">' + (atk ? '<img class="chest" src="' + ICONS.chest + '" alt="">V truhlici ' + (st.chest || 0) : '<img src="' + UI_ICONS.spellHorn + '" alt="">' + missionWaves(m) + (missionWaves(m) < 5 ? ' vlny' : ' vĺn')) + '</span>' +
-      '<span class="oSkulls" role="img" aria-label="Obtiažnosť ' + diff + ' z 5">' + [0, 1, 2, 3, 4].map(k => '<img src="' + sk0 + '" alt=""' + (k < diff ? '' : ' class="off"') + '>').join('') + '</span>' + (done ? '<span class="oDone">' + (atk ? 'Dobytý' : 'Splnená') + ' ✓</span>' : '');
+      '<span class="oSkulls" role="img" aria-label="Obtiažnosť ' + diff + ' z 5">' + [0, 1, 2, 3, 4].map(k => '<img src="' + sk0 + '" alt=""' + (k < diff ? '' : ' class="off"') + '>').join('') + '</span>';
+    showSeal(m, done);
     const foes = atk ? [] : [].concat(enemyIntro(m) || []), rew = m === landLast(landOfMission(m)) && landOfMission(m).reward;
-    $('mNew').innerHTML = (atk ? '<span>Postav vojsko zo zlatiek v truhlici a zbúraj srdce hradu.</span>' : '') +
-      foes.map(foe => '<em class="foe"><img src="' + ICONS['e_' + foe.id] + '" alt="">' + foe.name + (done ? '' : '<i>Nový!</i>') + '</em>').join('') +
+    $('mNew').innerHTML = (atk ? '<span>Postav vojsko a zbúraj srdce hradu.</span>' : '') +
+      foes.map(foe => '<button class="foe"><img src="' + ICONS['e_' + foe.id] + '" alt="">' + foe.name + (done ? '' : '<i>Nový!</i>') + '</button>').join('') +
       (rew ? '<span>Odmena za územie: <b>' + rew.txt + '</b></span>' : ''); // stavby a vylepšenia sa odomykajú výskumom, posledná misia územia dá odmenu
     $('mNew').hidden = !$('mNew').innerHTML;
+    $('mNew').querySelectorAll('.foe').forEach((b, k) => b.addEventListener('click', () => { AUDIO.play('click'); openFoe(foes[k], m); }));
     // úroveň misie: predvolene prvá otvorená bez plných 3 hviezd
     if (st.mapTierFor !== m) {
       st.mapTierFor = m; st.mapTier = 0;
@@ -12497,6 +12667,12 @@
       b.setAttribute('aria-label', tr.name + (open ? ', hviezdy ' + n + ' z 3' : ', zamknutá'));
       b.innerHTML = '<span class="mPic"><img src="' + (art.url || (art.url = art.base.toDataURL())) + '" alt=""><img class="mS" src="' + art.star.src + '" alt="">' + (open ? '' : '<img class="mL" src="' + LOCK_ART + '" alt="">') + '</span><b>' + tr.name + '</b>' +
         '<span class="mSt">' + [0, 1, 2].map(k => '<img src="' + winStar(16, k < n ? WIN_METAL[t] : WIN_GREY) + '" alt="">').join('') + '</span>';
+      { // truhlica misie pri medaile: sivá = chýbajú hviezdy, žiari = ťuk ju otvorí, otvorená = vyzdvihnutá
+        const op = chestOpened(m, t), ok = chestReady(m, t), c = document.createElement('span'); c.className = 'mCh' + (op ? ' got' : ok ? ' ready' : '');
+        c.innerHTML = '<img src="' + chestImg(t, op) + '" alt="' + (op ? 'truhlica otvorená' : ok ? 'truhlica pripravená' : 'truhlica za 3 hviezdy') + '">';
+        if (ok) c.addEventListener('click', ev => { ev.stopPropagation(); openChests([[m, t]]); });
+        b.querySelector('.mPic').appendChild(c);
+      }
       b.addEventListener('click', () => {
         if (!open) { toast(t === 0 ? 'Najprv dobyj predošlý hrad' : 'Najprv získaj 3 hviezdy na ' + ['medenej', 'striebornej'][t - 1] + ' medaile'); AUDIO.play('deny'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
         if (st.mapTier === t) return;
@@ -12513,7 +12689,7 @@
     for (const id of heroIds()) {
       const h = HEROES[id], own = ownsHero(id), sel = id === st.hero, b = document.createElement('button');
       b.className = 'oHero' + (sel ? ' sel' : '') + (own ? '' : ' locked'); b.dataset.id = id;
-      b.innerHTML = '<canvas width="62" height="64"></canvas>' + (own ? '' : '<img class="mL" src="' + LOCK_ART + '" alt="">') + '<b>' + h.name + '</b><small>' + (own ? 'Úroveň ' + metaOf(id).lvl : '<img src="' + ICONS.gem + '" alt="">' + h.price) + '</small>';
+      b.innerHTML = '<canvas width="62" height="64"></canvas>' + (own ? '' : '<img class="mL" src="' + LOCK_ART + '" alt="">') + '<b>' + h.name + '</b><small>' + (own ? (rankOf(id) ? '<img src="' + winStar(13, WIN_METAL[rankOf(id) - 1]) + '" alt="">' : '') + 'Úroveň ' + metaOf(id).lvl : '<img src="' + ICONS.gem + '" alt="">' + h.price) + '</small>';
       b.addEventListener('click', () => {
         if (!own) { AUDIO.play('click'); closeMission(); setTab('heroes', true); return; } // kúpa len v ponuke hrdinov
         if (id === st.hero) { if (order) order.pickT = performance.now(); return; }
@@ -12540,13 +12716,99 @@
     orderTimer = setInterval(() => { if ($('missionBox').hidden || !order) { clearInterval(orderTimer); order = null; return; } if (!document.hidden) drawOrder(performance.now()); }, 66);
     drawOrder(performance.now());
   }
-  // spodné ikonky mapy: na Sieni počet voľných hviezd, na Trofejach počet získaných
+  // ---- truhlice: obrázky (kresba hráča 72×80), erb, okno s odmenou a Cesta truhlíc ----
+  const chestImg = (t, open) => 'img/truhlice/' + t + (open ? 'o' : '') + '.png';
+  function crestArt(t, N) { // erb z kovu: štít s hviezdou, N bodov široký
+    const key = 'crest' + t + '_' + N; if (winArt[key]) return winArt[key];
+    const M = WIN_METAL[t], H = Math.round(N * 1.15), c = document.createElement('canvas'); c.width = N; c.height = H; const g = c.getContext('2d');
+    const half = y => { const v = (y + 0.5) / H; return v < 0.5 ? N / 2 : N / 2 * Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.5) / 0.5, 2) * 0.98)); }, on = (x, y) => y >= 0 && y < H && Math.abs(x + 0.5 - N / 2) <= half(y);
+    const depth = (x, y) => { let d = 0; while (d < 4 && on(x - d - 1, y) && on(x + d + 1, y) && on(x, y - d - 1) && on(x, y + d + 1)) d++; return d; };
+    const rim = Math.max(1, Math.round(N / 14));
+    for (let y = 0; y < H; y++) for (let x = 0; x < N; x++) if (on(x, y)) { const d = depth(x, y), L = x + y * 0.6 < N * 0.72; g.fillStyle = d < 1 ? '#10141c' : d <= rim ? (L ? M[4] : M[1]) : L ? M[2] : M[1]; g.fillRect(x, y, 1, 1); }
+    const R = N * 0.27, cx = N / 2, cy = H * 0.45;
+    for (let y = 0; y < H; y++) for (let x = 0; x < N; x++) { // hviezda v strede: tmavá s bledým stredom, čitateľná aj v malom
+      const a = Math.atan2(y + 0.5 - cy, x + 0.5 - cx) + Math.PI / 2, q = Math.abs(((a / (Math.PI * 2 / 5)) % 1 + 1.5) % 1 - 0.5) * 2, r = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), e = R * (1 - q * 0.52);
+      if (r <= e) { g.fillStyle = N < 16 || r > e - 1 ? M[0] : M[4]; g.fillRect(x, y, 1, 1); }
+    }
+    return (winArt[key] = c.toDataURL());
+  }
+  const crestTag = (t, n, N) => '<span class="crest"><img src="' + crestArt(t, N || 14) + '" alt="' + CREST_N[t][0] + '">' + n + '</span>';
+  let cpOpen = null, cpAt = 0; // cpOpen = čo spraví ťuk na zatvorenú truhlicu
+  function openChests(list) { // odmeny sa pripíšu hneď, okno ich len ukáže: truhlica sa trasie, kým na ňu hráč neťukne, potom sa otvorí a odmeny vyskočia
+    const t = Math.max(...list.map(q => q[1])), n = list.length, sum = takeChests(list), box = $('chestPop'), im = $('cpImg'), L = [];
+    sum.crests.forEach((c, k) => { if (c) L.push('<img src="' + crestArt(k, 28) + '" alt=""><b>+' + c + '</b><small>' + crestTxt(c, k).replace(/^\d+ /, '') + '</small>'); });
+    if (sum.fl) L.push('<img src="' + UI_ICONS.flask + '" alt=""><b>+' + sum.fl + '</b><small>' + flaskTxt(sum.fl).replace(/^\d+ /, '') + '</small>');
+    if (sum.gems) L.push('<img src="' + ICONS.gem + '" alt=""><b>+' + sum.gems + '</b><small>gemov</small>');
+    if (sum.gold) L.push('<img src="' + UI_ICONS.coinsFine + '" alt=""><b>+' + sum.gold + '</b><small>zlatiek</small>');
+    $('cpTitle').textContent = n > 1 ? 'Otvorené truhlice: ' + n : ['Medená', 'Strieborná', 'Zlatá'][t] + ' truhlica';
+    $('cpRays').src = winRays(WIN_METAL[t][2]); im.src = chestImg(t);
+    $('cpLoot').innerHTML = L.map((h, k) => '<span class="cpIt" style="--d:' + k * 0.14 + 's">' + h + '</span>').join('');
+    const note = sum.flag ? 'Nad hlavným mestom veje zlatá vlajka!' : sum.fl ? 'Banky použiješ na výskum, erby v sieni a na hodnosti hrdinov.' : 'Erby použiješ v sieni a na hodnosti hrdinov.';
+    $('cpNote').textContent = 'Ťukni na truhlicu!';
+    box.className = 'screenOverlay'; box.hidden = false; cpAt = performance.now(); AUDIO.play('thud');
+    cpOpen = () => { cpOpen = null; $('cpNote').textContent = note; im.src = chestImg(t, true); box.classList.add('open'); AUDIO.play('unlock'); AUDIO.play('coin'); };
+    if (st.phase === 'map') renderMapBar();
+  }
+  function closeChestPop() {
+    if (!$('chestPop').classList.contains('open')) return; // kým sa truhlica neotvorí, nedá sa zavrieť
+    $('chestPop').hidden = true; AUDIO.play('click');
+    if (!$('chests').hidden) renderChests(true);
+    if (st.phase === 'map' && !$('missionBox').hidden) renderMapPanel();
+  }
+  $('chestPop').addEventListener('click', ev => { ev.stopPropagation(); if (cpOpen && performance.now() - cpAt > 350) cpOpen(); }); // dvojitý ťuk na truhlicu v zozname ju hneď neotvorí
+  $('cpOk').addEventListener('click', ev => { if (!cpOpen) { ev.stopPropagation(); closeChestPop(); } }); // zavrie ju len tlačidlo, nie ťuk vedľa
+  // Cesta truhlíc zdola nahor (ako výskum): 1. misia dole, územie = karta s nadpisom hore; misie podľa území, pri každej tri truhlice; ťuk na pripravenú ju otvorí, na zamknutú otvorí misiu
+  function renderChests(keep) {
+    const all = chestMap(), scr = $('chests'), top = scr.scrollTop, box = $('chestList'), rd = chestsReady(); box.innerHTML = '';
+    let got = 0, focus = null; for (const k in all) got += all[k].reduce((a, b) => a + (b ? 1 : 0), 0);
+    $('chestCount').textContent = 'Otvorené ' + got + ' / ' + MAX_MISSION * 3;
+    $('chestAll').hidden = rd.length < 2; $('chestAll').textContent = 'Otvoriť všetky (' + rd.length + ')';
+    const room = flaskRoom() > 0;
+    for (const l of LANDS.slice().reverse()) {
+      const h = document.createElement('section'); h.className = 'cLand' + (st.unlocked >= l.first ? '' : ' far'); h.innerHTML = '<header>' + l.name + '</header>'; box.appendChild(h);
+      for (let m = landLast(l); m >= l.first; m--) {
+        const reach = m <= st.unlocked, big = chestBig(m), r = document.createElement('div');
+        r.className = 'cRow' + (reach ? m < st.unlocked ? ' done' : ' cur' : ' far') + (big ? ' big' : '');
+        const line = document.createElement('div'); line.className = 'cBoxes'; r.appendChild(line);
+        for (let t = 0; t < 3; t++) {
+          const n = starsOf(m, t), op = chestOpened(m, t, all), ok = n >= 3 && !op, b = document.createElement('button');
+          b.className = 'cBox' + (op ? ' got' : ok ? ' ready' : ''); b.style.setProperty('--tc', TIERS[t].col);
+          b.setAttribute('aria-label', ['Medená', 'Strieborná', 'Zlatá'][t] + ' truhlica' + (op ? ', otvorená' : ok ? ', pripravená' : ', hviezdy ' + n + ' z 3'));
+          b.innerHTML = '<img class="cI" loading="lazy" src="' + chestImg(t, op) + '" alt="">' + (big && BIG_GEMS[t] && !op ? '<img class="cG" src="' + ICONS.gem + '" alt="">' : '') +
+            '<span>' + (op ? '✓' : [0, 1, 2].map(k => '<img src="' + winStar(12, k < n ? WIN_METAL[t] : WIN_GREY) + '" alt="">').join('')) + '</span>' +
+            (room && !op ? '<em><img src="' + UI_ICONS.flaskS + '" alt="banky">' + chestFlasks(m, t) + '</em>' : '');
+          b.addEventListener('click', () => {
+            if (op) { toast('Túto truhlicu už máš otvorenú'); return; }
+            if (ok) { openChests([[m, t]]); return; }
+            if (!reach) { AUDIO.play('deny'); toast('Najprv dobyj predošlé misie'); return; }
+            goMission(m, t);
+          });
+          line.appendChild(b);
+        }
+        r.insertAdjacentHTML('beforeend', '<div class="cName"><i class="cNum">' + dispNum(m) + '</i><b>' + missionDef(m).name + '</b></div>');
+        h.appendChild(r);
+        if (!focus && (rd.length ? rd[0][0] === m : m === Math.min(st.unlocked, MAX_MISSION))) focus = r;
+      }
+    }
+    scr.scrollTop = keep ? top : focus ? scr.scrollTop + focus.getBoundingClientRect().top - scr.getBoundingClientRect().top - scr.clientHeight * 0.55 : scr.scrollHeight;
+  }
+  function goMission(m, t) { // z Cesty truhlíc rovno do rozkazu misie s vybranou medailou
+    setTab('map', true); enterLand(landOfMission(m).id);
+    let q = t; while (q > 0 && !tierOpen(m, q)) q--;
+    st.mapSel = m; st.mapTierFor = m; st.mapTier = q; AUDIO.play('click'); openMission();
+  }
+  $('chestAll').addEventListener('click', () => { const L = chestsReady(); if (L.length) openChests(L); });
+  const chestTab = () => setTab(mapTab === 'chests' ? (st.world ? 'world' : 'map') : 'chests');
+  $('landBtn').addEventListener('click', chestTab);
+  $('icoLand').src = chestImg(2);
+  // spodné ikonky mapy: na Sieni výkričník, na Trofejach počet získaných
   function renderMapBar() {
-    const free = starsFree(), fresh = ACH.filter(a => ach[a.id] > achSeen).length;
+    const free = perkCan(), fresh = ACH.filter(a => ach[a.id] > achSeen).length;
     // čakajúca akcia (voľné hviezdy, nová trofej, voľný slot schopnosti): všade len malý výkričník v červenom krúžku
     $('hallBtnTxt').textContent = '!'; $('hallBtnTxt').hidden = !free;
     $('trophyTxt').textContent = '!'; $('trophyTxt').hidden = !fresh;
-    $('heroTxt').textContent = '!'; $('heroTxt').hidden = !heroTodo(); // nový bonus z úrovne (aj z poslednej vlny misie), voľný slot či voľné body – ako žiara hrdinu v boji
+    { const w8 = chestsReady().length > 0; $('landTxt').textContent = '!'; $('landTxt').hidden = !w8; $('landBtn').classList.toggle('shine', w8); $('landBtn').classList.toggle('on', mapTab === 'chests'); }
+    $('heroTxt').textContent = '!'; $('heroTxt').hidden = !heroTodo() && !rankCan(st.hero); // hodnosť, nový bonus z úrovne (aj z poslednej vlny misie), voľný slot či voľné body – ako žiara hrdinu v boji
     $('heroBtn').classList.toggle('shine', heroIds().some(heroIsNew));
     renderMapHead();
   }
@@ -12580,7 +12842,6 @@
     return xp + ' · ' + (taken.length ? taken.join(', ') : 'XP získava za každú vlnu, v ktorej bojuje');
   }
   function renderPerks() {
-    $('perkStars').innerHTML = [0, 1, 2].map(t => '<span style="color:' + TIERS[t].col + '">★ ' + Math.max(0, tierFree(t)) + '</span>').join('');
     const list = $('perkList'); list.innerHTML = '';
     for (const pk of PERKS) {
       const lvl = perk(pk.id), max = lvl >= PERK_MAX, tier = Math.min(2, Math.floor(lvl / PERK_STEP)), can = !max && tierFree(tier) >= 1;
@@ -12589,18 +12850,18 @@
       let stars = '';
       for (let t = 0; t < 3; t++) {
         stars += '<span class="pgroup">';
-        for (let k = 0; k < PERK_STEP; k++) stars += '<img class="' + (t * PERK_STEP + k < lvl ? 'on' : 'off') + '" src="' + UI_ICONS.tierStars[t] + '" alt="">';
+        for (let k = 0; k < PERK_STEP; k++) stars += '<img class="' + (t * PERK_STEP + k < lvl ? 'on' : 'off') + '" src="' + crestArt(t, 12) + '" alt="">';
         stars += '</span>';
       }
       const now = pk.sign + pk.per * lvl + ' %', next = pk.sign + pk.per * (lvl + 1) + ' %';
-      b.innerHTML = (max ? '' : '<span class="price" style="color:' + (can ? TIERS[tier].col : '') + '">★ 1</span>') +
+      b.innerHTML = (max ? '' : '<span class="price">' + crestTag(tier, 1) + '</span>') +
         '<img class="pic" src="' + (ICONS[pk.icon] || ICONS.coin) + '" alt=""><b>' + pk.name + '</b><small>' + pk.what + '</small>' +
         '<span class="pval">' + (lvl ? now : '0 %') + (max ? '' : ' → <em>' + next + '</em>') + '</span><span class="pstars">' + stars + '</span>';
       b.addEventListener('click', () => {
         if (max) return;
         if (!can) { // chýbajú hviezdy daného druhu
           AUDIO.play('deny'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
-          toast('Ďalšia úroveň stojí ' + ['medenú', 'striebornú', 'zlatú'][tier] + ' hviezdu – ' + ['medené', 'strieborné', 'zlaté'][tier] + ' hviezdy získaš na ' + ['medenej', 'striebornej', 'zlatej'][tier] + ' úrovni misií');
+          toast('Ďalšia úroveň stojí ' + crestTxt(1, tier) + ' – erby sú v truhliciach za 3 hviezdy v misii');
           return;
         }
         meta.perks[pk.id] = lvl + 1; saveJSON(sk('perks9'), meta.perks);
@@ -12652,7 +12913,7 @@
   const heroPowerSeen = {}; // posledná ukázaná moc hrdinu (pri raste vyskočí +N)
   // celková moc hrdinu (jedno číslo na porovnanie): zdravie, poškodenie za sekundu, pohyb, regenerácia, učenlivosť a schopnosti (úroveň, špeciály)
   function heroPower() {
-    const hd = heroDef(), hp = 120 * hd.hp * attrMul('hp'), dps = 12 * hd.dmg * attrMul('str') / (hd.cd * attrMul('aspd'));
+    const hd = heroDef(), hp = 120 * hd.hp * attrMul('hp') * rankMul(), dps = 12 * hd.dmg * attrMul('str') * rankMul() / (hd.cd * attrMul('aspd'));
     let p = hp * 0.6 + dps * 8 + hd.spd * HERO_SPD * attrMul('move') * 0.5 + heroRegen() * 25 + heroXpMul() * 20;
     for (const sid of kingMeta.slots) if (sid) { const x = abx(sid); p += abilLvl(sid) * 6 + x.sp * 30; }
     return Math.round(p);
@@ -12684,6 +12945,26 @@
         : aid === 'move' ? Math.round(hd.spd * HERO_SPD * attrMul('move')) : aid === 'regen' ? heroRegen().toFixed(1) : Math.round(heroXpMul() * 100) + '%'; // regenerácia: jednotka %/s raz za oboma číslami
       kingMeta.attr[aid] = a0; if (!a0) delete kingMeta.attr[aid]; return v; };
     const sec = (t, e) => { const h2 = document.createElement('div'); h2.className = 'hSec'; h2.innerHTML = '<span>' + t + '</span>' + (e ? '<em>' + e + '</em>' : ''); c.appendChild(h2); };
+    { // hodnosť: medená, strieborná a zlatá za erby daného kovu (erby patria pozícii, kúpiť sa dá aj nenasadenému hrdinovi)
+      const rk = Math.min(3, m.rank || 0), have = rk < 3 ? Math.max(0, tierFree(rk)) : 0; sec('Hodnosť', rk ? '+' + rk * 10 + ' % zdravia a sily' : '+10 % zdravia a sily za každú');
+      const row = document.createElement('div'); row.className = 'hRanks';
+      TIERS.forEach((tr, t) => {
+        const b = document.createElement('div'), art = medalArt(t, t < rk), next = t === rk, ok = next && have >= RANK_COST;
+        b.className = 'hRank' + (t < rk ? ' on' : ''); b.style.setProperty('--tc', tr.col);
+        b.innerHTML = '<span class="mPic"><img src="' + (art.url || (art.url = art.base.toDataURL())) + '" alt=""><img class="mS" src="' + art.star.src + '" alt=""></span><b>' + tr.name + '</b>' +
+          (t < rk ? '<small>získaná</small>' : '<button class="buyBtn' + (ok ? '' : ' off') + '"><img src="' + crestArt(t, 14) + '" alt="erb">' + (next ? Math.min(have, RANK_COST) + ' / ' : '') + RANK_COST + '</button>');
+        const bt = b.querySelector('button');
+        if (bt) bt.addEventListener('click', () => {
+          if (!next) { AUDIO.play('deny'); toast('Najprv získaj ' + ['medenú', 'striebornú'][t - 1] + ' hodnosť'); return; }
+          if (tierFree(t) < RANK_COST) { AUDIO.play('deny'); toast('Hodnosť stojí ' + crestTxt(RANK_COST, t) + ' – máš ' + Math.max(0, tierFree(t)) + '. Erby sú v truhliciach za misie.'); return; }
+          const hm = metaOf(id), hpOld = kingMax(); hm.rank = t + 1; saveMetaOf(id, hm);
+          if (id === st.hero && st.king && !st.king.dead) st.king.hp = Math.min(kingMax(), st.king.hp + Math.max(0, kingMax() - hpOld));
+          AUDIO.play('star' + (t + 1)); heroViews();
+        });
+        row.appendChild(b);
+      });
+      c.appendChild(row);
+    }
     sec('Atribúty', free ? 'voľné body: ' + free : '2 body za každú úroveň');
     // okno ako vo výskume: obrázok na podstavci, názov, hodnota teraz → potom, dieliky a pod ním zelené tlačidlo s cenou
     // krátky dôvod priamo na sivom tlačidle (celé vysvetlenie povie ťuk)
@@ -12844,9 +13125,10 @@
     if (t === 'research') renderResearch(true);
     if (t === 'world' && !st.world) openWorld(); // karta Mapa = mapa sveta, karta Boj = mapa územia
     if (t === 'map' && st.world && !st.sail && st.phase === 'map') enterLand(st.land);
-    $('perks').hidden = t !== 'hall'; $('heroes').hidden = t !== 'heroes'; $('trophies').hidden = t !== 'trophies'; $('shop').hidden = t !== 'shop';
+    $('perks').hidden = t !== 'hall'; $('heroes').hidden = t !== 'heroes'; $('trophies').hidden = t !== 'trophies'; $('chests').hidden = t !== 'chests'; $('shop').hidden = t !== 'shop';
     if (t === 'shop') renderShop();
     if (t === 'hall') renderPerks();
+    if (t === 'chests') renderChests();
     if (t === 'heroes') { renderHeroes(); const cur = document.querySelector('#heroList .hero.cur'); if (cur) { const hd = document.querySelector('#heroes .perkHead'); $('heroes').scrollTop = Math.max(0, cur.offsetTop - (hd ? hd.offsetHeight : 54) - 30); } requestAnimationFrame(() => focusSkillPick($('heroes'))); } // otvorí sa pri nasadenom hrdinovi
     if (t === 'trophies') {
       checkAch(); renderTrophies();
@@ -12897,9 +13179,10 @@
     } catch (e) { return ICONS[resBuild(r)] || ICONS.hall; }
   }
   function buyResearch(r) {
-    if (resHas(r.id) || resBlock(r) || (st.chest || 0) < r.cost) return;
+    if (resHas(r.id) || resBlock(r) || (st.chest || 0) < r.cost || st.flasks < flaskCost(r)) return;
     const wasOpen = r.c < 5 && resCardOpen(r.c + 1);
     st.chest -= r.cost; saveJSON(sk('chest'), st.chest);
+    st.flasks -= flaskCost(r); saveFlasks();
     st.res.add(r.id); saveRes();
     resPick = null; resJust = r.id; resFlip = null;
     setTimeout(() => { if (resJust === r.id) resJust = null; }, 1400);
@@ -12930,7 +13213,7 @@
         (!opn ? '🔒 najprv dokonči kartu ' + ROMAN[c - 1] : got === need.length ? 'povinné výskumy hotové ✓' : 'povinné výskumy ' + got + ' / ' + need.length) + '</small></div></header>';
       const grid = document.createElement('div'); grid.className = 'resGrid';
       for (const r of items) {
-        const done = resHas(r.id), why = done ? null : resBlock(r), poor = !done && !why && (st.chest || 0) < r.cost, pick = resPick === r.id && !done && !why && !poor;
+        const done = resHas(r.id), why = done ? null : resBlock(r), fc = flaskCost(r), noGold = (st.chest || 0) < r.cost, noFl = st.flasks < fc, poor = !done && !why && (noGold || noFl), pick = resPick === r.id && !done && !why && !poor;
         const b = document.createElement('div');
         b.className = 'resItem' + (done ? ' rDone' : why ? ' rLock' : poor ? ' rPoor' : ' rBuy') + (r.kind === 'hall' ? ' hall' : '') + (pick ? ' rSel' : '') + (resFlash === r.id ? ' resNew' : '') + (resJust === r.id ? ' rJust' : '');
         // okno výskumu (rám vo farbe rasy, tieň, podstavec pod obrázkom) a pod ním zelené tlačidlo s cenou
@@ -12938,7 +13221,7 @@
         b.innerHTML = '<div class="win' + (resFlip === r.id ? ' flipped' : '') + '"><div class="side front">' + (r.opt ? '<em class="opt">nepovinné</em>' : '') +
           '<span class="pic"><img src="' + resIcon(r) + '" alt=""></span><b>' + resName(r) + '</b></div>' +
           '<div class="side back"><b>' + resName(r) + '</b><small>' + resDesc(r) + '</small></div></div>' +
-          (done ? '' : '<button class="buyBtn"><img src="' + UI_ICONS.coinsFine + '" alt="">' + r.cost + '</button>') + // tlačidlo s cenou pod oknom (ako pri vylepšovaní hrdinu)
+          (done ? '' : '<button class="buyBtn"><img src="' + UI_ICONS.coinsFine + '" alt="">' + '<i' + (noGold ? ' class="miss"' : '') + '>' + r.cost + '</i><img class="fl" src="' + UI_ICONS.flaskS + '" alt="banky"><i' + (noFl ? ' class="miss"' : '') + '>' + fc + '</i></button>') + // tlačidlo s cenou pod oknom (ako pri vylepšovaní hrdinu)
           (resJust === r.id ? '<span class="burst"><i></i><i></i>' + '<b></b>'.repeat(8) + '</span>' : ''); // iskry efektu odomknutia
         b.querySelector('.win').addEventListener('click', ev => {
           const w = ev.currentTarget; w.classList.toggle('flipped'); resFlip = w.classList.contains('flipped') ? r.id : null; AUDIO.play('click');
@@ -12949,7 +13232,7 @@
         if (btn) btn.addEventListener('click', ev => {
           ev.stopPropagation(); // ťuk na tlačidlo okno neotočí
           if (why) { toast(why); AUDIO.play('deny'); return; }
-          if (poor) { toast('Chýba ' + (r.cost - (st.chest || 0)) + ' zlatiek – zlatky získaš v misiách'); AUDIO.play('deny'); return; }
+          if (poor) { toast(noFl ? (fc - st.flasks > 1 && fc - st.flasks < 5 ? 'Chýbajú ' : 'Chýba ') + flaskTxt(fc - st.flasks) + ' – hľadaj v truhliciach' : 'Chýba ' + (r.cost - (st.chest || 0)) + ' zlatiek – zlatky získaš v misiách'); AUDIO.play('deny'); return; }
           buyResearch(r);
         });
         grid.appendChild(b);
@@ -12988,8 +13271,10 @@
   document.querySelectorAll('.tabCard').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== mapTab) setTab(b.dataset.tab); }));
   $('heroBtn').addEventListener('click', () => setTab(mapTab === 'heroes' ? (st.world ? 'world' : 'map') : 'heroes')); // druhé ťuknutie Hrdinov zavrie
   $('trophyBtn').addEventListener('click', () => setTab(mapTab === 'trophies' ? (st.world ? 'world' : 'map') : 'trophies')); // druhé ťuknutie Trofeje zavrie
-  $('icoStar').src = UI_ICONS.starFine; $('icoCoins').src = UI_ICONS.coinsFine;
-  $('starBox').addEventListener('click', () => toast('Hviezdy získané v misiách – míňajú sa v Kráľovskej sieni'));
+  $('flaskCap').querySelector('img').src = UI_ICONS.flaskS; $('icoCoins').src = UI_ICONS.coinsFine;
+  $('gemCap').addEventListener('click', () => toast('Gemy: za hrdinov v obchode. Sú aj vo veľkých truhliciach na konci území.'));
+  $('flaskCap').addEventListener('click', () => toast('Banky: spolu so zlatkami za ne skúmaš. Sú v truhliciach za misie.'));
+  $('crestCap').addEventListener('click', () => toast('Erby: na bonusy v sieni a hodnosti hrdinov. Sú v truhliciach za misie.'));
   $('pctBox').addEventListener('click', () => toast('Dobyté územia v celom svete'));
 
   function tapMap(x, y) {
@@ -13035,7 +13320,7 @@
   // ---- kartičky s novinkami: po rozsvietení ďalšieho hradu, hráč ich odťuká jednu po druhej ----
   function unlockItems(m) {
     const items = []; // stavby a vylepšenia sa odomykajú výskumom – kartičky po misii oznamujú už len nových nepriateľov
-    for (const foe of [].concat(enemyIntro(m) || [])) items.push({ icon: ICONS['e_' + foe.id], name: foe.name, tag: ENEMY[foe.id].giant ? (foeRace(m) === 'human' ? 'Pozor – obor ľudí' : 'Pozor – obor hordy') : 'Pozor – nový nepriateľ', desc: foe.desc.charAt(0).toUpperCase() + foe.desc.slice(1) + '.', foe: true });
+    for (const foe of [].concat(enemyIntro(m) || [])) items.push({ icon: ICONS['e_' + foe.id], name: foe.name, tag: ENEMY[foe.id].giant ? 'Pozor – obor' : 'Pozor – nový nepriateľ', desc: foe.desc.charAt(0).toUpperCase() + foe.desc.slice(1) + '.', foe: true });
     return items;
   }
   function showUnlockDeck(m) {
@@ -13185,7 +13470,7 @@
   $('setBack').addEventListener('click', () => setSettings(setView === 'lang' ? 'main' : 'closed'));
   syncSound();
   $('gemBox').addEventListener('click', () => toast('Obchod s gemami pripravujeme'));
-  $('chestBox').addEventListener('click', () => toast('Truhlica: zlatky na útok na hrad v poslednej misii'));
+  $('chestBox').addEventListener('click', () => toast('Zlatky: na výskum, hrdinov a vojsko pri útoku na hrad. Získaš ich v misiách.'));
 
   // 6 hrateľných národov (Roj je len príbehový nepriateľ); erb = img/erby/<key>.png, zavesí sa na podstavec na miesto CREST_AT (tools/menu_crests.py)
   const RACES = [
@@ -13448,7 +13733,7 @@
   // celé plátno v plnom rozlíšení) – v boji najviac 60 snímok, pri stavaní a na mape 30 (pri dotyku prstom krátko 60),
   // keď obrazovku zakrýva menu (výskum, hrdinovia, obchod, pozície, úvod), len 5; herná logika beží ďalej normálne ----
   let lastDraw = 0, touchT = 0;
-  const COVERS = ['heroes', 'research', 'perks', 'shop', 'trophies', 'slots', 'title'].map(id => document.getElementById(id)).filter(Boolean);
+  const COVERS = ['heroes', 'research', 'perks', 'shop', 'trophies', 'chests', 'slots', 'title'].map(id => document.getElementById(id)).filter(Boolean);
   ['pointerdown', 'pointermove', 'wheel'].forEach(ev => window.addEventListener(ev, () => { touchT = performance.now(); }, { passive: true }));
   function drawFps(now) {
     if (st.phase === 'title' || COVERS.some(el => !el.hidden)) return 5;

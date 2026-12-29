@@ -164,6 +164,24 @@ const UI_ICONS = (() => {
     for (const [dx, dy] of [[0, -2], [-1, -1], [0, -1], [1, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]])
       put(18 + dx, 15 + dy, GOLDF[dx + dy > 0 ? 6 : dx + dy < 0 ? 2 : 3]); // kosoštvorec: tmavá horná a svetlá spodná hrana (vyrazený do mince)
   });
+  // banka pre výskum: guľatá sklenená banka so zátkou a modrou tekutinou (ako ikona výskumu) (veľká do truhlice, malá na tlačidlá a počítadlá)
+  const flaskArt = (w, h, R) => fine(w, h, put => {
+    const cx = w / 2, cy = h - 1 - R, nk = Math.max(1.5, R * 0.36), top = Math.round(h * 0.2), LQ = ['#1c3c88', '#2c64c8', '#4890f0', '#8cc4ff', '#e0f2ff'];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy), neck = Math.abs(dx) <= nk && y >= top && dy < 0;
+      if (y < top) { if (Math.abs(dx) <= nk) put(x, y, dx < 0 ? '#d09858' : '#8a5a2c'); continue; } // zátka
+      if (y <= top + (h > 20 ? 1 : 0) && Math.abs(dx) <= nk + 1) { put(x, y, dx < 0 ? '#ffffff' : '#a8c0d8'); continue; } // hrdlo
+      if (r > R && !neck) continue;
+      const lit = (-dx - dy) / (R * 1.41), rim = r > R - 1.1 && !(neck && dy < -R * 0.7) || neck && dy < -R * 0.7 && Math.abs(dx) > nk - 1;
+      if (dy < -R * 0.25) put(x, y, rim ? (dx < 0 ? '#e8f4ff' : '#8ca8c4') : '#5a7894'); // sklo nad hladinou
+      else if (dy < -R * 0.25 + 1) put(x, y, LQ[4]);
+      else put(x, y, LQ[Math.max(0, Math.min(3, Math.round((rim ? 0.8 : 1.6) + lit * 1.5)))]);
+    }
+    const q = Math.max(1, Math.round(R / 5)); // odlesk na skle a bublinky
+    for (let k = 0; k < q + 1; k++) put(Math.floor(cx - R * 0.5) - (k > 1 ? 1 : 0), Math.floor(cy - R * 0.05) + k, '#ffffff');
+    if (R > 6) for (const [x, y] of [[0.3, 0.1], [0.05, 0.45], [0.4, 0.5]]) put(Math.floor(cx + x * R), Math.floor(cy + y * R), LQ[4]);
+  });
+  const flask = flaskArt(26, 32, 11), flaskS = flaskArt(14, 18, 5.6);
   const STARF = ['#22408c', '#3c64c8', '#5c8ce0', '#88b4ff', '#b4d2ff', '#dcecff', '#ffffff']; // bledomodrá hviezda
   const starAt = v => STARF[Math.max(0, Math.min(6, Math.round(v)))];
   const starFine = fine(24, 24, put => {
@@ -1107,6 +1125,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, spellCrag, spellRampart, spellSkin, spellBoiler, spellFist, spellMagnet, spellSnow, spellWard, spellBoulder, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, flask, flaskS, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, spellCrag, spellRampart, spellSkin, spellBoiler, spellFist, spellMagnet, spellSnow, spellWard, spellBoulder, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();
