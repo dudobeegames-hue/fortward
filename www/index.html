@@ -699,8 +699,8 @@
   #gemCap, #flaskCap, #crestCap { color: #fff; }
   #flaskCap img { width: 14px; height: 18px; }
   .mapHead #gemCap img { width: 15px; height: 15px; margin: 0; }
-  #crestCap { padding: 0 6px 0 4px; gap: 4px; } #crestCap .crest { gap: 2px; }
-  @media (max-width: 389px) { .mapHead { gap: 3px; } .mapHead .capsule { font-size: 11px; padding: 0 4px 0 2px; gap: 2px; } #crestCap { gap: 3px; padding: 0 4px 0 3px; } #crestCap .crest { gap: 1px; } #map .mapHead #heroBtn { margin-right: 4px; } }
+  #crestCap { padding: 0 7px 0 4px; } #crestCap .crest { flex: 1; justify-content: space-between; gap: 2px; }
+  @media (max-width: 389px) { .mapHead { gap: 3px; } .mapHead .capsule { font-size: 11px; padding: 0 4px 0 2px; gap: 2px; } #crestCap { padding: 0 5px 0 3px; } }
   /* hrdina vľavo hore: veľké okienko, ktoré presahuje pod riadok; otvorí Hrdinov (zvolené = zlatý rám); vpravo dole modrá bublinka s úrovňou */
   #heroBtn { flex: 0 0 auto; align-self: flex-start; width: 76px; height: 76px; padding: 0; display: grid; place-items: center;
     border: 3px solid var(--ink); border-radius: 13px; background: linear-gradient(#38475a, #293544);
@@ -714,7 +714,7 @@
   #heroLvl { position: absolute; right: -8px; bottom: -8px; min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; border-radius: 13px; z-index: 4;
     border: 2px solid var(--ink); background: linear-gradient(#6ea0f0, #2a4ea8); box-shadow: inset 0 0 0 1px rgba(196,220,255,.55), 0 2px 4px rgba(0,0,0,.5);
     color: #fff; font-style: normal; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; text-shadow: 1px 1px 0 #16285a; }
-  .mapHead #heroBtn { margin-right: 6px; }
+  .mapHead #heroBtn { margin-right: 49px; } /* kapsuly začínajú až za šikmou líniou panela (138 bodov, ako percentá pod nimi) */
   #pctBox[hidden] { display: none; }
   .mapHead > #pctBox { position: absolute; left: 138px; top: calc(var(--thin) + 6px); font-weight: 700; color: var(--gold); }
   /* vpravo hore pod riadkom: hlavné menu a prepínač vzhľadu mapy */
@@ -810,8 +810,6 @@
   .cBox.ready { background: radial-gradient(circle at 50% 40%, #6a5a2c, #2c3340 72%); border-color: var(--tc); }
   .cBox .cG { position: absolute; right: 5px; top: 5px; width: 16px; height: 16px; image-rendering: pixelated; }
   .cBox span { display: flex; height: 15px; margin-top: 2px; font-size: 14px; font-weight: 800; line-height: 15px; }
-  .cBox em { display: flex; align-items: center; gap: 3px; margin-top: 3px; font-style: normal; font-size: 13px; font-weight: 700; color: #b4d8ff; }
-  .cBox em img { width: 14px; height: 18px; image-rendering: pixelated; }
   @keyframes chestShake { 0%, 70%, 100% { transform: none; } 76%, 88% { transform: rotate(-4deg); } 82%, 94% { transform: rotate(4deg); } }
   /* otvorenie truhlice */
   #chestPop { z-index: 62; background: rgba(12,17,24,.86); gap: 12px; overflow: hidden; }
@@ -852,17 +850,6 @@
   .medal .mPic .mCh img { width: 36px; height: 40px; filter: grayscale(.8) brightness(.62); }
   .medal .mPic .mCh.got img { filter: none; }
   .medal .mPic .mCh.ready img { filter: drop-shadow(0 0 4px #fff070); animation: chestShake 1.6s infinite; }
-  .hRanks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .hRank { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 7px; border-radius: 9px; background: rgba(0,0,0,.2); font-size: 13px; }
-  .hRank .mPic { position: relative; width: 60px; height: 66px; display: block; }
-  .hRank .mPic img { position: absolute; left: 0; top: 0; width: 60px; height: 66px; image-rendering: pixelated; }
-  .hRank .mPic .mS { left: 17px; top: 27px; width: 26px; height: 26px; }
-  .hRank.on b { color: var(--tc); }
-  .hRank small { color: var(--muted); font-size: 12px; }
-  #heroBtn #heroRank { position: absolute; left: -7px; bottom: -8px; width: 22px; height: 22px; z-index: 4; image-rendering: pixelated; }
-  #heroRank[hidden], #kingRank[hidden] { display: none; }
-  .kTop { position: relative; }
-  .kTop #kingRank { position: absolute; left: -5px; bottom: -4px; width: 22px; height: 22px; image-rendering: pixelated; }
   #foeBox { z-index: 40; background: rgba(18,25,34,.72); }
   #foeBox[hidden] { display: none; }
   #foePic { width: 240px; image-rendering: pixelated; }
@@ -1017,7 +1004,7 @@
   .resItem b { font-size: 12px; line-height: 1.15; text-align: center; color: #fff; text-shadow: 1px 1px 0 var(--ink); }
   .resItem .opt { position: absolute; top: -8px; right: -4px; z-index: 2; padding: 1px 5px; border-radius: 7px; border: 2px solid var(--ink); background: var(--rc2); color: #fff; font-style: normal; font-size: 9px; font-weight: 700; }
   /* zelené tlačidlo s mincami a cenou */
-  .resItem .buyBtn, .hRank .buyBtn { margin-top: auto; width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 8px; border-radius: 9px; border: 2px solid var(--ink);
+  .resItem .buyBtn { margin-top: auto; width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; padding: 0 8px; border-radius: 9px; border: 2px solid var(--ink);
     background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); box-shadow: inset 0 -3px 0 #1f6420, inset 0 2px 0 rgba(255,255,255,.35), 0 3px 6px rgba(0,0,0,.45);
     color: #fff; font: inherit; font-size: 14px; font-weight: 700; text-shadow: 1px 1px 0 #1f4a18; white-space: nowrap; }
   .resItem .buyBtn img { width: 26px; height: 24px; margin: -6px 0 0 -2px; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.4)); } /* kôpka má v kresbe hore voľné riadky – posun do stredu */
@@ -1422,7 +1409,7 @@
     <div class="pill" id="hud-gold"><img class="coin" alt=""><span id="goldTxt">0</span></div>
     <div class="pill" id="hud-boss" hidden><div class="bar"><i id="bossFill"></i></div><span id="bossTxt"></span></div>
     <button id="pauseBtn" title="Pauza" aria-label="Pauza"><i></i></button>
-    <div class="pill" id="hud-king" title="Kráľ"><div class="kTop"><img id="kingIcon" alt=""><img id="kingRank" alt="Hodnosť" hidden><span class="kLvl" title="Úroveň kráľa"><small>úr.</small><b id="kingLvl">1</b></span></div><div class="kRow"><b>HP</b><div class="bar hp" title="Zdravie kráľa"><i id="kingFill"></i></div></div><div class="kRow"><b>XP</b><div class="bar xp" title="Skúsenosti kráľa"><i id="xpFill"></i></div></div></div>
+    <div class="pill" id="hud-king" title="Kráľ"><div class="kTop"><img id="kingIcon" alt=""><span class="kLvl" title="Úroveň kráľa"><small>úr.</small><b id="kingLvl">1</b></span></div><div class="kRow"><b>HP</b><div class="bar hp" title="Zdravie kráľa"><i id="kingFill"></i></div></div><div class="kRow"><b>XP</b><div class="bar xp" title="Skúsenosti kráľa"><i id="xpFill"></i></div></div></div>
   </div>
   <div id="banner"></div>
   <div id="hint" hidden></div>
@@ -1546,7 +1533,7 @@
     <!-- horný riadok: hrdina (otvorí Hrdinov), zlatky, gemy, banky a erby; pod ním percentá dobytého sveta -->
     <div class="mapHead">
       <i class="headHi"></i>
-      <button id="heroBtn" title="Hrdinovia" aria-label="Hrdinovia"><img id="icoHero" alt=""><img id="heroRank" alt="Hodnosť" hidden><em id="heroTxt" class="badge" hidden>0</em><em id="heroLvl" title="Úroveň hrdinu">1</em></button>
+      <button id="heroBtn" title="Hrdinovia" aria-label="Hrdinovia"><img id="icoHero" alt=""><em id="heroTxt" class="badge" hidden>0</em><em id="heroLvl" title="Úroveň hrdinu">1</em></button>
       <div id="chestBox" class="capsule" title="Zlatky z misií"><img id="icoCoins" alt=""><span>0</span></div>
       <div id="gemCap" class="capsule" title="Gemy"><img class="gem" alt=""><span>0</span></div>
       <div id="flaskCap" class="capsule" title="Banky pre výskum"><img alt=""><span>0</span></div>
@@ -1607,7 +1594,7 @@
 
   <div id="perks" class="screenOverlay perksScreen tabScreen" hidden>
     <div class="perkHead"><b>Kráľovská sieň</b></div>
-    <p class="perkNote">Za erby z truhlíc vylepšíš trvalé bonusy, každá úroveň stojí 1 erb. Prvé 3 úrovne sú za medené erby, ďalšie 3 za strieborné a posledné 3 za zlaté. Nákup je natrvalo, vyber si rozumne.</p>
+    <p class="perkNote">Za erby z truhlíc vylepšíš trvalé bonusy, prvé 3 úrovne stoja po 1 erbe, ďalšie 3 po 2 a posledné 3 po 3 erby. Nákup je natrvalo, vyber si rozumne.</p>
     <div id="perkList"></div>
   </div>
 
@@ -1626,7 +1613,7 @@
     <div class="perkHead"><b>Truhlice</b></div>
     <div class="cTop"><b id="chestCount"></b><button id="chestAll" class="btn up" hidden></button></div>
     <div id="chestList"></div>
-    <p class="perkNote">Za 3 hviezdy v misii otvoríš jej truhlicu. Sú v nej banky pre výskum, erb pre sieň a hrdinov a zlatky.</p>
+    <p class="perkNote">Za 3 hviezdy v misii otvoríš jej truhlicu. Sú v nej banky pre výskum, erby pre Kráľovskú sieň a zlatky.</p>
   </div>
 
   <div id="trophies" class="screenOverlay perksScreen tabScreen" hidden>
