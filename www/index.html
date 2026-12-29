@@ -637,7 +637,7 @@
     display: flex; align-items: center; justify-content: center; gap: 6px; }
   #racePick:active { transform: translateY(2px); }
   #racePick img { width: 20px; height: 20px; }
-  #racePick.gem { background: linear-gradient(#b070f0, #8038cc 55%, #521f92); box-shadow: inset 0 -4px 0 #3a1468, inset 0 2px 0 rgba(255,255,255,.3); text-shadow: 1px 1px 0 #3a1468; }
+  #racePick.gem { background: linear-gradient(#5c8ce0, #3c64c8 55%, #22408c); box-shadow: inset 0 -4px 0 #16285a, inset 0 2px 0 rgba(255,255,255,.3); text-shadow: 1px 1px 0 #16285a; }
   #racePick.soon { background: linear-gradient(#465364, #313b47); box-shadow: inset 0 -4px 0 #222830; color: #9daabb; text-shadow: none; }
   #raceBack { margin-top: 10px; flex-shrink: 0; }
   .race {
@@ -774,7 +774,7 @@
   .oHero .mL { position: absolute; top: 72px; left: 50%; margin-left: -30px; image-rendering: pixelated; }
   #mAbil { display: flex; gap: 8px; justify-content: center; }
   .oLast { position: relative; width: 100%; display: grid; place-items: center; }
-  .oLast:has(#mSeal:not([hidden])) { min-height: 54px; }
+  .oLast { min-height: 54px; }
   #mSeal { position: absolute; right: 2px; top: 50%; margin-top: -32px; width: 64px; height: 64px; image-rendering: pixelated; pointer-events: none; transform: rotate(-9deg); filter: drop-shadow(1px 2px 0 rgba(60,30,10,.45)); }
   #mSeal[hidden] { display: none; }
   #mSeal.wait { visibility: hidden; }
@@ -785,8 +785,7 @@
   /* Cesta truhlíc */
   .cTop { position: sticky; top: 32px; z-index: 2; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: calc(100% + 36px); margin: -10px -18px 0; padding: 0 18px 4px; min-height: 40px; background: #1c2530; box-shadow: 0 6px 8px -4px rgba(0,0,0,.6); }
   .cTop b { color: var(--gold); font-size: 15px; }
-  #chestAll { padding: 6px 12px; font-size: 14px; }
-  #chestAll[hidden] { display: none; }
+  .cBox.hit { animation: cHit .5s 3; } @keyframes cHit { 50% { box-shadow: 0 0 0 3px #fff070, 0 0 14px #fff070; } }
   #chestList { width: 100%; display: flex; flex-direction: column; }
   .cLand { box-sizing: border-box; width: 100%; margin: 0 0 14px; padding: 10px 6px 12px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(#293544, #1c2736); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 6px 14px rgba(0,0,0,.45); }
   .cLand header { margin: 0 4px 8px; padding: 5px 0 6px; text-align: center; font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 22px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); border: 2px solid var(--ink); border-radius: 8px; background: linear-gradient(#3b659d, #243d5e); }
@@ -840,9 +839,7 @@
   .wChest { display: flex; flex-direction: column; align-items: center; opacity: 0; margin-top: 6px; }
   .wChest.in { opacity: 1; animation: wDrop .45s cubic-bezier(.4,0,.8,1); }
   @keyframes wDrop { 0% { transform: translateY(-160px); opacity: 0; } 60% { transform: none; opacity: 1; } 75% { transform: translateY(-10px); } 100% { transform: none; } }
-  .wChest button { padding: 0; border: 0; background: none; cursor: pointer; }
   .wChest img { width: 72px; height: 80px; image-rendering: pixelated; display: block; }
-  .wChest.in:not(.got) img { animation: chestShake 1.6s .6s infinite; }
   .wChest small { color: #fff070; font-weight: 700; }
   #over.now .wChest { animation: none; }
   @media (max-height: 700px) { .wChest { flex-direction: row; justify-content: center; gap: 8px; margin-top: 2px; } .wChest img { width: 54px; height: 60px; } }
@@ -1061,9 +1058,10 @@
     font-weight: 700; font-size: 15px; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,.5); box-shadow: inset 0 -3px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35); }
   .sPrice img { width: 16px; height: 16px; }
   .sPrice.eur { background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); }
-  .sPrice.gem { background: linear-gradient(#b070f0, #8038cc 55%, #521f92); }
-  .sGem .sPrice img { width: 22px; height: 20px; margin-top: -3px; }
-  .sPrice.gold { background: linear-gradient(#f0b840, #c07c18 55%, #8a5410); }
+  .sPrice.gem { background: linear-gradient(#5c8ce0, #3c64c8 55%, #22408c); }
+  #buyCard .bbOk.gem { background: linear-gradient(#5c8ce0, #3c64c8 55%, #22408c); }
+  .sGem .sPrice img { width: 16px; height: 16px; }
+  .cPile { position: relative; width: 64px; height: 46px; } .sGem .cPile img { position: absolute; width: 26px; height: 24px; }
   .sbPlus { grid-column: 1 / 3; display: flex; align-items: center; gap: 5px; margin-top: 8px; font-weight: 700; font-size: 14px; color: #ffe07a; }
   .sbPlus img { width: 24px; height: 22px; } .sbPlus img + img, .sbPlus img:last-of-type { margin-left: 6px; }
   .sPrice s { opacity: .65; font-size: .75em; margin-right: 5px; }
@@ -1647,7 +1645,7 @@
 
   <div id="chests" class="screenOverlay perksScreen tabScreen" hidden>
     <div class="perkHead"><b>Truhlice</b></div>
-    <div class="cTop"><b id="chestCount"></b><button id="chestAll" class="btn up" hidden></button></div>
+    <div class="cTop"><b id="chestCount"></b></div>
     <div id="chestList"></div>
     <p class="perkNote">Za 3 hviezdy v misii otvoríš jej truhlicu. Sú v nej banky pre výskum, erby pre Kráľovskú sieň a zlatky.</p>
   </div>

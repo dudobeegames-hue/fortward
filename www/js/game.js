@@ -2672,12 +2672,12 @@
     for (const s of left) s[1](true);
   }
   function showWin(title, stars, t, gold, extra, m) {
-    const box = chestReady(m, t); // za 3 hviezdy dopadne truhlica misie, ťuk ju otvorí
+    const box = chestReady(m, t); // za 3 hviezdy dopadne truhlica misie – len ako oznam, otvára sa na karte Truhlice
     const cols = WIN_METAL[t], img = (n, c, k) => '<img class="' + k + '" src="' + winStar(n, c) + '" alt="">';
     const star = k => { const n = k === 1 ? 104 : 84; return '<span class="wStar' + (k === 1 ? ' mid' : '') + '" style="width:' + n + 'px;height:' + n + 'px"><span class="wFlip">' + img(n, WIN_GREY, 'f') + (k < stars ? img(n, cols, 'b') : '') + '</span></span>'; };
     showOver(title, '<span class="wStars" role="img" aria-label="Hviezdy: ' + stars + ' z 3" style="--wc:' + cols[2] + ';--wh:' + cols[4] + '"><img class="wRays" src="' + winRays(cols[2]) + '" alt="">' + [0, 1, 2].map(star).join('') + '</span>' +
       '<span class="wGold"><span class="chestGain">+' + chestTxt('<b>0</b>') + '</span><br><small class="dim">do pokladnice</small>' + extra + '</span>' +
-      (box ? '<span class="wChest"><button aria-label="Otvoriť ' + METAL_ADJ[t] + ' truhlicu"><img src="' + chestImg(t) + '" alt=""></button><small>Ťukni a otvor truhlicu!</small></span>' : ''), true);
+      (box ? '<span class="wChest"><img src="' + chestImg(t) + '" alt=""><small>Získal si ' + METAL_ADJ[t] + ' truhlicu</small></span>' : ''), true);
     const over = $('over'), el = [...over.querySelectorAll('.wStar')], num = over.querySelector('.wGold b'), rays = over.querySelector('.wRays');
     over.classList.add('rev');
     const steps = [];
@@ -2698,7 +2698,6 @@
     if (box) {
       const wc = over.querySelector('.wChest');
       steps.push([t0 + 900, now => { wc.classList.add('in'); if (!now) later(() => AUDIO.play('thud'), 260); }]);
-      wc.querySelector('button').addEventListener('click', ev => { ev.stopPropagation(); if (!wc.classList.contains('in') || !chestReady(m, t)) return; openChests([[m, t]]); wc.classList.add('got'); wc.querySelector('img').src = chestImg(t, true); wc.querySelector('small').textContent = 'Truhlica je otvorená'; });
     }
     steps.push([t0 + (box ? 1400 : 900), () => { over.classList.remove('rev'); winSteps = null; }]);
     AUDIO.play('win');
@@ -12617,16 +12616,16 @@
     im.src = 'img/erby/' + key + '.png';
   }
   let sealT = 0;
-  function showSeal(m, done) {
-    const s = $('mSeal'); clearTimeout(sealT); s.classList.remove('stamp', 'wait'); s.hidden = !done;
+  function showSeal(m) { // pečať patrí obtiažnosti: je len pri medaile, na ktorej je misia už vyhraná
+    const t = st.mapTier, done = m < st.unlocked && starsOf(m, t) > 0, key = m + t * 1000, s = $('mSeal'); clearTimeout(sealT); s.classList.remove('stamp', 'wait'); s.hidden = !done;
     if (!done) return;
     drawSeal(s); s.setAttribute('aria-label', isAssaultM(m) ? 'Hrad dobytý' : 'Misia splnená');
     const seen = loadJSON(sk('sealed'), []);
-    if ($('missionBox').hidden || seen.includes(m)) return;
+    if ($('missionBox').hidden || seen.includes(key)) return;
     s.classList.add('wait'); // miesto má hneď, pritlačí sa až na rozvinutý zvitok
     sealT = setTimeout(() => {
-      if ($('missionBox').hidden || st.mapSel !== m) return;
-      saveJSON(sk('sealed'), seen.concat(m)); s.classList.remove('wait'); s.classList.add('stamp');
+      if ($('missionBox').hidden || st.mapSel !== m || st.mapTier !== t) return;
+      saveJSON(sk('sealed'), seen.concat(key)); s.classList.remove('wait'); s.classList.add('stamp');
       sealT = setTimeout(() => AUDIO.play('thud'), 210);
     }, 950);
   }
@@ -12674,7 +12673,6 @@
     const diff = Math.min(5, Math.ceil(m / 2)), sk0 = lossSkull(20);
     $('mMeta').innerHTML = '<span class="oWaves">' + (atk ? '<img class="chest" src="' + ICONS.chest + '" alt="">V truhlici ' + (st.chest || 0) : '<img src="' + UI_ICONS.spellHorn + '" alt="">' + missionWaves(m) + (missionWaves(m) < 5 ? ' vlny' : ' vĺn')) + '</span>' +
       '<span class="oSkulls" role="img" aria-label="Obtiažnosť ' + diff + ' z 5">' + [0, 1, 2, 3, 4].map(k => '<img src="' + sk0 + '" alt=""' + (k < diff ? '' : ' class="off"') + '>').join('') + '</span>';
-    showSeal(m, done);
     const foes = atk ? [] : [].concat(enemyIntro(m) || []), rew = m === landLast(landOfMission(m)) && landOfMission(m).reward;
     $('mNew').innerHTML = (atk ? '<span>Postav vojsko a zbúraj srdce hradu.</span>' : '') +
       foes.map(foe => '<button class="foe"><img src="' + ICONS['e_' + foe.id] + '" alt="">' + foe.name + (done ? '' : '<i>Nový!</i>') + '</button>').join('') +
@@ -12694,20 +12692,21 @@
       b.setAttribute('aria-label', tr.name + (open ? ', hviezdy ' + n + ' z 3' : ', zamknutá'));
       b.innerHTML = '<span class="mPic"><img src="' + (art.url || (art.url = art.base.toDataURL())) + '" alt=""><img class="mS" src="' + art.star.src + '" alt="">' + (open ? '' : '<img class="mL" src="' + LOCK_ART + '" alt="">') + '</span><b>' + tr.name + '</b>' +
         '<span class="mSt">' + [0, 1, 2].map(k => '<img src="' + winStar(16, k < n ? WIN_METAL[t] : WIN_GREY) + '" alt="">').join('') + '</span>';
-      { // truhlica misie pri medaile: sivá = chýbajú hviezdy, žiari = ťuk ju otvorí, otvorená = vyzdvihnutá
+      { // truhlica misie pri medaile: sivá = chýbajú hviezdy, žiari = pripravená, otvorená = vyzdvihnutá; ťuk prepne na kartu Truhlice k tejto truhlici
         const op = chestOpened(m, t), ok = chestReady(m, t), c = document.createElement('span'); c.className = 'mCh' + (op ? ' got' : ok ? ' ready' : '');
         c.innerHTML = '<img src="' + chestImg(t, op) + '" alt="' + (op ? 'truhlica otvorená' : ok ? 'truhlica pripravená' : 'truhlica za 3 hviezdy') + '">';
-        if (ok) c.addEventListener('click', ev => { ev.stopPropagation(); openChests([[m, t]]); });
+        c.addEventListener('click', ev => { ev.stopPropagation(); AUDIO.play('click'); closeMission(); chestAt = [m, t]; setTab('chests', true); }); // truhlice sa otvárajú len na Ceste truhlíc
         b.querySelector('.mPic').appendChild(c);
       }
       b.addEventListener('click', () => {
         if (!open) { toast(t === 0 ? 'Najprv dobyj predošlý hrad' : 'Najprv získaj 3 hviezdy na ' + ['medenej', 'striebornej'][t - 1] + ' medaile'); AUDIO.play('deny'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
         if (st.mapTier === t) return;
         st.mapTier = t; AUDIO.play('star' + (t + 1));
-        [...tb.children].forEach((q, k) => q.classList.toggle('sel', k === t));
+        [...tb.children].forEach((q, k) => q.classList.toggle('sel', k === t)); showSeal(m);
       });
       tb.appendChild(b);
     });
+    showSeal(m);
     $('mapPlay').textContent = atk ? 'Zaútočiť!' : 'Do boja!';
     renderOrderHeroes();
   }
@@ -12785,11 +12784,12 @@
   $('chestPop').addEventListener('click', ev => { ev.stopPropagation(); if (cpOpen && performance.now() - cpAt > 350) cpOpen(); }); // dvojitý ťuk na truhlicu v zozname ju hneď neotvorí
   $('cpOk').addEventListener('click', ev => { if (!cpOpen) { ev.stopPropagation(); closeChestPop(); } }); // zavrie ju len tlačidlo, nie ťuk vedľa
   // Cesta truhlíc zdola nahor (ako výskum): 1. misia dole, územie = karta s nadpisom hore; misie podľa území, pri každej tri truhlice; ťuk na pripravenú ju otvorí, na zamknutú otvorí misiu
+  let chestAt = null; // truhlica, na ktorú hráč ťukol v rozkaze misie: karta sa k nej posunie a truhlica zabliká
   function renderChests(keep) {
+    const at = keep ? null : chestAt; chestAt = null;
     const all = chestMap(), scr = $('chests'), top = scr.scrollTop, box = $('chestList'), rd = chestsReady(); box.innerHTML = '';
     let got = 0, focus = null; for (const k in all) got += all[k].reduce((a, b) => a + (b ? 1 : 0), 0);
     $('chestCount').textContent = 'Otvorené ' + got + ' / ' + MAX_MISSION * 3;
-    $('chestAll').hidden = rd.length < 2; $('chestAll').textContent = 'Otvoriť všetky (' + rd.length + ')';
     for (const l of LANDS.slice().reverse()) {
       const h = document.createElement('section'); h.className = 'cLand' + (st.unlocked >= l.first ? '' : ' far'); h.innerHTML = '<header>' + l.name + '</header>'; box.appendChild(h);
       for (let m = landLast(l); m >= l.first; m--) {
@@ -12808,11 +12808,12 @@
             if (!reach) { AUDIO.play('deny'); toast('Najprv dobyj predošlé misie'); return; }
             goMission(m, t);
           });
+          if (at && at[0] === m && at[1] === t) b.classList.add('hit');
           line.appendChild(b);
         }
         r.insertAdjacentHTML('beforeend', '<div class="cName"><i class="cNum">' + dispNum(m) + '</i><b>' + missionDef(m).name + '</b></div>');
         h.appendChild(r);
-        if (!focus && (rd.length ? rd[0][0] === m : m === Math.min(st.unlocked, MAX_MISSION))) focus = r;
+        if (at ? at[0] === m : !focus && (rd.length ? rd[0][0] === m : m === Math.min(st.unlocked, MAX_MISSION))) focus = r;
       }
     }
     scr.scrollTop = keep ? top : focus ? scr.scrollTop + focus.getBoundingClientRect().top - scr.getBoundingClientRect().top - scr.clientHeight * 0.55 : scr.scrollHeight;
@@ -12822,7 +12823,6 @@
     let q = t; while (q > 0 && !tierOpen(m, q)) q--;
     st.mapSel = m; st.mapTierFor = m; st.mapTier = q; AUDIO.play('click'); openMission();
   }
-  $('chestAll').addEventListener('click', () => { const L = chestsReady(); if (L.length) openChests(L); });
   const chestTab = () => setTab(mapTab === 'chests' ? (st.world ? 'world' : 'map') : 'chests');
   $('landBtn').addEventListener('click', chestTab);
   $('icoLand').src = chestImg(2);
@@ -13282,10 +13282,10 @@
     // gemy
     // komu už nič nechýba, tomu sa gemy nepredávajú – zvyšné si vymení za zlatky
     const have = gems();
-    sec('Gemy', full ? (have ? 'Všetko už máš odomknuté. Gemy si vymeň za zlatky.' : 'Všetko už máš odomknuté, gemy nepotrebuješ.') : 'Za gemy odomkneš rasy a hrdinov').id = 'shopGems';
+    sec(full && have ? 'Zlatky' : 'Gemy', full ? (have ? 'Všetko už máš odomknuté. Za gemy si kúp zlatky.' : 'Všetko už máš odomknuté, gemy nepotrebuješ.') : 'Za gemy odomkneš rasy a hrdinov').id = 'shopGems';
     const gg = grid('sGrid three');
     if (full) for (const n of [...new Set([50, 100, have])].filter(n => n && n <= have).sort((a, b) => a - b))
-      add('sGem', '<img src="' + UI_ICONS.gemPacks[n === have ? 2 : n === 50 ? 0 : 1] + '" alt=""><b>' + gemTxt(n) + '</b><small>' + (n === have ? 'všetky gemy' : 'gemov') + '</small><span class="sPrice gold"><img src="' + UI_ICONS.coinsFine + '" alt="">' + gemTxt(n * GEM_GOLD) + '</span>', () => swapGems(n), gg);
+      add('sGem', coinPile(n === have ? 6 : n === 50 ? 1 : 3) + '<b>+' + gemTxt(n * GEM_GOLD) + '</b><small>zlatiek</small><span class="sPrice gem"><img src="' + UI_ICONS.gemS + '" alt="">' + gemTxt(n) + '</span>', () => swapGems(n), gg);
     else GEM_PACKS.forEach((p, i) => add('sGem' + (p.plus ? ' best' : ''), (p.plus ? '<i class="sgPlus">+' + p.plus + ' %</i>' : '') + '<img src="' + UI_ICONS.gemPacks[i] + '" alt=""><b>' + gemTxt(p.gems) + '</b><small>' + p.name + '</small><span class="sPrice eur">' + eur(p.eur) + '</span>', () => wantGems(i), gg));
     scr.scrollTop = keep;
   }
@@ -13302,7 +13302,7 @@
       b.addEventListener('click', () => { payEur('gems' + p.gems, () => { giveGems(p.gems); buyBox(o); }); });
       card.querySelector('.sGrid').appendChild(b);
     }); else {
-      const b = document.createElement('button'); b.className = 'btn bbOk'; b.innerHTML = o.eur ? eur(o.eur) : '<img src="' + UI_ICONS.gemS + '" alt="">' + o.gems;
+      const b = document.createElement('button'); b.className = 'btn bbOk' + (o.eur ? '' : ' gem'); b.innerHTML = o.eur ? eur(o.eur) : '<img src="' + UI_ICONS.gemS + '" alt="">' + o.gems;
       b.addEventListener('click', () => {
         if (o.eur) { payEur(o.id, () => { close(); o.ok(); }); return; }
         if (gems() < o.gems) return;
@@ -13326,7 +13326,8 @@
     buyBox({ id: 'full' + Math.ceil(p), img: chestImg(2, true), cls: 'big', title: 'Kompletný balík', text: (cheap ? 'Časť hry už máš, preto platíš len za zvyšok.' : 'Všetky rasy a hrdinovia natrvalo.') + ' Jednotlivo by to stálo ' + gemTxt(gemWorth(m)) + ' gemov.', list,
       eur: p, ok: () => { addChest(BUNDLE_GOLD); giveGems(BUNDLE_GEMS); grantRace(RACES); toast('Celá hra je odomknutá. Ďakujeme!'); } });
   };
-  const swapGems = n => buyBox({ img: UI_ICONS.coinsFine, title: 'Výmena gemov', text: 'Za <b>' + gemTxt(n) + '</b> gemov dostaneš <b>' + gemTxt(n * GEM_GOLD) + '</b> zlatiek do tejto hry.', gems: n, ok: () => { addChest(n * GEM_GOLD); AUDIO.play('coin'); toast('+' + gemTxt(n * GEM_GOLD) + ' zlatiek'); shopChanged(); } });
+  const coinPile = n => '<span class="cPile">' + [[[19, 11]], [[8, 18], [30, 18], [19, 7]], [[19, 0], [8, 9], [30, 9], [-1, 20], [19, 21], [39, 20]]][n === 1 ? 0 : n === 3 ? 1 : 2].map(q => '<img src="' + UI_ICONS.coinsFine + '" alt="" style="left:' + q[0] + 'px;top:' + q[1] + 'px">').join('') + '</span>';
+  const swapGems = n => buyBox({ img: UI_ICONS.coinsFine, title: '+' + gemTxt(n * GEM_GOLD) + ' zlatiek', text: 'Zlatky dostaneš do tejto hry a zaplatíš ' + gemTxt(n) + ' gemov.', gems: n, ok: () => { addChest(n * GEM_GOLD); AUDIO.play('coin'); toast('+' + gemTxt(n * GEM_GOLD) + ' zlatiek'); shopChanged(); } });
   const wantGems = i => { const p = GEM_PACKS[i]; buyBox({ id: 'gems' + p.gems, img: UI_ICONS.gemPacks[i], cls: 'pack', title: gemTxt(p.gems) + ' gemov', text: p.name + (p.plus ? ', o ' + p.plus + ' % viac gemov za rovnaké peniaze' : ''), eur: p.eur, ok: () => { giveGems(p.gems); toast('+' + gemTxt(p.gems) + ' gemov'); } }); };
   document.querySelectorAll('.tabCard').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== mapTab) setTab(b.dataset.tab); }));
   $('heroBtn').addEventListener('click', () => setTab(mapTab === 'heroes' ? (st.world ? 'world' : 'map') : 'heroes')); // druhé ťuknutie Hrdinov zavrie
