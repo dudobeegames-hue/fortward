@@ -501,14 +501,39 @@
   const boughtHeroes = () => (loadJSON(HEROES_KEY, []) || []).filter(id => typeof id === 'string' && id !== 'king');
   const ownedHeroes = () => ['king'].concat(boughtHeroes().filter(id => HEROES[id] && heroIds().includes(id)));
   const ownsHero = id => ownedHeroes().includes(id);
-  // počas vývoja sa hrdinovia odomykajú ručne tlačidlom Odomknúť (zadarmo); cena v gemoch (price) sa zapojí, keď bude obchod
+  // ---- ceny a vlastníctvo: rasy a hrdinovia sa kupujú za gemy, gemy a kompletný balík za eurá (payEur) ----
+  const RACES_KEY = 'fortward.races', BUNDLE_EUR = 14.99;
+  const GEM_PACKS = [{ gems: 300, eur: 1.99, name: 'Hŕstka' }, { gems: 900, eur: 4.99, name: 'Kôpka', plus: 20 }, { gems: 2000, eur: 9.99, name: 'Poklad', plus: 33 }]; // plus = o koľko % viac gemov za euro než v najmenšom balíku
+  const eur = v => v.toFixed(2).replace('.', ',') + ' €', gemTxt = n => ('' + n).replace(/\B(?=(\d{3})+$)/g, ' ');
+  // platba v obchode aplikácií (Google Play, App Store) – kým nie je napojená, nákup prejde hneď a nič sa neplatí
+  const payEur = (id, done) => done();
+  // odomknuté rasy patria hráčovi; prvý raz sa doň zapíšu rasy všetkých rozohraných pozícií, aby nikto neprišiel o hru
+  function ownedRaces() {
+    let v = loadJSON(RACES_KEY, null);
+    if (!Array.isArray(v)) { v = []; for (let n = 1; n <= SLOTS; n++) { const r = loadJSON(slotKey(n, 'race'), null); if (typeof r === 'string' && !v.includes(r)) v.push(r); } saveJSON(RACES_KEY, v); }
+    return v;
+  }
+  const ownsRace = name => name === 'Ľudia' || ownedRaces().includes(name);
+  const raceState = r => ownsRace(r.name) ? 'open' : 'gem';
+  const raceHeroes = hr => HERO_IDS.filter(id => HEROES[id].price && (HEROES[id].race || 'human') === hr);
+  const raceOfHero = id => RACES.find(r => r.hr === (HEROES[id].race || 'human'));
+  const ownsHeroAny = id => boughtHeroes().includes(id); // aj hrdina rasy, za ktorú sa práve nehrá
+  const fullOwned = () => RACES.every(r => ownsRace(r.name)) && HERO_IDS.every(id => !HEROES[id].price || ownsHeroAny(id));
+  const giveGems = n => { saveJSON(GEMS_KEY, gems() + n); AUDIO.play('unlock'); updateGems(); };
+  function shopChanged() { updateGems(); if (mapTab === 'heroes') renderHeroes(); if (mapTab === 'shop') renderShop(); if (!$('title').hidden) raceGo(raceCur); }
+  function grantRace(list) { // rasa aj s jej hrdinami
+    heroesSeen();
+    saveJSON(RACES_KEY, [...new Set(ownedRaces().concat(list.map(r => r.name)))]);
+    saveJSON(HEROES_KEY, [...new Set(boughtHeroes().concat(...list.map(r => raceHeroes(r.hr))))]);
+    AUDIO.play('unlock'); shopChanged();
+  }
   function buyHero(id) {
     const h = HEROES[id];
-    if (!h || ownsHero(id)) return;
+    if (!h || ownsHeroAny(id)) return;
     heroesSeen(); // zapamätá doterajších, aby sa leskol len nový
     saveJSON(HEROES_KEY, boughtHeroes().concat(id)); // hrdinovia druhej rasy v zozname ostanú
     AUDIO.play('unlock'); toast(h.name + (h.fem ? ' sa pridala' : ' sa pridal') + ' k tvojim hrdinom');
-    updateGems(); if (mapTab === 'heroes') renderHeroes(); if (mapTab === 'shop') renderShop();
+    shopChanged();
   }
   const updateGems = () => { const g = document.querySelector('#gemBox span'); if (g) g.textContent = gems(); const h = document.querySelector('#gemCap span'); if (h) h.textContent = shortNum(gems()); };
   const shortNum = n => n < 1e4 ? '' + n : n < 1e6 ? Math.floor(n / 1000) + 'k' : Math.floor(n / 1e5) / 10 + 'M'; // veľké čísla v hornom paneli skrátene
@@ -986,6 +1011,7 @@
     Object.assign(meta.perks, loadJSON(sk('perks9'), {})); // sieň s 9 úrovňami; staré bonusy (sk 'perks') sa nepreberú – hviezdy sa vrátia
     for (const k in meta.perks) if (!PERKS.some(p => p.id === k)) delete meta.perks[k];
     st.race = loadJSON(sk('race'), 'Ľudia'); applyRace();
+    if (!ownsRace(st.race)) saveJSON(RACES_KEY, ownedRaces().concat(st.race)); // rozohraná rasa sa nikdy nezamkne
     st.chest = Math.max(0, Math.round(loadJSON(sk('chest'), 0)) || 0); // truhlica zlatiek na útok na hrad (pozícia = jedna rasa)
     st.hero = null; setActiveHero(loadJSON(sk('hero'), 'king'));
     Object.assign(stats, { kills: 0, builds: 0, bosses: 0, orcKings: 0, perfect: 0, maxGold: 0 }, loadJSON(sk('stats'), {}));
@@ -10540,12 +10566,12 @@
     }
     renderMapHead();
   }
-  // horný riadok mapy: všetko, čo sa zbiera – zlatky, gemy, banky a erby; percentá dobytého sveta sú pod ním (len na mapách)
+  // horný riadok mapy: všetko, čo sa zbiera – zlatky, banky, erby a gemy; percentá dobytého sveta sú pod ním (len na mape sveta)
   function renderMapHead() {
     updateChest();
     updateGems(); $('flaskCap').querySelector('span').textContent = st.flasks;
-    $('crestCap').innerHTML = crestTag(Math.max(0, crestsFree()), 14);
-    $('pctBox').hidden = mapTab !== 'map' && mapTab !== 'world';
+    $('crestCap').innerHTML = crestTag(Math.max(0, crestsFree()), 22);
+    $('pctBox').hidden = mapTab !== 'world';
     $('heroLvl').textContent = kingMeta.lvl; // úroveň nasadeného hrdinu
     $('pctBox').querySelector('span').textContent = worldPct();
   }
@@ -11241,7 +11267,7 @@
       charge: 'sp_charge', hide: 'sp_hide', feast: 'sp_feast', swarm: 'sp_swarm', drain: 'sp_drain', undying: 'sp_undying', reap: 'sp_reap', oath: 'sp_oath', banner: 'sp_banner', sand: 'sp_sand', bless: 'sp_bless', wrath: 'sp_wrath', stomp: 'sp_stomp', stone: 'sp_stone', sink: 'sp_sink', eye: 'sp_eye', judge: 'sp_judge', chain: 'sp_chain', gale: 'sp_gale', moon: 'sp_moon', rebirth: 'sp_rebirth', roots: 'sp_roots', thorns: 'sp_thorns', grasp: 'sp_grasp', fan: 'sp_fan', snare: 'sp_snare', hunt: 'sp_hunt',
       crag: 'sp_crag', rampart: 'sp_rampart', skin: 'sp_skin', boiler: 'sp_boiler', fist: 'sp_fist', magnet: 'sp_magnet', snow: 'sp_snow', ward: 'sp_ward', boulder: 'sp_boulder' };
     document.querySelectorAll('.spell').forEach(b => { b.querySelector('img').src = ICONS[SPI[b.dataset.spell]]; });
-    ICONS.gem = spriteURL(SPR.gem[0], 4);
+    ICONS.gem = UI_ICONS.gemS;
     ICONS.chest = spriteURL(SPR.chest[0], 4);
     document.querySelectorAll('img.chest').forEach(i => { i.src = ICONS.chest; });
     document.querySelectorAll('img.coin').forEach(i => { i.src = ICONS.coin; });
@@ -12732,7 +12758,7 @@
     const t = Math.max(...list.map(q => q[1])), n = list.length, sum = takeChests(list), box = $('chestPop'), im = $('cpImg'), L = [];
     if (sum.crests) L.push('<img src="' + crestArt(28) + '" alt=""><b>+' + sum.crests + '</b><small>' + crestTxt(sum.crests).replace(/^\d+ /, '') + '</small>');
     if (sum.fl) L.push('<img src="' + UI_ICONS.flask + '" alt=""><b>+' + sum.fl + '</b><small>' + flaskTxt(sum.fl).replace(/^\d+ /, '') + '</small>');
-    if (sum.gems) L.push('<img src="' + ICONS.gem + '" alt=""><b>+' + sum.gems + '</b><small>gemov</small>');
+    if (sum.gems) L.push('<img src="' + UI_ICONS.gemL + '" alt=""><b>+' + sum.gems + '</b><small>gemov</small>');
     if (sum.gold) L.push('<img src="' + UI_ICONS.coinsFine + '" alt=""><b>+' + sum.gold + '</b><small>zlatiek</small>');
     $('cpTitle').textContent = n > 1 ? 'Otvorené truhlice: ' + n : ['Medená', 'Strieborná', 'Zlatá'][t] + ' truhlica';
     $('cpRays').src = winRays(WIN_METAL[t][2]); im.src = chestImg(t);
@@ -12872,9 +12898,9 @@
       if (!ownsHero(id)) {
         const c = document.createElement('div'); c.className = 'hero locked';
         c.innerHTML = '<img src="' + heroIcon(id) + '" alt=""><b>' + h.name + '</b><small>' + h.desc + '</small>';
-        const bb = document.createElement('button'); bb.className = 'btn up buy';
-        bb.textContent = 'Odomknúť';
-        bb.addEventListener('click', () => buyHero(id));
+        const bb = document.createElement('button'); bb.className = 'sPrice gem hBuy';
+        bb.innerHTML = '<img src="' + UI_ICONS.gemS + '" alt="">' + h.price;
+        bb.addEventListener('click', () => { AUDIO.play('click'); wantHero(id); });
         c.appendChild(bb); list.appendChild(c);
         continue;
       }
@@ -13215,36 +13241,82 @@
     if (scroll) { const el = list.querySelector('.resCard.cur'); scr.scrollTop = el ? Math.max(0, el.offsetTop + el.offsetHeight - scr.clientHeight + 72) : scr.scrollHeight; } // spodok karty nad kartami záložiek // otvorí sa pri aktuálnej karte (I je dole)
     else scr.scrollTop = keep;
   }
-  // ---- Nákupy: odomknutie rás, hrdinov alebo všetkého naraz (platby cez obchod aplikácií prídu neskôr) ----
+  // ---- Nákupy: kompletný balík (eurá), rasy a hrdinovia (gemy), balíky gemov (eurá) ----
   function renderShop() {
-    const list = $('shopList'); list.innerHTML = '';
-    const sec = t => { const h = document.createElement('div'); h.className = 'shopSec'; h.textContent = t; list.appendChild(h); };
-    // počas vývoja: namiesto ceny tlačidlo Odomknúť (zadarmo); rasy okrem ľudí ešte nie sú hrateľné
-    const item = (cls, img, name, desc, label, onClick) => {
-      const r = document.createElement('div'); r.className = 'shopItem' + (cls ? ' ' + cls : '');
-      r.innerHTML = img + '<div class="info"><b>' + name + '</b><small>' + desc + '</small></div>';
-      const b = document.createElement('button'); b.className = 'btn up';
-      b.textContent = label; b.disabled = !onClick;
-      if (onClick) b.addEventListener('click', onClick);
-      r.appendChild(b); list.appendChild(r);
+    const list = $('shopList'), scr = $('shop'), keep = scr.scrollTop; list.innerHTML = '';
+    const add = (cls, html, onClick, to) => {
+      const b = document.createElement('button'); b.className = cls; b.innerHTML = html;
+      if (onClick) b.addEventListener('click', () => { AUDIO.play('click'); onClick(); }); else b.disabled = true;
+      (to || list).appendChild(b); return b;
     };
-    const lockedHeroes = heroIds().filter(x => !ownsHero(x));
-    item('bundle shine', '<img src="' + UI_ICONS.chest + '" alt="">', 'Kompletný balík', 'Odomkne všetkých hrdinov naraz (rasy pribudnú, keď budú hrateľné)',
-      lockedHeroes.length ? 'Odomknúť' : 'Odomknuté', lockedHeroes.length ? () => lockedHeroes.forEach(buyHero) : null);
-    sec('Rasy');
-    for (const r of RACES.filter(x => x.state !== 'open'))
-      item('', '<img src="' + crestURL(r) + '" alt="">', r.name, r.desc + ' Pripravujeme.', 'Čoskoro', null); // erb národa
-    sec('Hrdinovia');
-    for (const id of heroIds().filter(x => HEROES[x].price)) {
-      const h = HEROES[id], own = ownsHero(id);
-      item('', '<img src="' + heroIcon(id) + '" alt="">', h.name, h.desc, own ? (h.fem ? 'Odomknutá' : 'Odomknutý') : 'Odomknúť', own ? null : () => buyHero(id));
+    const sec = (t, note) => { const h = document.createElement('div'); h.className = 'shopSec'; h.innerHTML = '<b>' + t + '</b>' + (note ? '<small>' + note + '</small>' : ''); list.appendChild(h); return h; };
+    const grid = cls => { const g = document.createElement('div'); g.className = cls; list.appendChild(g); return g; };
+    const done = t => '<span class="sPrice own">✓ ' + t + '</span>', gemP = n => '<span class="sPrice gem"><img src="' + UI_ICONS.gemS + '" alt="">' + n + '</span>';
+    // kompletný balík
+    const full = fullOwned();
+    add('sBundle' + (full ? ' own' : ' shine'), '<img class="sbImg" src="' + chestImg(2, true) + '" alt=""><b>Kompletný balík</b><small>Celá hra naraz: všetky rasy aj všetci hrdinovia</small>' +
+      '<span class="sbCrests">' + RACES.map(r => '<img src="' + crestURL(r) + '" alt="' + r.name + '">').join('') + '</span>' +
+      (full ? done('Odomknuté') : '<span class="sPrice eur">' + eur(BUNDLE_EUR) + '</span>'), full ? null : wantBundle);
+    // rasy: v cene sú aj obaja hrdinovia rasy
+    sec('Rasy', 'Nová kampaň, vojsko, stavby aj hrdinovia rasy');
+    for (const r of RACES.filter(x => x.price)) {
+      const own = ownsRace(r.name);
+      add('sRow' + (own ? ' own' : ''), '<img class="srCrest" src="' + crestURL(r) + '" alt=""><span class="info"><b>' + r.name + '</b><small>' + r.desc + '</small><span class="srHeroes">' +
+        raceHeroes(r.hr).map(id => '<img src="' + heroIcon(id) + '" alt="' + HEROES[id].name + '">').join('') + '<i>' + (own ? '' : '+ 2 hrdinovia') + '</i></span></span>' + (own ? done('Tvoja') : gemP(r.price)), own ? null : () => wantRace(r));
     }
+    // hrdinovia jednotlivo: len rasy, za ktoré sa už dá hrať (ostatní prídu so svojou rasou); práve hraná rasa je prvá
+    const cur = heroIds().filter(id => HEROES[id].price), rest = HERO_IDS.filter(id => HEROES[id].price && !cur.includes(id) && !ownsHeroAny(id) && ownsRace(raceOfHero(id).name));
+    sec('Hrdinovia', 'Do každej vlny pošleš jedného z nich');
+    const hg = grid('sGrid');
+    for (const id of cur.concat(rest)) {
+      const h = HEROES[id], own = ownsHeroAny(id);
+      add('sHero' + (own ? ' own' : ''), '<img class="shCrest" src="' + crestURL(raceOfHero(id)) + '" alt=""><img class="shPic" src="' + heroIcon(id) + '" alt=""><b>' + h.name + '</b>' + (own ? done(h.fem ? 'Tvoja' : 'Tvoj') : gemP(h.price)), own ? null : () => wantHero(id), hg);
+    }
+    // gemy
+    sec('Gemy', 'Za gemy odomkneš rasy a hrdinov').id = 'shopGems';
+    const gg = grid('sGrid three');
+    GEM_PACKS.forEach((p, i) => add('sGem' + (p.plus ? ' best' : ''), (p.plus ? '<i class="sgPlus">+' + p.plus + ' %</i>' : '') + '<img src="' + UI_ICONS.gemPacks[i] + '" alt=""><b>' + gemTxt(p.gems) + '</b><small>' + p.name + '</small><span class="sPrice eur">' + eur(p.eur) + '</span>', () => wantGems(i), gg));
+    scr.scrollTop = keep;
   }
+  // okno nákupu: obrázok, čo hráč dostane, a tlačidlo s cenou; keď gemy nestačia, ponúkne rovno balíky gemov
+  function buyBox(o) {
+    const box = $('buyBox'), card = $('buyCard'), close = () => { box.hidden = true; }, short = o.gems ? o.gems - gems() : 0;
+    card.innerHTML = '<img class="bbImg ' + (o.cls || '') + '" src="' + o.img + '" alt=""><h2>' + o.title + '</h2>' + (o.text ? '<p>' + o.text + '</p>' : '') +
+      (o.list ? '<ul>' + o.list.map(l => '<li><img src="' + l[0] + '" alt=""><span>' + l[1] + '</span></li>').join('') + '</ul>' : '') +
+      (o.gems ? '<div class="bbHave">Máš <img src="' + UI_ICONS.gemS + '" alt=""><b>' + gems() + '</b>' + (short > 0 ? ' · chýba ti <img src="' + UI_ICONS.gemS + '" alt=""><b class="no">' + short + '</b>' : '') + '</div>' : '') +
+      (short > 0 ? '<div class="sGrid three"></div>' : '') + (o.eur || short > 0 ? '<small class="bbTest">Skúšobná verzia: nič sa neplatí</small>' : '') + '<div class="row"><button class="btn bbNo">Zavrieť</button></div>';
+    const row = card.querySelector('.row');
+    if (short > 0) GEM_PACKS.forEach((p, i) => { // po doplnení gemov sa okno otvorí znova, už s cenou
+      const b = document.createElement('button'); b.className = 'sGem'; b.innerHTML = '<img src="' + UI_ICONS.gemPacks[i] + '" alt=""><b>' + gemTxt(p.gems) + '</b><span class="sPrice eur">' + eur(p.eur) + '</span>';
+      b.addEventListener('click', () => { payEur('gems' + p.gems, () => { giveGems(p.gems); buyBox(o); }); });
+      card.querySelector('.sGrid').appendChild(b);
+    }); else {
+      const b = document.createElement('button'); b.className = 'btn bbOk'; b.innerHTML = o.eur ? eur(o.eur) : '<img src="' + UI_ICONS.gemS + '" alt="">' + o.gems;
+      b.addEventListener('click', () => {
+        if (o.eur) { payEur(o.id, () => { close(); o.ok(); }); return; }
+        if (gems() < o.gems) return;
+        close(); saveJSON(GEMS_KEY, gems() - o.gems); o.ok(); updateGems();
+      });
+      row.appendChild(b);
+    }
+    card.querySelector('.bbNo').onclick = () => { AUDIO.play('click'); close(); };
+    box.onclick = ev => { if (ev.target === box) close(); };
+    box.hidden = false;
+  }
+  const heroLi = id => [heroIcon(id), '<b>' + HEROES[id].name + '</b> – ' + HEROES[id].desc.split('. ')[0].replace(/\.$/, '')];
+  const wantHero = id => { const h = HEROES[id]; buyBox({ img: heroIcon(id), title: h.name, text: h.desc, list: h.powers.map(p => [ICONS[POWER_INFO[p].icon], '<b>' + POWER_INFO[p].name + '</b>']), gems: h.price, ok: () => buyHero(id) }); };
+  const wantRace = r => buyBox({ img: crestURL(r), cls: 'crest', title: r.name, text: r.desc + ' Vlastná kampaň, vojsko a stavby, vládca zadarmo a k nemu:', list: raceHeroes(r.hr).map(heroLi), gems: r.price, ok: () => { grantRace([r]); const one = r.hr === 'desert'; toast(r.name + (one ? ' je tvoj!' : ' sú tvoji!') + ($('title').hidden ? ' Novú hru za ' + (one ? 'neho' : 'nich') + ' začneš na voľnej pozícii v menu.' : '')); } });
+  const wantBundle = () => buyBox({ id: 'full', img: chestImg(2, true), cls: 'big', title: 'Kompletný balík', text: 'Celá hra naraz a natrvalo, na všetkých pozíciách.', list: [
+    [crestURL(RACES[1]), '<b>' + RACES.filter(r => r.price).length + ' rás</b> k ľuďom: ' + RACES.filter(r => r.price).map(r => r.name).join(', ')],
+    [heroIcon('paladin'), '<b>' + HERO_IDS.filter(id => HEROES[id].price).length + ' hrdinov</b>: dvaja ku každej rase'],
+    [UI_ICONS.gemS, 'Jednotlivo by to stálo <b>' + gemTxt(RACES.reduce((a, r) => a + (r.price || 0), 0) + raceHeroes('human').reduce((a, id) => a + HEROES[id].price, 0)) + ' gemov</b>']],
+    eur: BUNDLE_EUR, ok: () => { grantRace(RACES); toast('Celá hra je odomknutá. Ďakujeme!'); } });
+  const wantGems = i => { const p = GEM_PACKS[i]; buyBox({ id: 'gems' + p.gems, img: UI_ICONS.gemPacks[i], cls: 'pack', title: gemTxt(p.gems) + ' gemov', text: p.name + (p.plus ? ', o ' + p.plus + ' % viac gemov za rovnaké peniaze' : ''), eur: p.eur, ok: () => { giveGems(p.gems); toast('+' + gemTxt(p.gems) + ' gemov'); } }); };
   document.querySelectorAll('.tabCard').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab !== mapTab) setTab(b.dataset.tab); }));
   $('heroBtn').addEventListener('click', () => setTab(mapTab === 'heroes' ? (st.world ? 'world' : 'map') : 'heroes')); // druhé ťuknutie Hrdinov zavrie
   $('trophyBtn').addEventListener('click', () => setTab(mapTab === 'trophies' ? (st.world ? 'world' : 'map') : 'trophies')); // druhé ťuknutie Trofeje zavrie
-  $('flaskCap').querySelector('img').src = UI_ICONS.flaskS; $('icoCoins').src = UI_ICONS.coinsFine;
-  $('gemCap').addEventListener('click', () => toast('Gemy: za hrdinov v obchode. Sú aj vo veľkých truhliciach na konci území.'));
+  $('flaskCap').querySelector('img').src = UI_ICONS.flaskM; $('gemCap').querySelector('img').src = UI_ICONS.gem; $('icoCoins').src = UI_ICONS.coinsFine;
+  $('gemCap').addEventListener('click', () => { if (mapTab !== 'shop') setTab('shop'); $('shop').scrollTop = 1e5; }); // plusko pri gemoch otvorí Nákupy rovno pri balíkoch gemov (sú na konci)
   $('flaskCap').addEventListener('click', () => toast('Banky: spolu so zlatkami za ne skúmaš. Sú v truhliciach za misie.'));
   $('crestCap').addEventListener('click', () => toast('Erby: na trvalé bonusy v Kráľovskej sieni. Sú v truhliciach za misie.'));
   $('pctBox').addEventListener('click', () => toast('Dobyté územia v celom svete'));
@@ -13441,17 +13513,17 @@
   $('langBtn').addEventListener('click', () => setSettings('lang'));
   $('setBack').addEventListener('click', () => setSettings(setView === 'lang' ? 'main' : 'closed'));
   syncSound();
-  $('gemBox').addEventListener('click', () => toast('Obchod s gemami pripravujeme'));
+  $('gemBox').addEventListener('click', () => toast('Gemy: odomkneš za ne rasy a hrdinov. Kúpiš ich v Nákupoch.'));
   $('chestBox').addEventListener('click', () => toast('Zlatky: na výskum, hrdinov a vojsko pri útoku na hrad. Získaš ich v misiách.'));
 
   // 6 hrateľných národov (Roj je len príbehový nepriateľ); erb = img/erby/<key>.png, zavesí sa na podstavec na miesto CREST_AT (tools/menu_crests.py)
   const RACES = [
-    { name: 'Ľudia',      key: 'ludia',     state: 'open',            desc: 'Rytieri, kamenné hradby a odvážni hrdinovia.',  perks: ['hradby', 'rytieri', 'hrdinovia'] },
-    { name: 'Orkovia',    key: 'orkovia',   state: 'open',            desc: 'Surová sila a nekonečné hordy.',                 perks: ['sila', 'hordy', 'besnenie'] },
-    { name: 'Púštny ľud', key: 'pustny',    state: 'open',                  desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
-    { name: 'Elfovia',    key: 'elfovia',   state: 'open',            desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
-    { name: 'Nemŕtvi',    key: 'nemrtvi',   state: 'open',            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
-    { name: 'Trpaslíci',  key: 'severania', state: 'open',            desc: 'Severskí baníci a kováči, čo vládnu pod horou.',  perks: ['runy', 'vyhne', 'mráz'] },
+    { name: 'Ľudia',      key: 'ludia',     hr: 'human',            desc: 'Rytieri, kamenné hradby a odvážni hrdinovia.',  perks: ['hradby', 'rytieri', 'hrdinovia'] },
+    { name: 'Orkovia',    key: 'orkovia',   hr: 'orc', price: 800,            desc: 'Surová sila a nekonečné hordy.',                 perks: ['sila', 'hordy', 'besnenie'] },
+    { name: 'Púštny ľud', key: 'pustny',    hr: 'desert', price: 800,                  desc: 'Kočovníci púšte a chrámy starých bohov slnka.',  perks: ['slnko', 'piesok', 'oázy'] },
+    { name: 'Elfovia',    key: 'elfovia',   hr: 'elf', price: 800,            desc: 'Presní lukostrelci a lesná mágia.',              perks: ['lukostrelci', 'mágia', 'lesy'] },
+    { name: 'Nemŕtvi',    key: 'nemrtvi',   hr: 'undead', price: 800,            desc: 'Padlí kostlivci vstávajú znova do boja.',        perks: ['oživovanie', 'kliatby', 'strach'] },
+    { name: 'Trpaslíci',  key: 'severania', hr: 'nordic', price: 800,            desc: 'Severskí baníci a kováči, čo vládnu pod horou.',  perks: ['runy', 'vyhne', 'mráz'] },
   ];
   const CREST_AT = {"ludia": [27, 23], "orkovia": [24, 23], "nemrtvi": [24, 23], "elfovia": [27, 23], "pustny": [27, 23], "severania": [27, 23]}; // ľavý horný roh erbu na podstavci 122x132 (tools/menu_crests.py, stand.json)
   const crestURL = r => 'img/erby/' + r.key + '.png';
@@ -13602,7 +13674,7 @@
       raceStand.innerHTML = '<img class="rBase" src="img/erby/stand.png" alt="">' +
         '<img class="rChain" src="' + FINE_ICONS.lock + '" alt="" style="left:106px;top:113px;width:32px;height:32px"><div class="rName"></div>';
       raceCrests = RACES.map((r, i) => {
-        const c = document.createElement('img'); c.className = 'rCrest' + (r.state === 'open' ? '' : ' lk'); c.alt = '';
+        const c = document.createElement('img'); c.className = 'rCrest' + (raceState(r) === 'open' ? '' : ' lk'); c.alt = '';
         const [cx, cy] = CREST_AT[r.key];
         c.style.left = cx * 2 + 'px'; c.style.top = cy * 2 + 'px';
         c.onload = () => { c.style.width = c.naturalWidth * 2 + 'px'; c.style.height = c.naturalHeight * 2 + 'px'; };
@@ -13626,22 +13698,21 @@
       c.style.opacity = far ? 0 : 1;
       c.style.zIndex = o ? 1 : 5;
       c.style.pointerEvents = far ? 'none' : '';
-      c.classList.toggle('side', !!o); c.classList.toggle('mid', !o); c.classList.toggle('lk', RACES[j].state !== 'open');
+      c.classList.toggle('side', !!o); c.classList.toggle('mid', !o); c.classList.toggle('lk', raceState(RACES[j]) !== 'open');
     });
     if (raceGo.ready) { // pri prepínaní zámok zhasne a znova sa ukáže, až keď erb dorazí na podstavec
       raceStand.classList.add('swap'); clearTimeout(raceGo.t);
-      raceGo.t = setTimeout(() => { raceStand.classList.toggle('lockd', RACES[raceCur].state !== 'open'); raceStand.classList.remove('swap'); }, 300);
-    } else { raceStand.classList.toggle('lockd', r.state !== 'open'); raceGo.ready = true; }
+      raceGo.t = setTimeout(() => { raceStand.classList.toggle('lockd', raceState(RACES[raceCur]) !== 'open'); raceStand.classList.remove('swap'); }, 300);
+    } else { raceStand.classList.toggle('lockd', raceState(r) !== 'open'); raceGo.ready = true; }
     raceStand.querySelector('.rName').textContent = r.name;
     [...$('raceDots').children].forEach((d, j) => d.classList.toggle('on', j === raceCur));
     const pk = $('racePick');
-    pk.className = r.state === 'open' ? '' : r.state;
-    pk.innerHTML = r.state === 'open' ? 'Vybrať' : r.state === 'soon' ? 'Čoskoro' : '<img src="' + ICONS.gem + '" alt="">' + r.price;
+    pk.className = raceState(r) === 'open' ? '' : 'gem';
+    pk.innerHTML = raceState(r) === 'open' ? 'Vybrať' : 'Odomknúť <img src="' + UI_ICONS.gemS + '" alt="">' + r.price;
   }
   function pickRace() {
     const r = RACES[raceCur];
-    if (r.state === 'soon') { toast(r.name + ': čoskoro, prídu v aktualizácii'); AUDIO.play('deny'); return; }
-    if (r.state === 'gem') { toast('Odomykanie za gemy pripravujeme'); AUDIO.play('deny'); return; }
+    if (raceState(r) !== 'open') { AUDIO.play('click'); wantRace(r); return; } // zamknutá rasa: okno nákupu
     AUDIO.play('click');
     raceStand.classList.add('chosen'); // erb sa rozžiari
     afterPress($('racePick'), () => { raceStand.classList.remove('chosen'); saveJSON(sk('race'), r.name); st.race = r.name; applyRace(); saveProgress(); showMap(); });

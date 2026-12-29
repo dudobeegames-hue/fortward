@@ -181,6 +181,32 @@ const UI_ICONS = (() => {
     for (let k = 0; k < q + 1; k++) put(Math.floor(cx - R * 0.5) - (k > 1 ? 1 : 0), Math.floor(cy - R * 0.05) + k, '#ffffff');
     if (R > 6) for (const [x, y] of [[0.3, 0.1], [0.05, 0.45], [0.4, 0.5]]) put(Math.floor(cx + x * R), Math.floor(cy + y * R), LQ[4]);
   });
+  // gem: vybrúsený modrý kameň – vrchná plocha, bočné plôšky koruny a tri plôšky zbiehajúce sa do hrotu
+  const gemPut = (put, w, h, ox = 0, oy = 0) => {
+    const G = ['#1a3a9c', '#2a62d8', '#4a94f8', '#8cc8ff', '#e4f6ff'], cr = Math.round(h * 0.36), cx = w / 2, R = w / 2 - 1;
+    for (let y = 1; y < h - 1; y++) {
+      const up = y < cr, k = up ? (y - 0.5) / (cr - 1) : (y - cr + 0.5) / (h - 1 - cr), half = R * (up ? 0.62 + 0.38 * k : 1 - k);
+      for (let x = 1; x < w - 1; x++) {
+        const dx = x + 0.5 - cx; if (Math.abs(dx) > Math.max(half, 0.6)) continue;
+        const u = dx / Math.max(half, 0.6), tb = up ? 0.62 - 0.3 * k : 0; // stredná plocha koruny sa nadol zužuje
+        put(ox + x, oy + y, y === cr ? G[u < 0.3 ? 4 : 3] : up ? (y === 1 ? G[4] : Math.abs(dx) < R * tb ? G[u < 0 ? 4 : 3] : G[dx < 0 ? 3 : 1]) : u < -0.42 ? G[2] : u < 0.36 ? G[u < -0.05 ? 3 : 2] : G[u < 0.75 ? 1 : 0]);
+      }
+    }
+  };
+  const gemArt = (w, h) => fine(w, h, put => gemPut(put, w, h));
+  // balíky gemov do Nákupov: kôpka z viacerých kameňov, každý má tmavý obrys, ktorý ho oddelí od kameňov za ním
+  const gemPile = (w, h, list) => fine(w, h, put => {
+    for (const [x, y, gw, gh] of list) {
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) gemPut((px, py) => put(px, py, PAL.K), gw, gh, x + dx, y + dy);
+      gemPut(put, gw, gh, x, y);
+    }
+  });
+  const gemPacks = [
+    gemPile(64, 46, [[13, 20, 20, 19], [32, 21, 18, 17], [20, 26, 22, 20]]),
+    gemPile(64, 46, [[23, 4, 20, 19], [11, 13, 20, 19], [34, 13, 20, 19], [22, 14, 22, 21], [5, 25, 20, 19], [40, 26, 19, 18], [15, 26, 20, 19], [29, 25, 22, 20]]),
+    gemPile(64, 46, [[22, 0, 20, 19], [11, 6, 20, 19], [34, 6, 20, 19], [22, 8, 22, 21], [3, 15, 20, 19], [42, 15, 20, 19], [13, 16, 21, 20], [31, 16, 21, 20], [0, 26, 19, 18], [46, 26, 18, 18], [8, 27, 20, 19], [36, 27, 20, 19], [20, 23, 24, 23]]),
+  ];
+  const gem = gemArt(24, 22), gemS = gemArt(16, 16), gemL = gemArt(34, 32);
   const flask = flaskArt(26, 32, 11), flaskS = flaskArt(14, 18, 5.6);
   const STARF = ['#22408c', '#3c64c8', '#5c8ce0', '#88b4ff', '#b4d2ff', '#dcecff', '#ffffff']; // bledomodrá hviezda
   const starAt = v => STARF[Math.max(0, Math.min(6, Math.round(v)))];
@@ -1125,6 +1151,6 @@ const UI_ICONS = (() => {
 
   // papier a tyče zvitku sa pre rovnakú veľkosť kreslia len raz (menu sa otvára opakovane)
   const memo = fn => { const m = new Map(); return (...a) => { const k = a.join('x'); if (!m.has(k)) m.set(k, fn(...a)); return m.get(k); }; };
-  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, flask, flaskS, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, spellCrag, spellRampart, spellSkin, spellBoiler, spellFist, spellMagnet, spellSnow, spellWard, spellBoulder, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
+  return { scrollArt: scrollArtOk, pix, music, sound, plus, home, hall, trophy, star, coinsFine, flask, flaskS, flaskM: flaskArt(20, 26, 8.6), gem, gemS, gemL, gemPacks, starFine, swords, shieldDefend, chest, spellVolley, spellFire, spellFrost, spellBolt, spellHorn, spellShield, spellHeal, spellFirewall, spellTeleport, spellRage, spellRoar, spellAxe, spellTotem, spellPoison, spellHex, spellCharge, spellHide, spellFeast, spellCurse, spellGuard, spellDread, spellSwarm, spellDrain, spellUndying, spellReap, spellOath, spellBanner, spellSand, spellBless, spellWrath, spellStomp, spellStone, spellSink, spellEye, spellJudge, spellChain, spellGale, spellMoon, spellRebirth, spellRoots, spellThorns, spellGrasp, spellFan, spellSnare, spellHunt, spellCrag, spellRampart, spellSkin, spellBoiler, spellFist, spellMagnet, spellSnow, spellWard, spellBoulder, scrollPaper: memo(scrollPaper), scrollRod: memo(scrollRod), scrollTag, flags, langs,
     actDown, actRepair, actSpec, homeTab, tierStars, endless, mapPaper, mapPaperOn };
 })();

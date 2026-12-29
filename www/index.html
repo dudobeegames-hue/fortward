@@ -125,7 +125,6 @@
   img.chest { width: 22px; height: 22px; image-rendering: pixelated; }
   .chestGain { display: inline-flex; align-items: center; gap: 6px; font-size: 26px; font-weight: 700; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
   .chestGain img.chest { width: 33px; height: 33px; }
-  #chestBox { gap: 5px; font-weight: 700; color: var(--gold); }
   #goldTxt { color: var(--gold); }
 
 
@@ -670,37 +669,37 @@
   /* ---- Mapa ostrova ---- */
   #map { position: absolute; inset: 0; pointer-events: none; }
   #map > * { pointer-events: auto; }
-  /* horný riadok: úzky pás, ktorý sa vľavo pod okienkom hrdinu šikmo rozšíri nadol (tvar = výrez, tmavý lem je spodná vrstva o 3 px väčšia) */
+  /* horný riadok: rovný pás, cez ktorého spodok presahuje okienko hrdinu; vpravo štítky s tým, čo hráč zbiera */
   .mapHead {
-    --st: env(safe-area-inset-top); --thin: calc(var(--st) + 46px); /* výška úzkeho pásu */
-    position: absolute; left: 0; right: 0; top: 0; z-index: 9; box-sizing: border-box; height: calc(var(--st) + 94px);
-    padding: calc(var(--st) + 6px) 7px 0 10px;
-    display: flex; align-items: flex-start; gap: 4px; pointer-events: none;
+    --st: env(safe-area-inset-top); --thin: calc(var(--st) + 46px); /* výška pásu */
+    position: absolute; left: 0; right: 0; top: 0; z-index: 9; box-sizing: border-box; height: var(--thin);
+    padding: calc(var(--st) + 6px) 10px 0;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 13px; pointer-events: none;
   }
   #map > .mapHead { pointer-events: none; }
   .mapHead > * { pointer-events: auto; position: relative; }
   /* obrys ako spodný panel kariet: tmavá linka 3 px a hneď za ňou jemný svetlý prúžok 2 px; tri vrstvy toho istého tvaru (lem, prúžok, výplň) */
   .mapHead::before, .mapHead::after, .mapHead > .headHi { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-  .mapHead::before { background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% var(--thin), 134px var(--thin), 100px 100%, 0 100%); }
-  .mapHead > .headHi { background: #2d3743;
-    clip-path: polygon(0 0, 100% 0, 100% calc(var(--thin) - 3px), 132px calc(var(--thin) - 3px), 98px calc(100% - 3px), 0 calc(100% - 3px)); }
-  .mapHead::after { background: linear-gradient(#222c39, #18202b);
-    clip-path: polygon(0 0, 100% 0, 100% calc(var(--thin) - 5px), 131px calc(var(--thin) - 5px), 97px calc(100% - 5px), 0 calc(100% - 5px)); }
-  /* zlatky a hviezdy: podlhovasté kapsuly, jemná ikonka je celá vnútri vľavo a v strede výšky, číslo vpravo (rovnaké písmo ako percentá) */
-  .capsule { flex: 0 1 100px; min-width: 62px; height: 28px; margin-top: 2px; box-sizing: border-box; border-radius: 999px;
-    display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 11px 0 4px;
-    background: linear-gradient(#121b27, #1c2736); border: 2px solid var(--ink); box-shadow: 0 0 0 1px #324968, inset 0 2px 3px rgba(0,0,0,.6);
-    font-size: 13px; font-weight: 700; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .capsule img { display: block; flex: 0 0 auto; image-rendering: pixelated; }
-  #icoCoins { width: 26px; height: 24px; transform: translateY(-3px); } /* kôpka je v kresbe nižšie (hore má voľné riadky) – posun do stredu kapsuly */
-  /* zlatky, gemy, banky a erby: štyri tesné kapsuly, ktoré sa zmestia aj na 360 bodov široký mobil */
-  .mapHead .capsule { flex: 1 1 auto; min-width: 0; padding: 0 6px 0 3px; gap: 3px; font-size: 12px; cursor: pointer; }
-  .mapHead #icoCoins { width: 20px; height: 18px; transform: translateY(-2px); }
-  #gemCap, #flaskCap, #crestCap { color: #fff; }
-  #flaskCap img { width: 14px; height: 18px; }
-  .mapHead #gemCap img { width: 15px; height: 15px; margin: 0; }
-  #crestCap { padding: 0 7px 0 4px; } #crestCap .crest { flex: 1; justify-content: space-between; gap: 2px; }
-  @media (max-width: 389px) { .mapHead { gap: 3px; } .mapHead .capsule { font-size: 11px; padding: 0 4px 0 2px; gap: 2px; } #crestCap { padding: 0 5px 0 3px; } }
+  .mapHead::before { background: var(--ink); }
+  .mapHead > .headHi { background: #2d3743; bottom: 3px; }
+  .mapHead::after { background: linear-gradient(#222c39, #18202b); bottom: 5px; }
+  /* štítok: tmavá tabuľka s číslom, veľká jemná ikonka vystupuje cez jej ľavý okraj */
+  .capsule { position: relative; flex: 47 1 0; min-width: 0; max-width: 76px; height: 25px; margin-top: 4px; box-sizing: border-box; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; padding: 0 3px 0 15px; cursor: pointer;
+    background: #10161f; border: 2px solid var(--ink); box-shadow: 0 0 0 1px #3d4f66, inset 0 2px 3px rgba(0,0,0,.5);
+    font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-size: 19px; line-height: 1; color: #fff; text-shadow: 1px 1px 0 var(--ink); white-space: nowrap; }
+  .capsule img { position: absolute; left: -10px; top: 50%; transform: translateY(-50%); image-rendering: pixelated; }
+  #icoCoins { width: 26px; height: 24px; margin-top: -3px; } /* kôpka je v kresbe nižšie (hore má voľné riadky) */
+  #flaskCap img { width: 20px; height: 26px; margin-top: -1px; left: -8px; }
+  #crestCap img { width: 22px; height: 25px; left: -9px; }
+  #gemCap img { width: 24px; height: 22px; }
+  /* pevné miesta: šírka štítka závisí len od obrazovky (pomer 55 : 47 : 47 : 66), nikdy od čísla v ňom; číslo je v strede voľného miesta */
+  #chestBox { flex-grow: 55; max-width: 84px; padding-left: 18px; }
+  #gemCap { flex-grow: 66; max-width: 100px; padding-right: 21px; }
+  #gemCap i { position: absolute; right: -4px; top: -1px; width: 23px; height: 23px; box-sizing: border-box; border-radius: 6px; border: 2px solid var(--ink); /* plusko: do Nákupov */
+    background: linear-gradient(#fff, #fff) center / 9px 3px no-repeat, linear-gradient(#fff, #fff) center / 3px 9px no-repeat, linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); box-shadow: inset 0 -2px 0 #1f6420, inset 0 1px 0 rgba(255,255,255,.4); }
+  #gemCap:active i { filter: brightness(.8); }
+  @media (max-width: 389px) { .capsule { font-size: 17px; } .mapHead { gap: 12px; padding-right: 9px; } }
   /* hrdina vľavo hore: veľké okienko, ktoré presahuje pod riadok; otvorí Hrdinov (zvolené = zlatý rám); vpravo dole modrá bublinka s úrovňou */
   #heroBtn { flex: 0 0 auto; align-self: flex-start; width: 76px; height: 76px; padding: 0; display: grid; place-items: center;
     border: 3px solid var(--ink); border-radius: 13px; background: linear-gradient(#38475a, #293544);
@@ -714,9 +713,8 @@
   #heroLvl { position: absolute; right: -8px; bottom: -8px; min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; border-radius: 13px; z-index: 4;
     border: 2px solid var(--ink); background: linear-gradient(#6ea0f0, #2a4ea8); box-shadow: inset 0 0 0 1px rgba(196,220,255,.55), 0 2px 4px rgba(0,0,0,.5);
     color: #fff; font-style: normal; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; text-shadow: 1px 1px 0 #16285a; }
-  .mapHead #heroBtn { margin-right: 49px; } /* kapsuly začínajú až za šikmou líniou panela (138 bodov, ako percentá pod nimi) */
   #pctBox[hidden] { display: none; }
-  .mapHead > #pctBox { position: absolute; left: 138px; top: calc(var(--thin) + 6px); font-weight: 700; color: var(--gold); }
+  .mapHead > #pctBox { position: absolute; left: 108px; top: calc(var(--thin) + 8px); font-size: 13px; padding: 4px 8px; font-weight: 700; color: var(--gold); }
   /* vpravo hore pod riadkom: hlavné menu a prepínač vzhľadu mapy */
   #mapTools { position: absolute; right: 10px; top: calc(env(safe-area-inset-top) + 56px); z-index: 5; display: flex; flex-direction: column; gap: 8px; }
   #mapTools [hidden] { display: none; }
@@ -1048,24 +1046,53 @@
   .nordic .resItem.resNew .front { animation-name: neonFlashNordic; }
   /* obchod */
   #shopList { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-  .shopSec { margin: 6px 0 -2px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
-  .shopItem { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--ink); background: rgba(0,0,0,.3); }
-  .shopItem img { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; flex: 0 0 auto; }
-  .shopItem .info { flex: 1; display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
-  .shopItem b { font-size: 16px; }
-  .shopItem small { color: var(--muted); font-size: 12px; }
-  .shopItem .btn { flex: 0 0 auto; min-width: 84px; justify-content: center; gap: 4px; }
-  .shopItem .btn img { width: 16px; height: 16px; }
-  .shopItem.bundle { position: relative; overflow: hidden; border-color: #b88420; background: linear-gradient(rgba(248,208,72,.18), rgba(248,208,72,.05)); box-shadow: inset 0 0 0 1px #f8d048; }
-  .shopItem.bundle b { color: var(--gold); font-size: 18px; }
-  .shopItem .sil { filter: brightness(0); opacity: .45; }
+  /* Nákupy */
+  .shopSec { margin: 12px 0 0; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; }
+  .shopSec b { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-weight: 400; font-size: 25px; line-height: 1; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+  .shopSec small { color: var(--muted); font-size: 12px; }
+  #shopList button { font-family: inherit; color: var(--text, #fff); }
+  .sBundle, .sRow, .sHero, .sGem { position: relative; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(#34455a, #243142); box-shadow: inset 0 2px 0 rgba(255,255,255,.12), inset 0 -4px 0 rgba(0,0,0,.28); color: #fff; font-family: inherit; }
+  .sBundle:active, .sRow:active, .sHero:active, .sGem:active { transform: translateY(2px); }
+  #shopList button:disabled { transform: none; opacity: 1; }
+  .sBundle img, .sRow img, .sHero img, .sGem img, #buyCard img { image-rendering: pixelated; object-fit: contain; }
+  .sPrice { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 66px; height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 2px solid var(--ink); white-space: nowrap;
+    font-weight: 700; font-size: 15px; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,.5); box-shadow: inset 0 -3px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35); }
+  .sPrice img { width: 16px; height: 16px; }
+  .sPrice.eur { background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); }
+  .sPrice.gem { background: linear-gradient(#5c8ce0, #3c64c8 55%, #22408c); }
+  .sPrice.own { background: none; border-color: transparent; box-shadow: none; color: #8fe070; min-width: 0; padding: 0 4px; }
+  .sBundle { display: grid; grid-template-columns: 92px 1fr; column-gap: 10px; align-items: center; justify-items: center; padding: 12px 12px 14px; background: linear-gradient(#6a4c1c, #38290f); border-color: #1c1408; box-shadow: inset 0 0 0 2px #f0c040, inset 0 -6px 0 rgba(0,0,0,.3); }
+  .sBundle .sbImg { grid-row: 1 / 3; width: 92px; height: 84px; }
+  .sBundle b { font-family: 'Jersey 10', 'Pixelify Sans', 'Rubik', sans-serif; font-weight: 400; font-size: 28px; line-height: 1; color: #ffe07a; text-shadow: 2px 2px 0 #1c1408; }
+  .sBundle small { font-size: 13px; line-height: 1.3; color: #f0e0c0; margin: 3px 0 5px; }
+  .sbCrests { grid-column: 1 / 3; display: flex; gap: 8px; margin-top: 6px; } .sbCrests img { width: 34px; height: 42px; }
+  .sBundle .sPrice { grid-column: 1 / 3; width: 100%; height: 40px; font-size: 19px; margin-top: 10px; }
+  .sRow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px 10px; text-align: left; }
+  .sRow .srCrest { flex: 0 0 auto; width: 68px; height: 83px; }
+  .sRow .info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .sRow .info > b { font-size: 17px; } .sRow .info small { color: var(--muted); font-size: 12px; }
+  .srHeroes { display: flex; align-items: center; gap: 3px; margin-top: 3px; } .srHeroes img { width: 28px; height: 28px; } .srHeroes i { font-style: normal; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--gold); }
+  .sGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; } .sGrid.three { grid-template-columns: repeat(3, 1fr); }
+  .sHero, .sGem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 11px; min-width: 0; }
+  .sHero .shPic { width: 72px; height: 66px; } .sHero .shCrest { position: absolute; left: 5px; top: 5px; width: 34px; height: 42px; }
+  .sHero b { font-size: 15px; }
+  .sGem img { width: 64px; height: 46px; } .sGem b { font-size: 18px; line-height: 1; } .sGem small { color: var(--muted); font-size: 12px; } .sGem .sPrice { min-width: 0; width: 100%; padding: 0 2px; margin-top: 3px; }
+  .sgPlus { position: absolute; right: -5px; top: -8px; padding: 2px 6px; border-radius: 7px; border: 2px solid var(--ink); background: #d8402c; color: #fff; font: 700 12px 'Rubik', sans-serif; }
+  /* okno nákupu */
+  #buyBox { z-index: 58; background: rgba(12,17,24,.8); } #buyBox[hidden] { display: none; }
+  #buyCard { max-width: 330px; max-height: 92%; overflow-y: auto; }
+  #buyCard .bbImg { width: 84px; height: 78px; } #buyCard .bbImg.crest { width: 80px; height: 98px; } #buyCard .bbImg.big { width: 120px; height: 104px; } #buyCard .bbImg.pack { width: 128px; height: 92px; }
+  #buyCard ul { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
+  #buyCard li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.28); text-align: left; font-size: 13px; line-height: 1.3; }
+  #buyCard li img { flex: 0 0 auto; width: 34px; height: 34px; }
+  .bbHave { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; font-size: 15px; } #buyCard .bbHave img { width: 16px; height: 16px; } .bbHave .no { color: #ff9080; }
+  .bbTest { color: var(--muted); font-size: 12px; }
+  #buyCard .sGem img { width: 64px; height: 46px; } #buyCard .bbOk { background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); gap: 5px; } #buyCard .bbOk img { width: 16px; height: 16px; }
   .tabScreen.screenOverlay { top: calc(env(safe-area-inset-top) + 43px); bottom: calc(58px + env(safe-area-inset-bottom)); padding-top: 22px; padding-bottom: 40px; }
-  .tabScreen.perksScreen .perkHead { top: -22px; margin: -22px -18px 0; width: calc(100% + 36px); box-sizing: border-box; height: 54px; padding: 0 12px 0 132px; gap: 8px;
+  .tabScreen.perksScreen .perkHead { top: -22px; margin: -22px -18px 0; width: calc(100% + 36px); box-sizing: border-box; height: 54px; padding: 0 12px 4px 104px; gap: 8px;
     justify-content: space-between; background: #1c2530; box-shadow: none; } /* nadpis vľavo vedľa portrétu, hviezdy vpravo – na úzkom mobile sa neprekrývajú */
-  .tabScreen .perkHead::before, .tabScreen .perkHead::after { content: ''; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; }
-  .tabScreen .perkHead::before { top: 7px; bottom: 7px; background: var(--ink); clip-path: polygon(146px 0, 100% 0, 100% 100%, 118px 100%); }
-  .tabScreen .perkHead::after { top: 9px; bottom: 9px; background: linear-gradient(#38475a, #2b3747); box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
-    clip-path: polygon(148px 0, 100% 0, 100% 100%, 121px 100%); }
+  .tabScreen .perkHead::before { content: ''; position: absolute; left: 0; right: 0; top: 3px; bottom: 8px; z-index: -1; pointer-events: none; /* rovný pás pod horným riadkom, okienko hrdinu naň presahuje */
+    background: linear-gradient(#38475a, #2b3747); border-bottom: 3px solid var(--ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
   .tabScreen .perkHead b { position: relative; flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: clamp(17px, 5.4vw, 22px); }
   .tabScreen .perkHead > .pill { position: relative; flex: 0 0 auto; gap: 6px; font-size: 12px; padding: 2px 6px; }
   .setIc .badge, .tabCard .badge, .mapIc .badge { position: absolute; top: -9px; right: -11px; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; border: 2px solid var(--ink);
@@ -1090,7 +1117,7 @@
   .hero small { color: var(--muted); font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .hero .tag { color: var(--gold); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
   .hero .xpBar { width: 100%; height: 11px; border-width: 2px; border-radius: 4px; }
-  .hero.locked img { filter: brightness(0); opacity: .45; }
+  .hero.locked > img { filter: brightness(0); opacity: .45; }
   .hero.locked b { color: var(--muted); }
   /* schopnosti hrdinu: 3 sloty, odomykajú sa s úrovňou */
   .skills { width: 220px; display: flex; gap: 8px; }
@@ -1204,8 +1231,9 @@
   .hero.sel { flex-wrap: wrap; }
   .hero .heroUpBtn { flex: 1 0 100%; margin-top: 2px; padding: 8px 10px; font-size: 14px; }
   .hero .heroUpBtn em { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: #d02818; color: #fff; font-size: 12px; }
-  .hero .buy { margin-top: 4px; }
-  .hero .buy img { width: 16px; height: 16px; }
+  .hero.locked { flex-shrink: 0; height: auto; } .hero.locked small { flex-shrink: 0; overflow: visible; display: block; max-height: none; -webkit-line-clamp: none; }
+  .hero .hBuy { margin-top: 6px; min-width: 96px; font-family: inherit; }
+  .hero .hBuy img { width: 16px; height: 16px; }
   #skillOpts { display: flex; flex-direction: column; gap: 8px; width: 100%; }
   .skillOpt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--ink); background: var(--panel2); color: #fff; text-align: left;
     box-shadow: inset 0 -4px 0 rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.12); }
@@ -1530,15 +1558,15 @@
   </div>
 
   <div id="map" hidden>
-    <!-- horný riadok: hrdina (otvorí Hrdinov), zlatky, gemy, banky a erby; pod ním percentá dobytého sveta -->
+    <!-- horný riadok: hrdina (otvorí Hrdinov), zlatky, banky, erby a gemy s pluskom do Nákupov; na mape sveta pod ním percentá -->
     <div class="mapHead">
       <i class="headHi"></i>
       <button id="heroBtn" title="Hrdinovia" aria-label="Hrdinovia"><img id="icoHero" alt=""><em id="heroTxt" class="badge" hidden>0</em><em id="heroLvl" title="Úroveň hrdinu">1</em></button>
       <div id="chestBox" class="capsule" title="Zlatky z misií"><img id="icoCoins" alt=""><span>0</span></div>
-      <div id="gemCap" class="capsule" title="Gemy"><img class="gem" alt=""><span>0</span></div>
       <div id="flaskCap" class="capsule" title="Banky pre výskum"><img alt=""><span>0</span></div>
       <div id="crestCap" class="capsule" title="Erby"></div>
-      <div id="pctBox" class="pill" title="Dobyté územia sveta"><span>0</span> %</div>
+      <div id="gemCap" class="capsule" role="button" title="Gemy – kúpiť v Nákupoch" aria-label="Gemy, kúpiť v Nákupoch"><img alt=""><span>0</span><i></i></div>
+      <div id="pctBox" class="pill" title="Dobyté územia sveta">Dobyté <span>0</span> %</div>
     </div>
     <!-- vpravo hore pod riadkom: hlavné menu a prepínač vzhľadu mapy -->
     <div id="mapTools">
@@ -1663,6 +1691,8 @@
     <div class="askCard"><canvas id="foePic" width="120" height="60"></canvas><h2 id="foeName"></h2><p id="foeDesc"></p><div id="foeTip"></div>
       <button id="foeOk" class="btn backBtn">Rozumiem</button></div>
   </div>
+  <!-- okno nákupu (rasa, hrdina, balík, gemy) -->
+  <div id="buyBox" class="screenOverlay" hidden><div class="askCard" id="buyCard"></div></div>
   <div id="askBox" class="screenOverlay" hidden>
     <div class="askCard"><img id="askImg" alt=""><h2 id="askTitle"></h2><p id="askText"></p>
       <div class="row"><button id="askNo" class="btn">Zrušiť</button><button id="askOk" class="btn">Vymazať</button></div></div>
