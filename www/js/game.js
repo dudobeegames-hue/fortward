@@ -2504,14 +2504,14 @@
       if (near) g.fillRect(x, y, 1, 1);
     }
   }
-  // lebka na ukazovateli prehry (34×34 bodov, svetlo zľava zhora)
-  function lossSkull() {
-    if (winArt.skull) return winArt.skull;
-    const N = 34, c = document.createElement('canvas'); c.width = c.height = N;
+  // lebka na ukazovateli prehry (34×34 bodov, svetlo zľava zhora) a menšia na obtiažnosť misie
+  function lossSkull(N = 34) {
+    if (winArt['skull' + N]) return winArt['skull' + N];
+    const K = 34 / N, c = document.createElement('canvas'); c.width = c.height = N;
     const g = c.getContext('2d'), fill = [], C = ['#7a7468', '#a8a292', '#d0cbb8', '#ece8d8', '#ffffff'];
     const el = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = i + 0.5, y = j + 0.5, h = el(x, y, 17, 14, 13, 11.5), jaw = Math.abs(x - 17) < 7.5 && y > 20 && y < 31;
+      const x = (i + 0.5) * K, y = (j + 0.5) * K, h = el(x, y, 17, 14, 13, 11.5), jaw = Math.abs(x - 17) < 7.5 && y > 20 && y < 31;
       if (h > 1 && !jaw) continue;
       fill[j * N + i] = 1;
       let v = Math.round(2.4 - (x - 17) * 0.09 - (y - 14) * 0.11 - (h > 0.82 && x > 17 ? 0.8 : 0)), col = C[Math.max(0, Math.min(4, v))];
@@ -2522,7 +2522,7 @@
       g.fillStyle = col; g.fillRect(i, j, 1, 1);
     }
     inkEdge(g, fill, N);
-    return winArt.skull = c.toDataURL();
+    return winArt['skull' + N] = c.toDataURL();
   }
   // hviezda N×N bodov: skosený okraj, hrebene od stredu k cípom, svetlo zľava zhora, tmavý obrys
   function winStar(N, cols) {
@@ -12334,7 +12334,8 @@
     }
   }
 
-  // náhľad hradu na mape (okno poslednej misie): krajina misie a stavby hradu z editora, orezané pod hrad
+  // ---- okno misie = vojenský rozkaz na zvitku: obrázok bojiska so stuhou, lebky obtiažnosti, noví nepriatelia, tri medaily a výber hrdinu ----
+  // hrad nepriateľa (posledná misia územia): krajina misie a stavby hradu z editora, jemná kresba (2 body plátna na bod hry); mid = stred srdca hradu
   const castlePrev = {};
   function castlePreview(m) {
     const race = campRace(m), lay = castleLay(m);
@@ -12346,26 +12347,143 @@
       const pc = pieces[q.k], [w, h] = campSize(pc);
       return { kind: q.k, skin: pc, lvl: pc.fixed ? 1 : q.l || 1, fired: 0, x: g2.gx0 + q.c * T + w * T / 2, y: g2.gy0 + (q.r + h) * T, mask: CAMP_WALLS[q.k] ? campWallMask(lay, q) : null, bld: CAMP_WALLS[q.k] ? campWallBld(lay, q) : 0 };
     }).sort((a, b) => a.y - b.y);
-    // výrez od vrchu najvyššej stavby (nad mriežkou je pás krajiny TOP_PAD – ten do náhľadu nepatrí, inak by sa hrad dole odrezal)
-    const y0 = Math.max(0, Math.floor(Math.min(...parts.map(o => o.y - o.skin.spr(o, 0).h + (o.skin.dy || 0))) - 4));
-    const c = document.createElement('canvas'); c.width = W; c.height = Math.min(sc.bg.height / sc.R, Math.max(...parts.map(o => o.y)) + 10) - y0;
-    const x = c.getContext('2d'); x.translate(0, -y0); x.drawImage(sc.bg, 0, 0, sc.bg.width / sc.R, sc.bg.height / sc.R);
+    const keep = parts.find(o => o.skin.role === 'keep') || parts[0], y0 = Math.max(0, Math.round(keep.y - 70));
+    const c = document.createElement('canvas'); c.width = W * 2; c.height = 130 * 2;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(2, 2); x.translate(0, -y0); x.drawImage(sc.bg, 0, 0, sc.bg.width / sc.R, sc.bg.height / sc.R);
     drawCampPaving(x, race, campPaving(lay), lay.filter(q => pieces[q.k]), g2.gx0, g2.gy0);
     for (const o of parts) { const sp = o.skin.spr(o, 0); campWallSlices(x, o, o.bld, o.x - T / 2, o.y, pieces.wall); x.drawImage(sp.c, Math.round(o.x - sp.w / 2), o.y - sp.h + (o.skin.dy || 0), sp.w, sp.h); }
-    return (castlePrev[key] = c.toDataURL());
+    c._mid = keep.x;
+    return (castlePrev[key] = c);
   }
+  // sprite nepriateľa v misii m (vzhľad závisí od územia misie, nie od poslednej hranej)
+  function foeSetOf(id, m) {
+    const m0 = st.mission; st.mission = m;
+    try { return id === 'spider' ? SPR.dspider8 : id === 'swarm' ? null : foeSet8({ d: ENEMY[id] }); } catch (e) { return null; } finally { st.mission = m0; }
+  }
+  const heroSet = id => hero8(isElf() ? elfSprKey(HEROES[id].spr) : isNordic() ? nordicSprKey(HEROES[id].spr) : HEROES[id].spr);
+  const orderH = m => (isAssaultM(m) ? 92 : 78) - (innerHeight < 700 ? 24 : 0); // výška obrázka bojiska v bodoch hry (na nízkom displeji menšia)
+  let order = null; // otvorený rozkaz { m, w, h, bg, foes, t0 }
+  function buildOrder(m, w) { // pozadie a postavy obrázka
+    const h = orderH(m), bg = document.createElement('canvas'); bg.width = w * 2; bg.height = h * 2;
+    const x = bg.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(2, 2);
+    const foes = [], atk = isAssaultM(m), cp = atk && castlePreview(m);
+    if (cp) x.drawImage(cp, Math.max(0, Math.min(W - w, cp._mid - w / 2)) * 2, 0, w * 2, h * 2, 0, 0, w, h);
+    else {
+      const sc = sceneFor(m), ml = landOfMission(m), th = THEMES[ml.home ? HOME_THEMES[m - ml.first] : missionDef(m).theme] || {}, bh = sc.bg.height / sc.R;
+      const y0 = Math.max(0, Math.min(bh - h, Math.round(th.river ? bh * th.river.y - 4 : bh * 0.45))); // potok či brod pri hornom okraji
+      x.drawImage(sc.bg, Math.round((W - w) / 2) * sc.R, y0 * sc.R, w * sc.R, h * sc.R, 0, 0, w, h);
+      const hall = bsprOf('hall', 2), hx = 2, hy = h - 14 - hall.h;
+      x.globalAlpha = 0.35; drawShadow(x, hall, hx, hy); x.globalAlpha = 1;
+      x.drawImage(hall.c, hx, hy, hall.w, hall.h);
+      const ids = [].concat(enemyIntro(m) || []).map(f => f.id).concat(['orc', 'goblin', insectShare(m) > 0.1 ? 'drone' : 'orc', 'goblin', 'orc']);
+      const spots = [[0.66, 0.62], [0.8, 0.78], [0.93, 0.6], [0.72, 0.4], [0.87, 0.36]];
+      for (const id of ids) {
+        const set = foes.length < spots.length && foeSetOf(id, m); if (!set || !set[4]) continue;
+        const [px, py] = spots[foes.length];
+        foes.push({ set, fly: !!ENEMY[id].fly, x: Math.round(w * px), y: Math.round(h * py), at: 0.35 + foes.length * 0.18, ph: foes.length * 1.7 });
+      }
+      foes.sort((a, b) => a.y - b.y);
+    }
+    return { m, w, h, bg, foes, atk: !!cp, t0: performance.now() };
+  }
+  // postava na zemi v bode x, y (stred chodidiel); idle = státie toho istého smeru (výška zeme)
+  function orderUnit(x, fr, idle, px, py, lift) {
+    const ft = footOf(idle), r = Math.max(3, Math.min(9, (ft.x1 - ft.x0) / 2));
+    x.fillStyle = 'rgba(10,8,6,.38)'; x.beginPath(); x.ellipse(px, py - 0.5, r, r * 0.35, 0, 0, 6.29); x.fill();
+    const X = h2(px - fr.w / 2), Y = h2(py - ft.y - (lift || 0));
+    x.drawImage(fr.c, X, Y, fr.w, fr.h);
+    return [X, Y];
+  }
+  function drawOrder(now) {
+    const O = order, cv = $('mScene'); if (!O) return;
+    const x = cv.getContext('2d'), t = (now - O.t0) / 1000; x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false;
+    x.drawImage(O.bg, 0, 0); x.scale(2, 2);
+    const hs = heroSet(st.hero), draw = [];
+    const swing = (v, ph, every) => { const q = (t + ph) % every; return v.atk && v.atk.length && t > 2 && q < 0.6 ? v.atk[Math.min(v.atk.length - 1, Math.floor(q / 0.6 * v.atk.length))] : v.idle; }; // raz za čas sa zaženie zbraňou
+    for (const f of O.foes) draw.push([f.y, () => {
+      const v = f.set[4], left = Math.max(0, 1 - Math.max(0, t - f.at) / 1.5) * 70; // príde sprava
+      const fr = left > 0 || f.fly ? v.walk[Math.floor(left > 0 && !f.fly ? left / 3 : t * 8 + f.ph) % v.walk.length] : swing(v, f.ph, 4.6);
+      const [X, Y] = orderUnit(x, fr, v.idle, f.x + left, f.y, f.fly ? 12 + Math.sin(t * 3 + f.ph) * 1.5 : 0);
+      if (fr.glow) { x.globalAlpha = 0.4 + 0.3 * Math.sin(t * 5 + f.ph); x.drawImage(fr.glow, X, Y, fr.w, fr.h); x.globalAlpha = 1; }
+    }]);
+    if (hs) { const v = hs[O.atk ? 6 : 0], hy = O.h - (O.atk ? 16 : 13); draw.push([hy, () => orderUnit(x, swing(v, 1, 5.2), v.idle, O.atk ? O.w / 2 : 78, hy)]); }
+    draw.sort((a, b) => a[0] - b[0]).forEach(q => q[1]());
+    drawPodiums(t);
+  }
+  // podstavce hrdinov: kamenný stupienok, vybraný hrdina stojí vpredu vo svetle, ostatní v tieni, zamknutý je len silueta
+  function drawPodiums(t) {
+    for (const b of $('mHeroes').children) {
+      const id = b.dataset.id, cv = b.querySelector('canvas'), set = heroSet(id); if (!set) continue;
+      const own = ownsHero(id), sel = id === st.hero, x = cv.getContext('2d'), w = cv.width / 2, h = cv.height / 2, cx = w / 2, top = h - 6 + (sel ? 1 : 0);
+      const since = (performance.now() - (order.pickT || -1e9)) / 1000;
+      if (b._k === (own ? 1 : 0) + ':' + sel && !sel) continue; // stojaci v tieni sa nemení
+      b._k = (own ? 1 : 0) + ':' + sel;
+      x.setTransform(2, 0, 0, 2, 0, 0); x.imageSmoothingEnabled = false; x.clearRect(0, 0, w, h);
+      const el = (y, rx, ry, col) => { x.fillStyle = col; for (let j = -ry; j <= ry; j += 0.5) { const q = Math.round(rx * 2 * Math.sqrt(Math.max(0, 1 - (j / (ry + 0.2)) ** 2))) / 2; x.fillRect(h2(cx) - q, h2(y + j), q * 2, 0.5); } };
+      if (sel) for (let k = 0; k < 4; k++) { x.globalAlpha = 0.1 + 0.03 * Math.sin(t * 3); el(top - 9, 14.5 - k * 2.5, 12 - k * 2.2, '#fff0a0'); } // mäkké svetlo za hrdinom
+      x.globalAlpha = 1;
+      const S = sel ? ['#1c1814', '#6a6258', '#8e8576', '#b8ad98', '#f8d048'] : ['#1c1a1c', '#4a4644', '#5e5a56', '#77726a', '#77726a'];
+      el(top + 2, 12.5, 3, S[0]); el(top + 1.5, 12, 3, S[1]); el(top + 1, 12, 2.6, S[2]); el(top + 0.5, 12, 2.6, S[0]); el(top, 12, 2.6, S[4]); el(top, 11, 2.1, S[3]);
+      const v = set[2], n = v.atk ? v.atk.length : 0, fr = sel && n && since < 0.7 ? v.atk[Math.min(n - 1, Math.floor(since / 0.7 * n))] : v.idle, ft = footOf(v.idle);
+      const X = h2(cx - fr.w / 2), Y = h2(top + 1 - ft.y - (sel ? (Math.sin(t * 2.6) > 0.3 ? 0.5 : 0) : 0));
+      if (own) { x.filter = 'none'; x.drawImage(fr.c, X, Y, fr.w, fr.h); }
+      else { // silueta
+        const s = document.createElement('canvas'); s.width = fr.c.width; s.height = fr.c.height; const q = s.getContext('2d');
+        q.drawImage(fr.c, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#1c2636'; q.fillRect(0, 0, s.width, s.height);
+        x.drawImage(s, X, Y, fr.w, fr.h);
+      }
+    }
+  }
+  // stuha s názvom misie vo farbe rasy, w bodov široká, 34 vysoká (konce zastrihnuté a prehnuté dozadu)
+  const RIBBON = { human: ['#1c2e6a', '#2c4a9c', '#3c64c8', '#6a94ec'], orc: ['#6a2c08', '#a84c10', '#d06a18', '#f8a048'], undead: ['#0c3a40', '#14606a', '#1c8a90', '#4cd0cc'], desert: ['#5a3c08', '#94680c', '#c09020', '#f0cc50'], elf: ['#143c18', '#22602a', '#34843a', '#74bc60'], nordic: ['#2c3c58', '#48607e', '#6884a8', '#b4cce4'] };
+  function ribbonArt(w) {
+    const race = landRace(), key = 'rib' + race + w; if (winArt[key]) return winArt[key];
+    const C = RIBBON[race], c = document.createElement('canvas'); c.width = w; c.height = 34; const g = c.getContext('2d'), K = '#10141c', R = (x, y, a, b, col) => { g.fillStyle = col; g.fillRect(x, y, a, b); };
+    for (const s of [0, 1]) for (let i = 0; i < 26; i++) { // koniec stuhy so zárezom do V
+      const X = s ? w - 1 - i : i, cut = Math.max(0, 9 - i);
+      for (let y = 8; y < 34; y++) { const d = Math.abs(y - 20.5); if (i < 9 && d < cut) continue; const e = y < 10 || y > 31 || i < 2 || (i < 11 && d < cut + 2); R(X, y, 1, 1, e ? K : y < 13 ? C[1] : C[0]); }
+    }
+    for (const s of [0, 1]) for (let i = 0; i < 10; i++) R(s ? w - 26 + i : 25 - i, 26, 1, Math.max(0, 8 - i), K); // prehyb
+    R(14, 0, w - 28, 28, K); R(16, 2, w - 32, 24, C[2]); R(16, 2, w - 32, 3, C[3]); R(16, 21, w - 32, 5, C[1]); R(16, 6, w - 32, 1, C[1]);
+    return (winArt[key] = c.toDataURL());
+  }
+  // medaila 60×66: stužka, kovový kotúč s hviezdou; zamknutá je sivá, prepásaná reťazou so zámkom
+  function medalArt(t, open) {
+    const key = 'med' + t + open + landRace(); if (winArt[key]) return winArt[key];
+    const M = open ? WIN_METAL[t] : ['#2a323e', '#3a4452', '#4c5868', '#647184', '#8492a4'], C = open ? RIBBON[landRace()] : ['#262e3a', '#343e4c', '#424e5e', '#566274'];
+    const N = 66, c = document.createElement('canvas'); c.width = 60; c.height = N; const g = c.getContext('2d'), P = (x, y, col, a, b) => { g.fillStyle = col; g.fillRect(x, y, a || 1, b || 1); };
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 60; x++) { // dva pásy stužky do V
+      const a = x - (14 + y * 0.5), b = 45 - y * 0.5 - x, q = b >= 0 && b < 14 ? b : a >= 0 && a < 14 ? a : -1;
+      if (q >= 0) P(x, y, q < 1.5 || q > 12 || y < 1 ? '#10141c' : q > 5 && q < 9 ? '#f4ecd8' : q < 3 ? C[1] : C[2]);
+    }
+    for (let y = 16; y < N; y++) for (let x = 0; x < 60; x++) {
+      const dx = x + 0.5 - 30, dy = y + 0.5 - 41, r = Math.hypot(dx, dy); if (r > 24) continue;
+      const lit = -(dx + dy) / (r || 1) / 1.414;
+      P(x, y, r > 22.2 ? '#10141c' : M[Math.max(0, Math.min(4, Math.round(r > 18 ? 2.2 + lit * 2 : r > 16.5 ? 1 - lit : 1.3 + lit * 0.5 - (dx + dy) * 0.012)))]);
+    }
+    const im = new Image(); im.src = winStar(26, open ? WIN_METAL[t] : WIN_GREY);
+    return (winArt[key] = { base: c, star: im });
+  }
+  // zámok 22×26 a reťaz
+  const LOCK_ART = (() => {
+    const c = document.createElement('canvas'); c.width = 60; c.height = 40; const g = c.getContext('2d'), R = (x, y, a, b, col) => { g.fillStyle = col; g.fillRect(x, y, a, b); };
+    for (let k = 0; k < 8; k++) { const x = 1 + k * 7.4 | 0, y = Math.round(9 + Math.sin(k / 7 * Math.PI) * 5); R(x, y, 8, 6, '#10141c'); R(x + 1, y + 1, 6, 4, k % 2 ? '#8a94a4' : '#a8b2c0'); if (k % 2) R(x + 1, y + 3, 6, 2, '#5c6676'); else R(x + 3, y + 2, 2, 2, '#10141c'); }
+    R(22, 6, 16, 14, '#10141c'); R(24, 8, 12, 12, '#b8c0cc'); R(24, 8, 3, 12, '#e4e8f0'); R(27, 11, 6, 9, '#10141c');
+    R(19, 16, 22, 19, '#10141c'); R(21, 18, 18, 15, '#d09020'); R(21, 18, 18, 3, '#ffe070'); R(21, 18, 3, 15, '#f8c848'); R(21, 30, 18, 3, '#9a5c10'); R(28, 22, 4, 4, '#3a2408'); R(29, 25, 2, 5, '#3a2408');
+    return c.toDataURL();
+  })();
   function renderMapPanel() {
-    const m = st.mapSel, def = missionDef(m);
-    prepareScene(m); // terén misie sa pripraví vopred
-    const done = m < st.unlocked;
-    $('mNum').textContent = dispNum(m);
-    $('mNum').className = 'mnum' + (done ? ' done' : '');
-    $('mName').textContent = def.name;
-    const diff = Math.min(5, Math.ceil(m / 2));
-    $('mMeta').innerHTML = missionWaves(m) + ' vĺn · obtiažnosť <span class="stars">' + '●'.repeat(diff) + '<i>' + '●'.repeat(5 - diff) + '</i></span>' + (done ? ' · <span class="ok">splnená ✓</span>' : '');
-    const foes = [].concat(enemyIntro(m) || []);
-    $('mNew').innerHTML = (foes.length ? '<span>' + (foes.length > 1 ? 'Nepriatelia:' : 'Nepriateľ:') + '</span>' + foes.map(foe => '<em class="foe"><img src="' + ICONS['e_' + foe.id] + '">' + foe.name + '</em>').join('') : '') +
-      (m === landLast(landOfMission(m)) && landOfMission(m).reward ? '<span>Odmena za územie:</span><em>' + landOfMission(m).reward.txt + '</em>' : ''); // stavby a vylepšenia sa odomykajú výskumom, posledná misia územia dá odmenu
+    const m = st.mapSel, def = missionDef(m), done = m < st.unlocked, atk = isAssaultM(m);
+    if ($('missionBox').hidden) prepareScene(m); // na mape: terén najbližšej misie sa pripraví vopred, rozkaz sa potom otvorí hneď
+    $('mName').textContent = dispNum(m) + ' · ' + def.name;
+    const diff = Math.min(5, Math.ceil(m / 2)), sk0 = lossSkull(20);
+    $('mMeta').innerHTML = '<span class="oWaves">' + (atk ? '<img class="chest" src="' + ICONS.chest + '" alt="">V truhlici ' + (st.chest || 0) : '<img src="' + UI_ICONS.spellHorn + '" alt="">' + missionWaves(m) + (missionWaves(m) < 5 ? ' vlny' : ' vĺn')) + '</span>' +
+      '<span class="oSkulls" role="img" aria-label="Obtiažnosť ' + diff + ' z 5">' + [0, 1, 2, 3, 4].map(k => '<img src="' + sk0 + '" alt=""' + (k < diff ? '' : ' class="off"') + '>').join('') + '</span>' + (done ? '<span class="oDone">' + (atk ? 'Dobytý' : 'Splnená') + ' ✓</span>' : '');
+    const foes = atk ? [] : [].concat(enemyIntro(m) || []), rew = m === landLast(landOfMission(m)) && landOfMission(m).reward;
+    $('mNew').innerHTML = (atk ? '<span>Postav vojsko zo zlatiek v truhlici a zbúraj srdce hradu.</span>' : '') +
+      foes.map(foe => '<em class="foe"><img src="' + ICONS['e_' + foe.id] + '" alt="">' + foe.name + (done ? '' : '<i>Nový!</i>') + '</em>').join('') +
+      (rew ? '<span>Odmena za územie: <b>' + rew.txt + '</b></span>' : ''); // stavby a vylepšenia sa odomykajú výskumom, posledná misia územia dá odmenu
+    $('mNew').hidden = !$('mNew').innerHTML;
     // úroveň misie: predvolene prvá otvorená bez plných 3 hviezd
     if (st.mapTierFor !== m) {
       st.mapTierFor = m; st.mapTier = 0;
@@ -12373,26 +12491,54 @@
     }
     const tb = $('mTiers'); tb.innerHTML = '';
     TIERS.forEach((tr, t) => {
-      const open = tierOpen(m, t), b = document.createElement('button');
-      b.className = 'tierBtn' + (t === st.mapTier ? ' sel' : '') + (open ? '' : ' locked');
+      const open = tierOpen(m, t), n = starsOf(m, t), b = document.createElement('button'), art = medalArt(t, open);
+      b.className = 'medal' + (t === st.mapTier ? ' sel' : '') + (open ? '' : ' locked');
       b.style.setProperty('--tc', tr.col);
-      b.innerHTML = '<b>' + tr.name + '</b><span class="st">' + (open ? starSpan(starsOf(m, t), t) : '🔒') + '</span>';
+      b.setAttribute('aria-label', tr.name + (open ? ', hviezdy ' + n + ' z 3' : ', zamknutá'));
+      b.innerHTML = '<span class="mPic"><img src="' + (art.url || (art.url = art.base.toDataURL())) + '" alt=""><img class="mS" src="' + art.star.src + '" alt="">' + (open ? '' : '<img class="mL" src="' + LOCK_ART + '" alt="">') + '</span><b>' + tr.name + '</b>' +
+        '<span class="mSt">' + [0, 1, 2].map(k => '<img src="' + winStar(16, k < n ? WIN_METAL[t] : WIN_GREY) + '" alt="">').join('') + '</span>';
       b.addEventListener('click', () => {
-        if (!open) { toast(t === 0 ? 'Najprv dobyj predošlý hrad' : 'Najprv získaj 3 hviezdy na úrovni ' + TIERS[t - 1].name.toLowerCase()); AUDIO.play('deny'); return; }
-        st.mapTier = t; AUDIO.play('click'); renderMapPanel();
+        if (!open) { toast(t === 0 ? 'Najprv dobyj predošlý hrad' : 'Najprv získaj 3 hviezdy na ' + ['medenej', 'striebornej'][t - 1] + ' medaile'); AUDIO.play('deny'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
+        if (st.mapTier === t) return;
+        st.mapTier = t; AUDIO.play('star' + (t + 1));
+        [...tb.children].forEach((q, k) => q.classList.toggle('sel', k === t));
       });
       tb.appendChild(b);
     });
-    $('mapPlay').textContent = starsOf(m, st.mapTier) ? 'Hrať znova' : 'Hrať';
-    // posledná misia ostrova: útok na hrad – náhľad hradu a zlatky v truhlici namiesto vĺn a noviniek
-    const atk = isAssaultM(m), prev = atk ? castlePreview(m) : null;
-    $('mCastle').hidden = !prev; if (prev) $('mCastle').src = prev;
-    if (atk) {
-      $('mMeta').innerHTML = 'Útok na hrad · v truhlici ' + chestTxt(st.chest || 0) + (done ? ' · <span class="ok">dobytý ✓</span>' : '');
-      $('mNew').innerHTML = '<span>Postav vojsko zo zlatiek v truhlici a zbúraj srdce hradu.</span>';
-      $('mapPlay').textContent = 'Zaútočiť';
+    $('mapPlay').textContent = atk ? 'Zaútočiť!' : 'Do boja!';
+    renderOrderHeroes();
+  }
+  function renderOrderHeroes() {
+    const box = $('mHeroes'); box.innerHTML = '';
+    for (const id of heroIds()) {
+      const h = HEROES[id], own = ownsHero(id), sel = id === st.hero, b = document.createElement('button');
+      b.className = 'oHero' + (sel ? ' sel' : '') + (own ? '' : ' locked'); b.dataset.id = id;
+      b.innerHTML = '<canvas width="62" height="64"></canvas>' + (own ? '' : '<img class="mL" src="' + LOCK_ART + '" alt="">') + '<b>' + h.name + '</b><small>' + (own ? 'Úroveň ' + metaOf(id).lvl : '<img src="' + ICONS.gem + '" alt="">' + h.price) + '</small>';
+      b.addEventListener('click', () => {
+        if (!own) { AUDIO.play('click'); closeMission(); setTab('heroes', true); return; } // kúpa len v ponuke hrdinov
+        if (id === st.hero) { if (order) order.pickT = performance.now(); return; }
+        setActiveHero(id); AUDIO.play('upgrade'); if (order) order.pickT = performance.now(); updateHud(); renderMapBar(); renderOrderHeroes();
+      });
+      box.appendChild(b);
     }
-    $('mStars').innerHTML = '';
+    const ab = $('mAbil'), m = kingMeta; ab.innerHTML = '';
+    for (const pid of heroDef().powers) { // schopnosti vybraného hrdinu; ktoré ešte nemá, sú sivé
+      const inf = POWER_INFO[pid], has = m.slots.includes(pid), b = document.createElement('button');
+      b.className = 'oAb' + (has ? '' : ' off'); b.innerHTML = '<img src="' + ICONS[inf.icon] + '" alt="' + inf.name + '">';
+      b.addEventListener('click', () => { AUDIO.play('click'); toast(inf.name + (has ? '' : ' – ' + heroName() + ' ju ešte nemá')); });
+      ab.appendChild(b);
+    }
+    if (order) drawOrder(performance.now());
+  }
+  let orderTimer = 0;
+  function startOrder() { // obrázok bojiska sa kreslí 15× za sekundu, kým je rozkaz otvorený
+    const cv = $('mScene'), w = Math.floor((cv.parentElement.clientWidth - 10) / 2), m = st.mapSel;
+    if (!w) return;
+    order = buildOrder(m, w); cv.width = w * 2; cv.height = order.h * 2; cv.style.width = w * 2 + 'px'; cv.style.height = order.h * 2 + 'px';
+    const rw = Math.min(w * 2 + 8, 320), rb = $('mRibbon'); rb.style.width = rw + 'px'; rb.style.backgroundImage = 'url(' + ribbonArt(rw) + ')';
+    clearInterval(orderTimer);
+    orderTimer = setInterval(() => { if ($('missionBox').hidden || !order) { clearInterval(orderTimer); order = null; return; } if (!document.hidden) drawOrder(performance.now()); }, 66);
+    drawOrder(performance.now());
   }
   // spodné ikonky mapy: na Sieni počet voľných hviezd, na Trofejach počet získaných
   function renderMapBar() {
@@ -12407,14 +12553,26 @@
   $('heroHome').querySelector('img').src = UI_ICONS.homeTab;
   $('icoHome').src = FINE_ICONS.home; $('icoTrophy').src = FINE_ICONS.trophySmall; $('icoResearch').src = FINE_ICONS.research; $('icoSwords').src = FINE_ICONS.swords; $('icoShop').src = FINE_ICONS.chest; $('icoWorld').src = FINE_ICONS.globe; // ikonky menu v jemnej kresbe (icons-fine.js)
   let boxDown = false; // položil sa prst/myš do okna misie od jeho otvorenia?
-  const openMission = () => { renderMapPanel(); boxDown = false; $('missionBox').hidden = false; };
+  const openMission = () => { // ťuk hneď stmaví mapu; potom sa vyrobí obrázok bojiska a zvitok sa plynulo rozvinie
+    if (pressBusy) return;
+    const box = $('missionBox'), sc = box.querySelector('.scroll'); order = null; sc.style.visibility = 'hidden'; box.hidden = false; boxDown = false;
+    afterPress(null, unrollOrder);
+  };
+  const unrollOrder = () => {
+    const box = $('missionBox'); if (st.phase !== 'map' || box.hidden) return;
+    box.querySelector('.scroll').style.visibility = ''; box.scrollTop = 0; renderMapPanel();
+    box.querySelectorAll('.rod').forEach(r => r.classList.toggle('art', !!(UI_ICONS.scrollArt && UI_ICONS.scrollArt()))); // tyče určujú šírku papiera
+    box.querySelector('.paper').style.height = 'auto'; startOrder(); unrollScroll(true, 'missionBox', true);
+    if (order) order.t0 = performance.now();
+  };
   const closeMission = () => { $('missionBox').hidden = true; };
-  $('mapClose').addEventListener('click', () => { AUDIO.play('click'); closeMission(); });
+  const rollMission = done => rollUp('missionBox', () => { closeMission(); if (done) done(); });
+  $('mapClose').addEventListener('click', () => { AUDIO.play('click'); rollMission(); });
   // na dotykovej obrazovke príde po ťuku na hrad ešte oneskorený „click“ na to isté miesto – trafil by práve otvorené okno
   // (pozadie ho zavrelo, tlačidlo Hrať spustilo misiu); okno preto prijme klik, až keď sa doň prst naozaj položí
   $('missionBox').addEventListener('pointerdown', () => { boxDown = true; }, true);
   $('missionBox').addEventListener('click', ev => { if (!boxDown) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-  $('missionBox').addEventListener('click', ev => { if (ev.target === $('missionBox')) closeMission(); });
+  $('missionBox').addEventListener('click', ev => { if (ev.target === $('missionBox')) rollMission(); });
 
   function kingSummary() {
     const xp = kingMeta.lvl >= KING_MAX_LVL ? 'najvyššia úroveň' : 'XP ' + kingMeta.xp + ' / ' + kingXpNeed(kingMeta.lvl);
@@ -12966,7 +13124,7 @@
     AUDIO.play('click'); renderMapStyleBtn();
   });
   $('mapPlay').addEventListener('click', () => {
-    if (!st.mapAnim && tierOpen(st.mapSel, st.mapTier || 0)) { AUDIO.play('click'); afterPress($('mapPlay'), () => startMission(st.mapSel, st.mapTier || 0)); } });
+    if (!st.mapAnim && tierOpen(st.mapSel, st.mapTier || 0)) { AUDIO.play('horn'); rollMission(() => { if (st.phase === 'map') startMission(st.mapSel, st.mapTier || 0); }); } });
   // Menu na mape aj Späť z pozícií vedú na úvodný obrázok (Hrať / Nastavenia)
   function showMenu() {
     setTab('map', true);
@@ -13094,9 +13252,10 @@
       const p = en.target, w = Math.round(en.contentRect.width), sc = p.closest('.screenOverlay');
       if (p._w === w) continue;
       const had = p._w != null; p._w = w;
-      if (had && w && sc && !sc.hidden && !p.dataset.rolling && !scrollAnims(p).some(a => a.playState === 'running')) unrollScroll(false, sc.id); // počas rozvíjania nie (zrušilo by ho)
+      if (had && w && sc && !sc.hidden && !p.dataset.rolling && !scrollAnims(p).some(a => a.playState === 'running')) { if (order && sc.id === 'missionBox') startOrder(); unrollScroll(false, sc.id); } // počas rozvíjania nie (zrušilo by ho)
     }
   });
+  scrollRO.observe($('missionBox').querySelector('.paper'));
   scrollRO.observe($('slots').querySelector('.paper')); // výber národa už zvitok nemá (erby na podstavcoch)
   // ťuk na tlačidlo menu: tlačidlo sa hneď zatlačí a zaznie zvuk; ťažšia práca (načítanie pozície, mapa, terén misie)
   // sa spustí až po vykreslení tejto odozvy, takže aj na pomalom zariadení je hneď vidieť, že ťuk zabral
@@ -13366,5 +13525,5 @@
     return postPNG(c, name);
   }
   window.FW = { DIFF, meta, perk, st, G, costOf, moveBuilding, renderBuild, get camY() { return camY; }, get slowmoT() { return slowmoT; }, hudTick, ability, SPECS, KTYPES, BUILD, ENEMY, WUNIT, snap, sheet, update, spawnEnemy, render, addBuilding, startWave, rebuildOcc, showMap, startMission, missionWon, castSpell, selectSpell, SPELLS, KING_SLOT_LVL, HEROES, switchHero, setActiveHero, ownedHeroes, heroDef, heroWalkHome, siegeWalkHome,
-    enterBuild, enterLand, openWorld, worldLandAt, reviveKing, reviveCost, TIERS, starsOf, tierOpen, showUnlockDeck, openHeroUp, kingMeta, gainKingXp, volley, has, lvlCap, hallCap, bCap, bUpCost, hallUpCost, repairCost, bRepairCost, bMaxHp, hallMax, zoneTopRow, inZone, inHall, occAt, kingMax, orderSiege, SIEGE_BUY: BUY, knightsBlocked, applyRace, placeAt, bldLimit, deployArmy, ARMY, depAt, get island() { return island; }, mapOX, RES, resHas, kindCap, renderResearch, showTitle, get res() { return st.res; }, get mapView() { return { cam: mapCam, camX: mapCamX, W, H, low: mapBarH() * DPR / S, head: MAP_HEAD }; } };
+    enterBuild, openMission, enterLand, openWorld, worldLandAt, reviveKing, reviveCost, TIERS, starsOf, tierOpen, showUnlockDeck, openHeroUp, kingMeta, gainKingXp, volley, has, lvlCap, hallCap, bCap, bUpCost, hallUpCost, repairCost, bRepairCost, bMaxHp, hallMax, zoneTopRow, inZone, inHall, occAt, kingMax, orderSiege, SIEGE_BUY: BUY, knightsBlocked, applyRace, placeAt, bldLimit, deployArmy, ARMY, depAt, get island() { return island; }, mapOX, RES, resHas, kindCap, renderResearch, showTitle, get res() { return st.res; }, get mapView() { return { cam: mapCam, camX: mapCamX, W, H, low: mapBarH() * DPR / S, head: MAP_HEAD }; } };
 })();
