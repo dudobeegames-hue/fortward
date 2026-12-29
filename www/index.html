@@ -1078,6 +1078,9 @@
   .sRow .info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .sRow .info > b { font-size: 17px; } .sRow .info small { color: var(--muted); font-size: 12px; }
   .srHeroes { display: flex; align-items: center; gap: 3px; margin-top: 3px; } .srHeroes img { width: 28px; height: 28px; } .srHeroes i { font-style: normal; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--gold); }
+  .sBundle.sWelcome { margin-bottom: 10px; background: linear-gradient(#5a3488, #2e1a50); border-color: #160c28; box-shadow: inset 0 0 0 2px #b880ff, inset 0 -6px 0 rgba(0,0,0,.3); }
+  .sWelcome b { color: #ecd8ff; text-shadow: 2px 2px 0 #160c28; } .sWelcome small { color: #dccbf4; } .sBundle.sWelcome .sbImg { height: 66px; }
+  .sGem.once { border-color: #160c28; background: linear-gradient(#5a3488, #2e1a50); } .sGem.once small { color: #dccbf4; }
   .sGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; } .sGrid.three { grid-template-columns: repeat(3, 1fr); }
   .sHero, .sGem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 11px; min-width: 0; }
   .sHero .shPic { width: 72px; height: 66px; } .sHero .shCrest { position: absolute; left: 5px; top: 5px; width: 34px; height: 42px; }
@@ -1109,6 +1112,17 @@
     background: radial-gradient(circle at 35% 30%, #ff7a5a, #d02818 70%); color: #fff; font-family: 'Rubik', sans-serif; font-size: 13px; font-weight: 800; line-height: 16px;
     box-shadow: 0 2px 3px rgba(0,0,0,.5); text-shadow: 0 1px 0 #6a1008; }
   /* hrdinovia */
+  .hPickRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+  .hPick { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 9px; border: 2px solid var(--ink); border-radius: 12px; color: #fff; font-family: inherit;
+    background: radial-gradient(ellipse at 50% 38%, var(--rcg), transparent 62%), linear-gradient(var(--rc1), var(--rc0)); box-shadow: inset 0 0 0 2px var(--rc2), inset 0 -4px 0 1px rgba(0,0,0,.35); }
+  .hPick .hpPic { display: flex; align-items: flex-end; justify-content: center; height: 78px; } .hPick .hpPic img { max-width: 84px; max-height: 78px; image-rendering: pixelated; object-fit: contain; }
+  .hPick b { flex: 1; display: flex; align-items: center; font-size: 13px; line-height: 1.1; } .hPick small { font-size: 12px; color: #dce6f0; }
+  .hPick .hpGem { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; } .hPick .hpGem img { width: 16px; height: 16px; image-rendering: pixelated; }
+  .hPick.on { border-color: #fff0a0; box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 2px var(--rc2), inset 0 -4px 0 1px rgba(0,0,0,.35); }
+  .hPick:not(.on) .hpPic, .hPick:not(.on) b { filter: grayscale(1) brightness(.72); } .hPick:not(.on) { background: linear-gradient(#39424e, #20262f); box-shadow: inset 0 0 0 2px #4c5664, inset 0 -4px 0 1px rgba(0,0,0,.35); } .hPick:not(.on):active { transform: translateY(2px); }
+  .hPick .badge { position: absolute; top: -6px; right: -4px; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff7a5a, #d02818 70%); font: 800 13px/16px 'Rubik', sans-serif; text-align: center; }
+  #heroList .heroMain > img, #heroList .heroMain > .tag { display: none; } .hero small.hDesc { display: none; } #heroList .hero small.hDesc { display: block; overflow: visible; font-size: 13px; order: 1; }
+  .hero.offer .hBuy { align-self: stretch; height: 42px; font-size: 18px; } .hero.offer .hSkill small { display: block; overflow: visible; }
   #heroList { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
   .hero { width: 220px; height: 220px; box-sizing: border-box; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
     padding: 12px; border-radius: 14px; border: 3px solid var(--ink); background: rgba(0,0,0,.3); text-align: center; color: #fff; }
@@ -1140,12 +1154,12 @@
   .skillOpt.dead img { filter: grayscale(1) brightness(.6); }
   .hero.sel.off { border-color: var(--ink); background: rgba(0,0,0,.28); box-shadow: none; }
   /* nasadený hrdina: veľká karta – hrdina hore, pod ním atribúty (kartičky ako Vylepšenia) a schopnosti s postupom používania */
-  .hero.full { --rc0: #16285a; --rc1: #22408c; --rc2: #3c64c8; --rc3: #88b4ff; --rcg: rgba(92,140,224,.35); } /* okná ako vo výskume */
-  .orcs .hero.full { --rc0: #1a304b; --rc1: #7a3a10; --rc2: #c06a20; --rc3: #ffb050; --rcg: rgba(255,140,30,.3); }
-  .desert .hero.full { --rc0: #2e2410; --rc1: #6b4a12; --rc2: #c89418; --rc3: #f8d048; --rcg: rgba(248,208,72,.32); }
-  .undead .hero.full { --rc0: #0c2a30; --rc1: #0e5a5a; --rc2: #1e9a98; --rc3: #7aeee8; --rcg: rgba(53,221,218,.32); }
-  .nordic .hero.full { --rc0: #243244; --rc1: #4c627c; --rc2: #a4bcd2; --rc3: #f4faff; --rcg: rgba(214,236,255,.34); }
-  .elf .hero.full { --rc0: #082a2a; --rc1: #0e5048; --rc2: #18a07e; --rc3: #7aecc4; --rcg: rgba(60,220,170,.3); }
+  .hero.full, .hPickRow { --rc0: #16285a; --rc1: #22408c; --rc2: #3c64c8; --rc3: #88b4ff; --rcg: rgba(92,140,224,.35); } /* okná ako vo výskume */
+  .orcs .hero.full, .orcs .hPickRow { --rc0: #1a304b; --rc1: #7a3a10; --rc2: #c06a20; --rc3: #ffb050; --rcg: rgba(255,140,30,.3); }
+  .desert .hero.full, .desert .hPickRow { --rc0: #2e2410; --rc1: #6b4a12; --rc2: #c89418; --rc3: #f8d048; --rcg: rgba(248,208,72,.32); }
+  .undead .hero.full, .undead .hPickRow { --rc0: #0c2a30; --rc1: #0e5a5a; --rc2: #1e9a98; --rc3: #7aeee8; --rcg: rgba(53,221,218,.32); }
+  .nordic .hero.full, .nordic .hPickRow { --rc0: #243244; --rc1: #4c627c; --rc2: #a4bcd2; --rc3: #f4faff; --rcg: rgba(214,236,255,.34); }
+  .elf .hero.full, .elf .hPickRow { --rc0: #082a2a; --rc1: #0e5048; --rc2: #18a07e; --rc3: #7aecc4; --rcg: rgba(60,220,170,.3); }
   .hGrid { gap: 10px 8px; }
   .hItem .win { height: 112px; cursor: default; }
   /* pevné rozloženie okna (ikonky v jednej výške vo všetkých oknách): ikonka, názov na jeden riadok, hodnota na jeden riadok, dieliky dole */
@@ -1634,7 +1648,7 @@
 
   <div id="heroes" class="screenOverlay perksScreen tabScreen" hidden>
     <div class="perkHead"><b>Hrdinovia</b></div>
-    <p class="perkNote">Vyber hrdinu, ktorý pôjde s tvojím vojskom do boja. Hrdina získava skúsenosti za každú prežitú vlnu.</p>
+    <p class="perkNote">Vyber hrdinu, ktorý pôjde s tvojím vojskom do boja. Získava skúsenosti za každú prežitú vlnu.</p>
     <div id="heroList"></div>
   </div>
 
