@@ -1084,7 +1084,7 @@
   .sGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; } .sGrid.three { grid-template-columns: repeat(3, 1fr); }
   .sHero, .sGem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 11px; min-width: 0; }
   .sHero .shPic { width: 72px; height: 66px; } .sHero .shCrest { position: absolute; left: 5px; top: 5px; width: 34px; height: 42px; }
-  .sHero b { font-size: 15px; }
+  .sHero b { font-size: 15px; } .sHero small { font-size: 11.5px; color: var(--muted); margin-top: auto; } #buyCard .bbNote { font-size: 13px; } #buyCard .bbNote b { color: #f8d048; }
   .sGem img { width: 64px; height: 46px; } .sGem b { font-size: 18px; line-height: 1; } .sGem small { color: var(--muted); font-size: 12px; } .sGem .sPrice { min-width: 0; width: 100%; padding: 0 2px; margin-top: 3px; }
   .sgPlus { position: absolute; right: -5px; top: -8px; padding: 2px 6px; border-radius: 7px; border: 2px solid var(--ink); background: #d8402c; color: #fff; font: 700 12px 'Rubik', sans-serif; }
   /* okno nákupu */
@@ -1095,6 +1095,9 @@
   #buyCard li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.28); text-align: left; font-size: 13px; line-height: 1.3; }
   #buyCard li img { flex: 0 0 auto; width: 34px; height: 34px; }
   .bbHave { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; font-size: 15px; } #buyCard .bbHave img { width: 16px; height: 16px; } .bbHave .no { color: #ff9080; }
+  .hDemo { width: 100%; display: flex; flex-direction: column; gap: 6px; } .hdView { position: relative; border-radius: 8px; overflow: hidden; background: #10161e; box-shadow: 0 0 0 2px rgba(0,0,0,.45); } .hdView[hidden] { display: none; }
+  .hdView canvas { display: block; width: 100%; height: 168px; image-rendering: pixelated; } .hdView b { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px 4px; font-size: 13px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.6)); }
+  .hdTabs { display: flex; gap: 6px; justify-content: center; } .hdTabs button { flex: 1; padding: 4px; border: 2px solid transparent; border-radius: 8px; background: rgba(0,0,0,.28); opacity: .6; cursor: pointer; } .hdTabs button.on { opacity: 1; border-color: #f8d048; } #buyCard .hdTabs img { display: block; margin: 0 auto; width: 30px; height: 30px; }
   .bbTest { color: var(--muted); font-size: 12px; }
   #buyCard .sGem img { width: 64px; height: 46px; } #buyCard .bbOk { background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); gap: 5px; } #buyCard .bbOk img { width: 16px; height: 16px; }
   .tabScreen.screenOverlay { top: calc(env(safe-area-inset-top) + 43px); bottom: calc(58px + env(safe-area-inset-bottom)); padding-top: 22px; padding-bottom: 40px; }
