@@ -898,12 +898,12 @@
   #inputLock[hidden] { display: none; }
   .shine { position: relative; }
   .shine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
-    background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.85) 50%, transparent 75%) no-repeat;
-    background-size: 64px 100%; background-position: -64px 0; animation: shine var(--shine-dur, 4s) var(--shine-delay, -1.6s) infinite; }
+    background: linear-gradient(110deg, transparent calc(50% - 20px), rgba(255,255,255,.85) 50%, transparent calc(50% + 20px)) no-repeat;
+    background-size: var(--shine-w, 64px) 100%; background-position: calc(-1 * var(--shine-w, 64px)) 0; animation: shine var(--shine-dur, 4s) var(--shine-delay, -1.6s) infinite; }
   /* prúžok najprv chvíľu čaká, potom sa pohne pomaly a zrýchľuje až za pravý okraj prvku;
      koniec dráhy a dĺžku podľa šírky prvku nastaví hra (fitShine), takže dlhší prvok prejde celý a rovnakým tempom */
   @keyframes shine {
-    0%, 55% { background-position: -64px 0; animation-timing-function: cubic-bezier(.5, 0, .9, .7); }
+    0%, 55% { background-position: calc(-1 * var(--shine-w, 64px)) 0; animation-timing-function: cubic-bezier(.5, 0, .9, .7); }
     100% { background-position: var(--shine-end, 200px) 0; }
   }
   .tabCard .badge { z-index: 4; }
@@ -1090,13 +1090,14 @@
   /* okno nákupu */
   #buyBox { z-index: 58; background: rgba(12,17,24,.8); } #buyBox[hidden] { display: none; }
   #buyCard { max-width: 330px; max-height: 92%; overflow-y: auto; }
-  #buyCard .bbImg { width: 84px; height: 78px; } #buyCard .bbImg.crest { width: 80px; height: 98px; } #buyCard .bbImg.big { width: 120px; height: 104px; } #buyCard .bbImg.pack { width: 128px; height: 92px; }
+  #buyCard .bbImg { width: 84px; height: 78px; } #buyCard .bbImg.crest { width: 80px; height: 98px; } #buyCard .bbImg.big { width: 120px; height: 104px; } #buyCard .bbImg.pack { width: 128px; height: 92px; } @media (max-height: 700px) { #buyCard { gap: 7px; padding-top: 10px; padding-bottom: 10px; } #buyCard .bbImg.crest { width: 48px; height: 58px; } }
   #buyCard ul { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
   #buyCard li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.28); text-align: left; font-size: 13px; line-height: 1.3; }
   #buyCard li img { flex: 0 0 auto; width: 34px; height: 34px; }
   .bbHave { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; font-size: 15px; } #buyCard .bbHave img { width: 16px; height: 16px; } .bbHave .no { color: #ff9080; }
   .hDemo { width: 100%; display: flex; flex-direction: column; gap: 6px; } .hdView { position: relative; border-radius: 8px; overflow: hidden; background: #10161e; box-shadow: 0 0 0 2px rgba(0,0,0,.45); } .hdView[hidden] { display: none; }
   .hdView canvas { display: block; width: 100%; height: 168px; image-rendering: pixelated; } .hdView b { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px 4px; font-size: 13px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.6)); }
+  .hDemoBtn { width: 100%; height: 40px; border: 2px solid var(--ink); border-radius: 10px; background: linear-gradient(#4a6184, #2f4260); box-shadow: inset 0 2px 0 rgba(255,255,255,.16), inset 0 -4px 0 rgba(0,0,0,.28); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; } .hDemoBtn:active { transform: translateY(2px); }
   .hdTabs { display: flex; gap: 6px; justify-content: center; } .hdTabs button { flex: 1; padding: 4px; border: 2px solid transparent; border-radius: 8px; background: rgba(0,0,0,.28); opacity: .6; cursor: pointer; } .hdTabs button.on { opacity: 1; border-color: #f8d048; } #buyCard .hdTabs img { display: block; margin: 0 auto; width: 30px; height: 30px; }
   .bbTest { color: var(--muted); font-size: 12px; }
   #buyCard .sGem img { width: 64px; height: 46px; } #buyCard .bbOk { background: linear-gradient(#7ee05e, #3fae3a 55%, #2c8a2c); gap: 5px; } #buyCard .bbOk img { width: 16px; height: 16px; }

@@ -967,8 +967,9 @@
   function fitShine(el) {
     const w = el.offsetWidth;
     if (!w) return;
-    const travel = w + 128, move = travel / 150; // priemerne 150 px/s, pohyb zaberá 45 % cyklu
-    el.style.setProperty('--shine-end', (w + 64) + 'px');
+    const sw = Math.max(64, Math.ceil(el.offsetHeight * 0.37) + 46); // šikmý prúžok sa musí do políčka zmestiť celý, inak by ho na vysokom prvku zvislo odrezalo
+    const travel = w + sw * 2, move = travel / 150; // priemerne 150 px/s, pohyb zaberá 45 % cyklu
+    el.style.setProperty('--shine-w', sw + 'px'); el.style.setProperty('--shine-end', (w + sw) + 'px');
     el.style.setProperty('--shine-dur', Math.max(3.5, move / 0.45).toFixed(2) + 's');
   }
   for (const ev of ['animationstart', 'animationiteration']) document.addEventListener(ev, e => {
@@ -4203,6 +4204,7 @@
   const ossuaryOn = () => !!ossuaryB();
   const soilScs = {}; let deadM = null;
   function soilScene(ground = 'ash') { // terén tejto misie (rovnaké semienko, rieka aj cesta) s popolavou zemou Popolavého ostrova, bez ozdôb
+    if (inDemo) return demoScenes[ground] || (demoScenes[ground] = buildScene(W, FH, G, 7, 2, [], 'none', { ground, road: 'none', deco: 'none' }, true)); // ukážka v okne nákupu má vlastné bojisko
     const m = st.mission, key = W + 'x' + FH + ':' + m + (st.endless ? ':e' : '');
     if (soilScs[ground] && soilScs[ground].key === key) return soilScs[ground].sc;
     let soilSc;
@@ -13085,6 +13087,9 @@
     }
     c.appendChild(grid);
     sec('Schopnosti', 'rastú používaním v boji');
+    const dm = document.createElement('button'); dm.className = 'hDemoBtn'; dm.textContent = '▶ Ukážka schopností';
+    dm.addEventListener('click', () => { AUDIO.play('click'); showHero(id); });
+    c.appendChild(dm);
     const sl = document.createElement('div'); sl.className = 'hSkills';
     m.slots.forEach((sid, i) => {
       const r = document.createElement('div');
@@ -13346,7 +13351,7 @@
     for (const r of RACES.filter(x => x.price)) {
       const own = ownsRace(r.name);
       add('sRow' + (own ? ' own' : ''), '<img class="srCrest" src="' + crestURL(r) + '" alt=""><span class="info"><b>' + r.name + '</b><small>' + r.desc + '</small><span class="srHeroes">' +
-        raceHeroes(r.hr).map(id => '<img src="' + heroIcon(id) + '" alt="' + HEROES[id].name + '">').join('') + '<i>' + (own ? '' : '+ 2 hrdinovia') + '</i></span></span>' + (own ? done('Tvoja') : gemP(r.price)), own ? null : () => wantRace(r));
+        raceHeroes(r.hr).map(id => '<img src="' + heroIcon(id) + '" alt="' + HEROES[id].name + '">').join('') + '<i>' + (own ? '' : '+ 2 hrdinovia') + '</i></span></span>' + (own ? done('Tvoja') : gemP(r.price)), () => (own ? showRace : wantRace)(r));
     }
     // všetci hrdinovia: najprv práve hraná rasa, potom ostatné odomknuté a nakoniec rasy, ktoré hráč ešte nemá – ich hrdina sa predáva s celou rasou (sám by nemal za koho bojovať)
     const rank = r => r.name === st.race ? 0 : ownsRace(r.name) ? 1 : 2, all = [...RACES].sort((a, b) => rank(a) - rank(b)).flatMap(r => raceHeroes(r.hr));
@@ -13354,7 +13359,7 @@
     const hg = grid('sGrid');
     for (const id of all) {
       const h = HEROES[id], own = ownsHeroAny(id), r = raceOfHero(id), solo = own || ownsRace(r.name);
-      add('sHero' + (own ? ' own' : ''), '<img class="shCrest" src="' + crestURL(r) + '" alt=""><img class="shPic" src="' + heroIcon(id) + '" alt=""><b>' + h.name + '</b>' + (own ? done(h.fem ? 'Tvoja' : 'Tvoj') : solo ? gemP(h.price) : '<small>s celou rasou</small>' + gemP(r.price)), own ? null : () => wantHero(id), hg);
+      add('sHero' + (own ? ' own' : ''), '<img class="shCrest" src="' + crestURL(r) + '" alt=""><img class="shPic" src="' + heroIcon(id) + '" alt=""><b>' + h.name + '</b>' + (own ? done(h.fem ? 'Tvoja' : 'Tvoj') : solo ? gemP(h.price) : '<small>s celou rasou</small>' + gemP(r.price)), own ? () => showHero(id) : () => wantHero(id), hg); // kúpený: okno len s ukážkou schopností
     }
     // gemy
     // komu už nič nechýba, tomu sa gemy nepredávajú – zvyšné si vymení za zlatky
@@ -13379,7 +13384,7 @@
       const b = document.createElement('button'); b.className = 'sGem' + (p.once ? ' once' : ''); b.innerHTML = (p.once ? ONCE_TAG : '') + '<img src="' + UI_ICONS.gemPacks[i] + '" alt=""><b>' + gemTxt(p.gems) + '</b><span class="sPrice eur">' + eur(p.eur) + '</span>';
       b.addEventListener('click', () => { payEur(p.id || 'gems' + p.gems, () => { givePack(p); buyBox(o); }); });
       card.querySelector('.sGrid').appendChild(b);
-    }); else {
+    }); else if (o.gems || o.eur) { // bez ceny (už kúpený hrdina) je okno len na pozretie
       const b = document.createElement('button'); b.className = 'btn bbOk' + (o.eur ? '' : ' gem'); b.innerHTML = o.eur ? eur(o.eur) : '<img src="' + UI_ICONS.gemS + '" alt="">' + o.gems;
       b.addEventListener('click', () => {
         if (o.eur) { payEur(o.id, () => { close(); o.ok(); }); return; }
@@ -13391,15 +13396,22 @@
     card.querySelector('.bbNo').onclick = () => { AUDIO.play('click'); close(); };
     box.onclick = ev => { if (ev.target === box) close(); };
     box.hidden = false;
-    if (o.demo) heroDemo(o.demo, card.querySelector('.hDemo'));
+    if (o.demo) (o.raceDemo ? raceDemo : heroDemo)(o.demo, card.querySelector('.hDemo'));
   }
-  const heroLi = id => [heroIcon(id), '<b>' + HEROES[id].name + '</b> – ' + HEROES[id].desc.split('. ')[0].replace(/\.$/, '')];
   // ---- živá ukážka schopností v okne nákupu hrdinu: malá bitka, ktorú počíta aj kreslí samotná hra. Na každý krok sa stav hry vymení za
   // stav ukážky (demoSwap) a hneď vráti späť; kým je inDemo, nič sa neukladá, nehrá zvuk ani nepíše na obrazovku ----
   const DEMO_W = 176, DEMO_FH = 270, DEMO_VH = 84; // bojisko ukážky a výška výrezu (body hry)
   // foes = [druh roja, počet, násobok života], how: near = prichádzajú k hrdinovi, far = skupina pred ním, wide = v širokom okruhu;
   // men = vojaci pri hrdinovi, walls = hradby s vežou, hp = zdravie hrdinu, t = kedy sa zošle, len = dĺžka ukážky
   const DEMO = {
+    // vládcovia rás
+    volley: { foes: [['drone', 9, 1.6]], t: 0.4 }, freeze: { foes: [['drone', 9, 2]], t: 0.8, len: 5 }, lightning: { foes: [['shieldb', 1, 0.8], ['drone', 5, 3]] },
+    rage: { men: 4, foes: [['drone', 9, 4]], how: 'near' }, roar: { foes: [['drone', 9, 3]], how: 'near', t: 1.4 }, axe: { foes: [['drone', 9, 2]], t: 0.4 },
+    curse: { foes: [['drone', 8, 3]], t: 0.8 }, guard: { foes: [['drone', 8, 3]], t: 0.4, len: 7 }, dread: { foes: [['drone', 9, 4]], how: 'near', t: 1.4 },
+    sand: { foes: [['drone', 8, 2]], t: 0.6 }, bless: { men: 4, hurt: 0.35, hp: 0.4, foes: [['drone', 7, 4]], how: 'near', t: 1.4 }, wrath: { foes: [['drone', 8, 2.5]] },
+    gale: { foes: [['drone', 9, 2.5]], t: 0.4 }, moon: { foes: [['drone', 9, 3]], len: 7 }, rebirth: { men: 4, hurt: 0.15, foes: [['drone', 8, 5]], how: 'near', t: 0.4, len: 7 },
+    crag: { foes: [['drone', 8, 2.5]], t: 0.4 }, rampart: { foes: [['drone', 8, 3]], t: 0.3, aim: -26, len: 6.5, stay: 1 }, skin: { men: 4, foes: [['drone', 9, 4]], how: 'near' },
+    // kúpiteľní hrdinovia
     warcry: { men: 4, foes: [['drone', 9, 4]], how: 'near' }, shield: { walls: 1, foes: [['drone', 7, 5]], t: 1.8 }, heal: { men: 4, hurt: 0.3, hp: 0.35, foes: [['drone', 5, 4]], how: 'near', t: 1.4 },
     fireball: { foes: [['drone', 8, 1.3]] }, firewall: { foes: [['drone', 9, 1.8]], t: 0.5, aim: -26 }, teleport: { foes: [['drone', 7, 3]] },
     totem: { men: 4, hurt: 0.5, hp: 0.5, foes: [['drone', 4, 3]], t: 0.8, aim: -20 }, poison: { foes: [['drone', 8, 1.8]] }, hex: { foes: [['drone', 5, 3]], len: 6 },
@@ -13415,28 +13427,50 @@
   };
   const swapObj = (o, n) => { const old = Object.assign({}, o); for (const k in o) delete o[k]; Object.assign(o, n); return old; };
   function demoSwap(n) { // vloží stav n a vráti doterajší
-    const old = { v: [W, H, FH, S, scene, camY, buf, g, PLAY_RACE, BUILD_RACE, slowmoT, hallLbl], play: AUDIO.play };
-    old.st = swapObj(st, n.st); old.G = swapObj(G, n.G); old.meta = swapObj(kingMeta, n.meta); old.stats = swapObj(stats, n.stats);
-    [W, H, FH, S, scene, camY, buf, g, PLAY_RACE, BUILD_RACE, slowmoT, hallLbl] = n.v; AUDIO.play = n.play;
+    const old = { v: [W, H, FH, S, scene, camY, buf, g, PLAY_RACE, BUILD_RACE, slowmoT, hallLbl, hallLag, deadM, springM, springShow, grassM, blkM], play: AUDIO.play };
+    old.st = swapObj(st, n.st); old.G = swapObj(G, n.G); old.meta = swapObj(kingMeta, n.meta); old.stats = swapObj(stats, n.stats); old.king = swapObj(HEROES.king, n.king); // king = vládca rasy ukážky
+    [W, H, FH, S, scene, camY, buf, g, PLAY_RACE, BUILD_RACE, slowmoT, hallLbl, hallLag, deadM, springM, springShow, grassM, blkM] = n.v; AUDIO.play = n.play;
     return old;
   }
   const demoScenes = {};
-  function demoWorld(id) { // stav ukážky: bojisko v krajine rasy hrdinu, hrad je tesne pod výrezom
-    const r = HEROES[id].race || 'human', land = LANDS.find(l => l.race === r), rows = 13, DG = { T, gx0: 0, cols: 11, rows, hc0: 4, hr0: rows - HALL_ROWS };
+  const kingUnits = r => ({ human: HUMAN_UNITS, orc: ORC_UNITS, undead: UNDEAD_UNITS, desert: DESERT_UNITS, elf: ELF_UNITS, nordic: NORDIC_UNITS })[r].king;
+  function demoWorld(r) { // stav ukážky: bojisko v krajine rasy, hrad je dole
+    const land = LANDS.find(l => l.race === r), rows = 13, DG = { T, gx0: 0, cols: 11, rows, hc0: 4, hr0: rows - HALL_ROWS };
     DG.gy0 = DEMO_FH - GROUND_PAD - rows * T; DG.hallCx = (DG.hc0 + 1.5) * T; DG.hallTop = DG.gy0 + DG.hr0 * T; DG.hallBot = DG.hallTop + HALL_ROWS * T; DG.zoneTopMax = DG.gy0;
     const sc = demoScenes[r] || (demoScenes[r] = buildScene(DEMO_W, DEMO_FH, DG, 7, 2, [], 'none', land && land.terrain, true));
     const b = document.createElement('canvas'); b.width = DEMO_W * BR; b.height = DEMO_FH * BR;
     const bg = b.getContext('2d'); bg.setTransform(BR, 0, 0, BR, 0, 0); bg.imageSmoothingEnabled = false;
-    return { st: Object.assign({}, st, { race: RACES.find(x => (x.hr || 'human') === r).name, hero: id, mission: 1, endless: false, paused: false, joy: null, boss: null, camp: null, fall: null, ore: new Set(), speed: 1, phase: 'battle' }),
-      G: DG, meta: Object.assign(newHeroMeta(), { lvl: 10, slots: HEROES[id].powers.slice() }), stats: Object.assign({}, stats),
-      v: [DEMO_W, DEMO_FH, DEMO_FH, 1, sc, 0, b, bg, r === 'orc' ? 'orc' : r, r === 'orc' ? 'orc' : 'human', 0, null], play: () => { } };
+    return { st: Object.assign({}, st, { race: RACES.find(x => (x.hr || 'human') === r).name, hero: 'king', mission: 1, endless: false, paused: false, joy: null, boss: null, camp: null, fall: null, ore: new Set(), speed: 1, phase: 'battle' }),
+      G: DG, meta: newHeroMeta(), king: Object.assign({}, HEROES.king, kingUnits(r)), stats: Object.assign({}, stats),
+      v: [DEMO_W, DEMO_FH, DEMO_FH, 1, sc, 0, b, bg, r === 'orc' ? 'orc' : r, r === 'orc' ? 'orc' : 'human', 0, null, null, null, null, null, null, null], play: () => { } };
   }
-  function demoBegin(D) { // rozostavenie ukážky jednej schopnosti (volá sa so stavom ukážky)
-    const id = D.powers[D.i], q = DEMO[id] || { foes: [['drone', 8, 4]] }, cx = G.hallCx, cy = G.hallTop - 46;
+  // ukážka rasy: hrad, hradby s bránou a dve veže (druhá veža rasy) 2. úrovne, vojaci z kasární a strelci proti hŕstke roja
+  function demoFight(D) {
+    Object.assign(st, freshRun(), { deps: [], camp: null, king: null, phase: 'battle', stance: 'defend', hallLvl: 2, wave: 1, spawnQ: [{}], spawnT: 1e9, ghosts: [], burrows: [], formPlan: { knight: 3, spear: 0, rider: 0, monk: 0 }, arcPlan: 3 });
+    st.hallHp = hallMax(); clearHeroFx();
+    const cx = G.hallCx, r = G.hr0 - 2, y = tileY(r), tower = isOrc() ? 'icetower' : 'pitch';
+    const add = (kind, c) => { const b = addBuilding(kind, c, r); b.lvl = 2; while (b.lvl < MAX_LVL && dispLvl(kind, b.lvl) < 2) b.lvl++; b.hp = bMaxHp(b); return b; }; // 2. úroveň tak, ako ju vidí hráč
+    for (let c = 0; c < G.cols; c++) if (c === 3 || c === 7) add(tower, c); else add('wall', c).gate = c === 5;
+    rebuildOcc();
+    const home = kind => ({ kind, c: 5, r: G.hr0 - 1, lvl: 2, hp: 1 });
+    for (let i = 0; i < 6; i++) {
+      if (i < 3) spawnKnight(home('barracks'), true, 0); else spawnArcher(home('range'), true, 0);
+      const s = st.soldiers[st.soldiers.length - 1]; s.x = cx + (i % 3 - 1) * 15; s.y = y - (i < 3 ? 14 : 4);
+    }
+    for (let i = 0; i < 9; i++) { const e = spawnEnemy({ type: 'drone', hpMul: 3 }); e.x = cx + (i % 5 - 2) * 20 + (i > 4 ? 10 : 0); e.y = y - 58 - (i > 4 ? 14 : 0); e.entry = false; }
+    st.king = Object.assign(makeHero(), { x: -200, y: G.hallBot, hx: -200, hy: G.hallBot, spd: 0.01 }); // hra vládcu potrebuje, na ukážke však nie je (stojí mimo obrazu)
+    D.cy = D.cam = G.hallBot - 21;
+  }
+  function demoBegin(D) { // rozostavenie ukážky (volá sa so stavom ukážky)
+    const it = D.items[D.i]; D.t = D.won = 0; D.cast = false; st.hero = it.hero; st.parts = []; springShow = null;
+    swapObj(kingMeta, Object.assign(newHeroMeta(), { lvl: 10, slots: HEROES[it.hero].powers.slice() }));
+    if (it.scene) { it.scene(D); return; }
+    const id = it.power, q = DEMO[id] || { foes: [['drone', 8, 4]] }, cx = G.hallCx, cy = G.hallTop - 46;
     Object.assign(st, freshRun(), { deps: [], camp: null, king: null, phase: 'battle', stance: 'defend', hallHp: 1e9, wave: 1, spawnQ: [{}], spawnT: 1e9, ghosts: [], burrows: [], formPlan: { knight: q.men || 0, spear: 0, rider: 0, monk: 0 }, arcPlan: 0 });
     clearHeroFx(); rebuildOcc();
     st.king = Object.assign(makeHero(), { x: cx, y: cy, post: { x: cx, y: cy } }); st.king.hp = kingMax() * (q.hp || 1);
-    if (q.walls) { st.king.spd = 0.01; const r = Math.floor((cy - G.gy0) / T) - 1; for (let c = 0; c < G.cols; c++) addBuilding(c === 3 ? 'tower' : 'wall', c, r); for (const b of st.blds) if (b.kind === 'tower') b.cd = 1e9; }
+    if (q.walls || q.stay) st.king.spd = 0.01; // stojí za hradbami
+    if (q.walls) { const r = Math.floor((cy - G.gy0) / T) - 1; for (let c = 0; c < G.cols; c++) addBuilding(c === 3 ? 'tower' : 'wall', c, r); for (const b of st.blds) if (b.kind === 'tower') b.cd = 1e9; }
     for (let i = 0; i < (q.men || 0); i++) {
       spawnKnight({ kind: 'barracks', c: 5, r: 9, lvl: 1, hp: 1 }, true, 0);
       const s = st.soldiers[st.soldiers.length - 1]; s.x = cx + [-22, 22, -11, 11][i]; s.y = cy - [6, 6, 14, 14][i]; if (q.hurt) s.hp = s.max * q.hurt;
@@ -13448,11 +13482,19 @@
       else { e.x = cx + (n % 4 - 1.5) * 13 + (n >> 2) % 2 * 6; e.y = cy - 48 - (n >> 2) * 10; }
       e.entry = false; if (q.weak && i % 2 === 0) e.hp = e.max * q.weak;
     }
-    st.parts = []; D.t = 0; D.cast = false; D.cy = D.cam = cy;
+    st.parts = []; D.cy = D.cam = cy;
   }
   function demoStep(D, dt) {
-    const id = D.powers[D.i], q = DEMO[id] || {}, sp = SPELLS[id], k = st.king;
+    const it = D.items[D.i], k = st.king;
     D.t += dt;
+    const next = () => { if (!D.pin) D.i = (D.i + 1) % D.items.length; demoBegin(D); };
+    if (it.scene) { // bojuje sa samo; po poslednom nepriateľovi chvíľka a znova
+      st.hallHp = hallMax(); update(dt); st.texts = []; st.lvlFx = null; st.shake = 0;
+      if (!st.enemies.length && !D.won) D.won = D.t;
+      if (D.t >= 12 || D.won && D.t > D.won + 1.5) next();
+      return;
+    }
+    const id = it.power, q = DEMO[id] || {}, sp = SPELLS[id];
     if (!D.cast && D.t >= (q.t || 1.1) && !sp.passive) {
       D.cast = true;
       let x = k.x, y = k.y; const live = st.enemies.filter(e => !e.dead);
@@ -13467,15 +13509,19 @@
     update(dt);
     D.cam += (Math.max(D.cy - 34, Math.min(D.cy, st.king.y)) - D.cam) * Math.min(1, dt * 3); // obraz plynulo ide za hrdinom
     st.texts = []; st.lvlFx = null; st.shake = 0;
-    if (D.t >= (q.len || 5.5) || k.dead && D.t > 4) { if (!D.pin) D.i = (D.i + 1) % D.powers.length; demoBegin(D); }
+    if (D.t >= (q.len || 5.5) || k.dead && D.t > 4) next();
   }
   let demoRun = 0;
-  function heroDemo(id, el) { // el = miesto v okne nákupu; ukážka beží, kým je okno otvorené
-    const run = ++demoRun, powers = HEROES[id].powers, D = { powers, i: 0, t: 0, pin: false }, box = $('buyBox');
-    el.innerHTML = '<div class="hdView"><canvas></canvas><b></b></div><div class="hdTabs">' + powers.map(p => '<button><img src="' + ICONS[POWER_INFO[p].icon] + '" alt="' + POWER_INFO[p].name + '"></button>').join('') + '</div>';
+  const powerItem = (hero, p) => ({ hero, power: p, icon: ICONS[POWER_INFO[p].icon], name: POWER_INFO[p].name });
+  const heroDemo = (id, el) => playDemo(id === 'king' ? landRace() : HEROES[id].race || 'human', HEROES[id].powers.map(p => powerItem(id, p)), el, DEMO_VH);
+  const raceDemo = (r, el) => playDemo(r, [{ hero: 'king', scene: demoFight }], el, 138);
+  function playDemo(race, items, el, VH) { // el = miesto v okne nákupu; ukážka beží, kým je okno otvorené
+    const run = ++demoRun, D = { items, i: 0, t: 0, pin: false }, box = $('buyBox');
+    el.innerHTML = '<div class="hdView"><canvas></canvas>' + (items.length > 1 ? '<b></b></div><div class="hdTabs">' + items.map(t => '<button><img src="' + t.icon + '" alt="' + t.name + '"></button>').join('') : '') + '</div>';
     const cv = el.querySelector('canvas'), x = cv.getContext('2d'), name = el.querySelector('.hdView b'), tabs = [...el.querySelectorAll('.hdTabs button')];
+    cv.style.height = VH * 2 + 'px';
     let world = null, shown = -1, lastT = 0, left = 0, pick = -1;
-    const label = () => { if (shown === D.i) return; shown = D.i; name.textContent = POWER_INFO[powers[D.i]].name; tabs.forEach((t, i) => t.classList.toggle('on', i === D.i)); };
+    const label = () => { if (!name || shown === D.i) return; shown = D.i; name.textContent = items[D.i].name; tabs.forEach((t, i) => t.classList.toggle('on', i === D.i)); };
     tabs.forEach((t, i) => { t.onclick = () => { AUDIO.play('click'); pick = i; }; }); // ťuk na ikonu: ukážka tejto schopnosti sa opakuje
     label();
     const inside = fn => { const real = demoSwap(world); inDemo = true; try { fn(); } finally { inDemo = false; world = demoSwap(real); } };
@@ -13485,7 +13531,7 @@
       if (now - lastT < 30) return; // 30 snímok za sekundu stačí
       const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
       try {
-        if (!world) { world = demoWorld(id); inside(() => demoBegin(D)); }
+        if (!world) { world = demoWorld(race); inside(() => demoBegin(D)); }
         inside(() => {
           if (pick >= 0) { D.i = pick; D.pin = true; pick = -1; demoBegin(D); }
           for (left += dt; left >= 1 / 60; left -= 1 / 60) demoStep(D, 1 / 60);
@@ -13493,10 +13539,10 @@
         });
       } catch (err) { console.error('ukážka schopnosti', err); demoRun++; el.querySelector('.hdView').hidden = true; return; } // okno nákupu funguje aj bez ukážky
       label();
-      const dpr = window.devicePixelRatio || 1, cw = Math.round(cv.clientWidth * dpr), s = Math.max(1, Math.floor(cw / 140)), ch = DEMO_VH * s; // celé násobky pixelov
+      const dpr = window.devicePixelRatio || 1, cw = Math.round(cv.clientWidth * dpr), s = Math.max(1, Math.floor(cw / 140)), ch = VH * s; // celé násobky pixelov
       if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; cv.style.height = ch / dpr + 'px'; }
       x.imageSmoothingEnabled = false;
-      const vw = cw / s, gx = Math.round(world.G.hallCx - vw / 2), gy = Math.round((D.cam - DEMO_VH + 27) * 2) / 2;
+      const vw = cw / s, gx = Math.round(world.G.hallCx - vw / 2), gy = Math.round((D.cam - VH + 27) * 2) / 2;
       x.fillStyle = '#10161e'; x.fillRect(0, 0, cw, ch);
       x.drawImage(world.v[6], 0, 0, DEMO_W * BR, DEMO_FH * BR, -gx * s, -gy * s, DEMO_W * s, DEMO_FH * s);
     };
@@ -13507,8 +13553,10 @@
     if (ownsRace(r.name)) buyBox(Object.assign(o, { gems: h.price, ok: () => buyHero(id) }));
     else buyBox(Object.assign(o, { note: 'V cene je celá rasa <b>' + r.name + '</b> aj ' + raceHeroes(r.hr).filter(x => x !== id).map(x => HEROES[x].name).join(', ') + '.', gems: r.price, ok: () => gotRace(r) }));
   };
+  const showHero = id => buyBox({ img: heroIcon(id), title: HEROES[id].name, text: HEROES[id].desc, demo: id });
   const gotRace = r => { grantRace([r]); const one = r.hr === 'desert'; toast(r.name + (one ? ' je tvoj!' : ' sú tvoji!') + ($('title').hidden ? ' Novú hru za ' + (one ? 'neho' : 'nich') + ' začneš na voľnej pozícii v menu.' : '')); };
-  const wantRace = r => buyBox({ img: crestURL(r), cls: 'crest', title: r.name, text: r.desc + ' Vlastná kampaň, vojsko a stavby, vládca zadarmo a k nemu:', list: raceHeroes(r.hr).map(heroLi), gems: r.price, ok: () => gotRace(r) });
+  const showRace = r => buyBox({ img: crestURL(r), cls: 'crest', title: r.name, text: r.desc, demo: r.hr, raceDemo: true });
+  const wantRace = r => buyBox({ img: crestURL(r), cls: 'crest', title: r.name, text: r.desc + ' V cene je kampaň, vládca, ' + raceHeroes(r.hr).map(id => HEROES[id].name).join(' a ') + '.', demo: r.hr, raceDemo: true, gems: r.price, ok: () => gotRace(r) });
   const wantBundle = () => {
     const m = missing(), p = bundleEur(), cheap = p < BUNDLE_EUR - 0.5, n = m.races.length, h = m.heroes.length, list = [];
     if (n) list.push([crestURL(m.races[0]), '<b>' + n + (n === 1 ? ' rasa' : n < 5 ? ' rasy' : ' rás') + '</b>: ' + m.races.map(r => r.name).join(', ')]);
